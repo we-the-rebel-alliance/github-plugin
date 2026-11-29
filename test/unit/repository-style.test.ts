@@ -162,6 +162,10 @@ test("the docs job builds the site on the public runner and the ci check needs i
   assert.ok(aggregateSteps.includes("needs.docs.result"))
   assert.ok(aggregateSteps.includes("needs.check.result"))
   assert.ok(aggregateSteps.includes("exit 1"))
+  // The names are not the guard: the step must compare each result with success and exit 1 on anything else.
+  const aggregateText = read(".github/workflows/ci.yml")
+  assert.match(aggregateText, /"\$DOCS_RESULT" != "success"/)
+  assert.match(aggregateText, /"\$CHECK_RESULT" != "success"/)
 })
 
 test("a second workflow publishes the site to GitHub Pages only on a push to master", () => {
