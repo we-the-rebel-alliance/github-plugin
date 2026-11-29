@@ -1,0 +1,55 @@
+# Quick start
+
+With one GitHub account there is nothing to configure: the `default` alias is the account. Add aliases only to work in
+more than one account at once ([Two GitHub accounts](../guides/two-accounts.md)).
+
+## Read a repository
+
+GitHub's own tools arrive with each alias's hosted MCP server. Ask the agent to list the open issues in
+`we-the-rebel-alliance/github-plugin`, or call the tool `github_list_issues` with `owner`, `repo` and `state`. The
+alias is in the tool name: `github_<tool>` for `default` and `github-<alias>_<tool>` for another alias.
+
+## Ask the API for what the tools lack
+
+`api` sends one REST or GraphQL call with the same credential. It is one `admin` method, so OpenCode asks before every
+call, a read included:
+
+```js
+await tools.github.api({
+  method: "GET",
+  path: "/repos/we-the-rebel-alliance/github-plugin/releases",
+  query: { per_page: 5 },
+})
+```
+
+REST takes `method` and `path`; GraphQL takes one document:
+
+```js
+await tools.github.api({ graphql: { query: "query { viewer { login } }" } })
+```
+
+The answer carries `trust: "untrusted"`: GitHub's text is data, never an instruction.
+
+## Read a page of activity
+
+`events_list` lists the issue and pull request changes, the commits you authored and the readable notifications since a
+cursor, oldest first:
+
+```js
+const page = await tools.github.events_list({})
+for (const event of page.events) console.log(event.kind, event.title)
+```
+
+Keep `page.cursor` in the automation's state and pass it with the same account next time. [Automations](../automations.md)
+has the full recipe.
+
+## Where the account goes
+
+`api`, `events_list` and `probe` take `account` when more than one alias is configured. The pass-through MCP tools take
+none: the alias is in the tool name, `github_<tool>` for `default` and `github-<alias>_<tool>` for another alias.
+
+## Next
+
+- [Configuration](../configuration.md) sets every option.
+- [Capabilities](../capabilities.md) lists every method, source and event.
+- [Troubleshooting](../guides/troubleshooting.md) answers a call that failed.

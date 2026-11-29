@@ -1,72 +1,99 @@
-# GitHub
+# GitHub plugin for OpenCode
+
+[![ci](https://github.com/we-the-rebel-alliance/github-plugin/actions/workflows/ci.yml/badge.svg)](https://github.com/we-the-rebel-alliance/github-plugin/actions/workflows/ci.yml)
+[![docs](https://img.shields.io/badge/docs-mkdocs%20material-blue.svg?logo=materialformkdocs&logoColor=white)](https://we-the-rebel-alliance.github.io/github-plugin/)
+[![release](https://img.shields.io/github/v/release/we-the-rebel-alliance/github-plugin?label=release&logo=github)](https://github.com/we-the-rebel-alliance/github-plugin/releases/latest)
+[![licence: MIT](https://img.shields.io/badge/licence-MIT-yellow.svg)](LICENSE)
 
 GitHub's repositories, code, issues, pull requests, Actions and security alerts in OpenCode, through GitHub's hosted
-MCP server and its REST and GraphQL API. It is an OpenCode plugin on
-[plugin-contract](https://github.com/we-the-rebel-alliance/plugin-contract) v0.
+MCP server and its REST and GraphQL API. It gives each github.com account alias its own hosted MCP server, so an agent
+can work in two accounts at once without one alias's token reaching the other's tools. It is for people who work in
+GitHub from OpenCode, and for teams whose agents read and change their repositories.
 
-The plugin gives each github.com account alias its own GitHub MCP server, so an agent can work in two GitHub accounts
-at once without one alias's token reaching the other's tools. An Enterprise alias has no hosted MCP server; it gets an
-integration of its own and uses `api`. On top of the vendor's tools the plugin adds `api` for what they lack, an
-`events_list` activity source with a cursor, `probe` and `status`.
+## What it does
 
-## Install
+- Reads and searches repositories, code, issues, pull requests, discussions, gists, releases, Actions runs and security
+  alerts through GitHub's own MCP tools.
+- Calls GitHub's REST and GraphQL API for what the MCP tools lack: releases and assets, rulesets, branch protection,
+  Actions variables, and any GraphQL document.
+- Works in several GitHub accounts at once, one alias per account, each with its own MCP server, credential and tool
+  names.
+- Follows the issues, pull requests, commits and notifications you are involved in as a cursor-based feed an automation
+  can read.
+- Signs in through GitHub device flow or a fine-grained personal access token, and reads an Enterprise Server through
+  `api`.
+- Keeps reads and changes apart: reads run at every access level, changes ask or are off, and `api` asks on every call.
+
+## Highlights
+
+- **One account, one server.** Each github.com alias gets its own GitHub MCP server, named `github` or `github-<alias>`.
+- **Two accounts, no leaks.** One alias's token, cursor and tool rules never reach another alias's tools.
+- **The vendor's tools, passed through.** GitHub's 98 MCP tools keep GitHub's own names and updates; the plugin
+  classifies them for the access rules and does not proxy them.
+- **`api` for the rest.** One REST or GraphQL call covers what the MCP tools lack, with pagination, downloads and
+  release-asset uploads.
+- **An activity feed with a cursor.** `events_list` merges issues, pull requests, commits and notifications, oldest
+  first, per account.
+- **Untrusted by default.** Every page, probe and `api` answer carries `trust: "untrusted"`, and GitHub's text never
+  becomes an instruction or a status line.
+- **Nothing stored.** OpenCode holds the credentials; the plugin writes no token to disk and logs none.
+- **A tested host.** The plugin runs on OpenCode 2.4.1, and a release outside `>=2.4.1 <2.5.0` is refused with
+  `HOST_UNTESTED`.
+
+## 30-second start
+
+OpenCode `>=2.4.1 <2.5.0`, and a GitHub account.
 
 ```sh
 opencode plugin add github:we-the-rebel-alliance/github-plugin#v0.0.0
 ```
 
-The first release is `v0.0.0`; a later release pins its own tag. The plugin needs OpenCode `>=2.4.1 <2.5.0`.
+The first release is `v0.0.0`; a later release pins its own tag. Start a new session, run `/connect`, choose GitHub, and
+ask the agent to call `tools.github.status`. It reports each alias, its state and one next step.
+[Quick start](docs/getting-started/quickstart.md) reads a repository and a page of activity.
 
-## Sign in
+## Documentation
 
-Each github.com alias is one GitHub MCP server, named `github` for `default` and `github-<alias>` for any other alias. GitHub's
-hosted MCP server has no dynamic client registration, so the plugin replaces its generic OAuth with GitHub's device flow
-(an OAuth App or GitHub App client ID) and a fine-grained personal access token. Sign in per alias with `/connect`:
+The site is at **https://we-the-rebel-alliance.github.io/github-plugin/**.
 
-| Alias | MCP server | Sign-in |
-|---|---|---|
-| `default` | `github` | `/connect`, choose GitHub |
-| `work` | `github-work` | `/connect`, choose GitHub (work) |
-| `personal` | `github-personal` | `/connect`, choose GitHub (personal) |
+| Section | Pages |
+|---|---|
+| Getting started | [Installation](docs/getting-started/installation.md), [Quick start](docs/getting-started/quickstart.md) |
+| Guides | [Two GitHub accounts](docs/guides/two-accounts.md), [Troubleshooting](docs/guides/troubleshooting.md) |
+| Reference | [Capabilities](docs/capabilities.md), [Configuration](docs/configuration.md), [Accounts](docs/accounts.md), [Automations](docs/automations.md), [Security](docs/security.md) |
+| Development | [Architecture](docs/development/architecture.md), [Testing](docs/development/testing.md), [CI](docs/development/ci.md), [Release](docs/development/release.md) |
 
-Configure the aliases in `opencode.json`:
+## Development
 
-```json
-{ "accounts": { "work": {}, "personal": {} } }
+Node 24, and Python 3 for the docs site.
+
+```sh
+npm ci --ignore-scripts
+npm run check
+
+python3 -m venv .cache/docs-venv
+.cache/docs-venv/bin/pip install -r docs/requirements.txt
+.cache/docs-venv/bin/mkdocs build --strict
 ```
 
-A profile's `host` selects a GitHub Enterprise Server instead of github.com. GitHub does not host an MCP server for an
-Enterprise Server, so that alias gets an integration of its own under the same name with the same two sign-in methods,
-and `api` is its tool:
+`npm run check` runs what CI runs: lint, typecheck, the bundle, the tests, the pack check, `plugin-kit check` and
+`plugin-kit docs --check`. `.cache` is outside the tree `plugin-kit check` scans, and Git ignores it.
+[CONTRIBUTING.md](CONTRIBUTING.md) has the layout and the rules.
 
-```json
-{ "accounts": { "work": {}, "enterprise": { "host": "github.example.com" } } }
-```
+## Release
 
-`api`, `events_list` and `probe` accept `account: "work"` or `account: "enterprise"`. With two aliases and no account,
-a call is refused with `ACCOUNT_REQUIRED`; an alias the plugin does not serve is `ACCOUNT_UNKNOWN`. The pass-through
-MCP tools take no `account`: choose the alias's tool name (`github_<tool>` for `default`, `github-<alias>_<tool>` for
-another alias).
+A release is prepared in one pull request, `chore(release): prepare vX.Y.Z`, with the version and the changelog section.
+Once it is merged and CI passed, the owner pushes the tag. The Release workflow checks the tag, runs the gate and
+publishes a GitHub release with the packed tarball, the conformance report and `SHA256SUMS`. A host installs it as
+`github:we-the-rebel-alliance/github-plugin#v<version>`. The steps are in [Release](docs/development/release.md).
 
-## Access
+## Licence
 
-`access` is `all` (the default), `ask-changes` or `read-only`. A `read` method runs under every level; any other class
-asks under `ask-changes` and is off under `read-only`. The pass-through MCP tools are one rule per alias
-(`github-work_*` vs `github-personal_*`), so one alias's rule can never reach another's tool.
-
-`api` is one `admin` method: it can read and change GitHub, and the plugin cannot split one class into a read half and
-a change half. It therefore carries `effect: "ask"`: every call asks, a read included, under both `all` and
-`ask-changes`. `read-only` turns it off. Read GitHub through the MCP tools when `read-only` is set.
-
-## Configuration
-
-The options are `access` (above), `accounts` (one profile per alias), `toolsets` (which GitHub MCP toolsets every
-server offers), `lockdown` (GitHub's untrusted-content filter), `clientId` and `appSlug` (device sign-in and the
-GitHub App install link), `scopes` (the OAuth scopes device sign-in requests) and `allowUntestedHost` (leave it false;
-it starts the plugin on an OpenCode release outside the tested range). The generated table and examples are in
-[docs/configuration.md](docs/configuration.md).
+MIT. See [LICENSE](LICENSE).
 
 ## Capabilities
+
+The plugin's contract surface, generated from `package.json`.
 
 <!-- generated:capabilities -->
 ### Methods
@@ -193,6 +220,8 @@ None.
 
 ## Errors
 
+The contract's codes, generated from the contract.
+
 <!-- generated:errors -->
 | Code | Meaning |
 |---|---|
@@ -218,41 +247,3 @@ None.
 | `OPTIONS_INVALID` | the plugin's options do not match their schema |
 | `UNAVAILABLE` | the provider could not be reached |
 <!-- /generated:errors -->
-
-## Troubleshooting
-
-- **No GitHub tools are listed.** OpenCode has not loaded the plugin or its MCP server. Run `/connect`, choose GitHub
-  (or GitHub Enterprise for an Enterprise alias), and check that the OpenCode release is inside `>=2.4.1 <2.5.0`.
-- **`NEEDS_SIGN_IN`.** The alias's credential needs attention. Run `/connect`, choose GitHub, and sign in as that
-  alias; `status` names the alias and the next step.
-- **`ACCOUNT_REQUIRED` or `ACCOUNT_UNKNOWN`.** Pass `account` as one of the aliases `status` lists. Never guess an
-  alias; a call without one is refused when two or more are configured.
-- **`CURSOR_INVALID`.** The cursor belongs to another alias, source or scope, or the alias was signed in to another
-  GitHub login since it was issued. Read again without the cursor, with `since` if needed.
-- **`PERMISSION_DENIED`.** The person's access level or grant does not cover the call. Do not widen it yourself: ask
-  the person, or read `status`.
-- **`RATE_LIMITED` or `UNAVAILABLE`.** GitHub asked the plugin to slow down or could not be reached. Wait for the
-  reset the next step names, then try again; if it keeps failing, read `status`.
-- **`HOST_UNTESTED`.** OpenCode is outside the tested range. Install OpenCode 2.4.1, or set `allowUntestedHost` only
-  when you accept an untested host.
-- **Wrong repository or account data.** Each alias has its own token and its own MCP tools. Pass the alias explicitly,
-  and never reuse one alias's result for another.
-
-## Working on the plugin
-
-- **The contract pin.** `package.json` pins `github:we-the-rebel-alliance/plugin-contract#v0.0.0`. Move the pin to the
-  contract's next release tag; never follow a branch.
-- **`dist/` is generated and committed.** `npm run bundle` writes it; commit the result with the source change. CI
-  runs `npm run bundle && git diff --exit-code dist/`, so a stale bundle fails the build. Never edit `dist/` by hand.
-- **The layout.** `src/index.ts` is the one entry, `src/accounts.ts` wires the MCP servers and sign-in, `src/handlers/`
-  holds one file per method, `src/provider/` is the only place a GitHub endpoint is named, `skills/` holds the agent
-  guides, and `docs/` is the documentation.
-
-## Docs
-
-- [Capabilities](docs/capabilities.md)
-- [Configuration](docs/configuration.md)
-- [Accounts](docs/accounts.md)
-- [Automations](docs/automations.md)
-- [Architecture](docs/architecture.md)
-- [Security](docs/security.md)
