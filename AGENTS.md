@@ -28,6 +28,8 @@ server: that alias gets an integration of its own and `api` is its tool.
 |---|---|
 | `npm ci --ignore-scripts` | installs the dev tooling; there are no runtime dependencies |
 | `npm run check` | lint, typecheck, bundle, the tests, the pack check, `plugin-kit check` and `plugin-kit docs --check` |
+| `python3 -m venv .cache/docs-venv && .cache/docs-venv/bin/pip install -r docs/requirements.txt` | installs the docs site's pinned dependencies |
+| `.cache/docs-venv/bin/mkdocs build --strict` | builds the docs site as the `docs` job does |
 | `npm run lint` | `biome check`: the lint gate |
 | `npm run pack` | packs the tarball and checks the files a consumer receives |
 | `npx plugin-kit check` | the conformance gate: T0, T1, docs, forbidden patterns, no bundled kit |
@@ -47,13 +49,14 @@ src/accounts.ts           the mcp mechanism per alias, the Enterprise integratio
 src/skills.ts             reads skills/<name>/SKILL.md, parses the YAML frontmatter and registers each at setup
 src/handlers/             one file per method: status, probe, events_list, api
 src/provider/             GitHub's endpoints, REST/GraphQL client, activity feed, device flow
-test/unit/                options, accounts, permissions, provider, handlers, manifest, skills
+test/unit/                options, accounts, permissions, provider, handlers, manifest, skills, repository style
 test/conformance/         replays fixtures/conformance.json through the handlers
 test/host/host.test.ts    the host gate: 2.4.1 starts, 2.5.0 is refused
 test/host/skills.test.ts  the real 2.4.1 host registers every skill and its YAML description
 test/support/             the deterministic fake GitHub and the handler runtime
 skills/github/            the main skill; github-pr-review, github-issue-triage, github-code-research
-docs/                     capabilities, configuration, accounts, automations, architecture, security
+mkdocs.yml                the MkDocs site on Material, with its Markdown extensions and nav
+docs/                     the site: index, getting-started/, guides/, the reference pages and development/
 fixtures/conformance.json the recorded conformance answers the kit replays
 scripts/bundle.mjs        builds dist/index.js with esbuild
 scripts/check-pack.mjs   checks the packed tarball
@@ -118,6 +121,8 @@ scripts/record-fixture.mjs rebuilds the fake provider's recorded fixture
 - `test/host/host.test.ts` proves the tested range and the clean `HOST_UNTESTED` refusal.
 - `test/unit/skills.test.ts` proves `readSkills`/`registerSkills`: the shipped set, a folded `>` description, the
   refusals and the transform.
+- `test/unit/repository-style.test.ts` proves the README's sections, the MkDocs site's nav and pinned requirements, the
+  `docs` job and the Pages workflow, every relative link and the absence of the standard's legacy words.
 - `test/host/skills.test.ts` loads the built plugin in the real embedded 2.4.1 host and proves every `skills/*/SKILL.md`
   id and its YAML description are registered.
 - `test/conformance/fixture.test.ts` replays `fixtures/conformance.json` through the handlers, so a changed answer fails
@@ -125,6 +130,12 @@ scripts/record-fixture.mjs rebuilds the fake provider's recorded fixture
 - `npx plugin-kit check` proves T0, T1 on OpenCode 2.4.1 and the unsupported-host refusal.
 
 ## Docs
+
+The MkDocs site is `mkdocs.yml` and `docs/`: an index, getting started, guides, the reference pages (capabilities,
+configuration, accounts, automations, security) and development. Every page is in the `nav`, because
+`mkdocs build --strict` fails on one that is not, and every relative link is held by `test/unit/repository-style.test.ts`.
+CI builds the site in the `docs` job, and `.github/workflows/docs.yml` publishes it to GitHub Pages on a push to
+`master`.
 
 Generated sections sit between `<!-- generated:<section> -->` and `<!-- /generated:<section> -->` markers; edit the
 manifest, not the section. Hand-written text is plain English: short sentences, one term per concept.
