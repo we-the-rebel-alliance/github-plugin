@@ -49,7 +49,7 @@ opencode plugin add github:we-the-rebel-alliance/github-plugin#v0.0.0
 ```
 
 The first release is `v0.0.0`; a later release pins its own tag. Start a new session, run `/connect`, choose GitHub, and
-ask the agent to call `tools.github.status`. It reports each alias, its state and one next step.
+ask the agent to call the plugin's `status` tool. It reports each alias, its state and one next step.
 [Quick start](docs/getting-started/quickstart.md) reads a repository and a page of activity.
 
 ## Documentation
