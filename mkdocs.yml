@@ -105,6 +105,7 @@ nav:
       - Two GitHub accounts: guides/two-accounts.md
       - Troubleshooting: guides/troubleshooting.md
   - Reference:
+      - Contract: reference/contract.md
       - Capabilities: capabilities.md
       - Configuration: configuration.md
       - Accounts: accounts.md

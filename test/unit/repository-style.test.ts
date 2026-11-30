@@ -33,7 +33,19 @@ function prose(text: string): string {
     .replace(/`[^`\n]*`/g, "")
 }
 
-const SECTIONS = ["What it does", "Highlights", "30-second start", "Documentation", "Development", "Release", "Licence"]
+const SECTIONS = ["What it does", "Contract", "Highlights", "30-second start", "Documentation", "Development", "Release", "Licence"]
+const CONTRACT = ["For", "Not for", "Publishes", "Consumes", "Run by"] as const
+const CONTRACT_PAGE = "docs/reference/contract.md"
+
+/** The five bold lines of a `## Contract` section, each label with text after it. */
+function contractLines(text: string): readonly string[] {
+  const body = text.replace(/<!--.*?-->/gs, "").replace(/(```|~~~).*?\1/gs, "")
+  const section = /^##\s+Contract\s*$([\s\S]*?)(?=^##\s|(?![\s\S]))/m.exec(body)
+  if (section === null) return []
+  return CONTRACT.filter((label) =>
+    new RegExp(`^\\s*[-*]\\s+\\*\\*${label}:\\*\\*\\s*\\S`, "m").test(section[1] ?? ""),
+  )
+}
 
 // The standard's legacy words that this repository may name, as scripts/repository-check matches them, plus the
 // README's own ban on history. The other products' names are left to the organisation's own check, because a plugin is
@@ -89,6 +101,16 @@ test("the README has the standard's sections, in order, under a title that is no
   const title = /^#\s+(.+)$/m.exec(text)
   if (title === null) assert.fail("the README has a title")
   assert.ok(!(title[1] ?? "").includes("@"), "the title is not a package name")
+})
+
+test("the README and the docs page state the contract's five lines", () => {
+  assert.deepEqual(contractLines(read("README.md")), [...CONTRACT])
+  assert.ok(exists(CONTRACT_PAGE), CONTRACT_PAGE)
+  const headings = [...read(CONTRACT_PAGE).matchAll(/^##\s+(.+)$/gm)].map((match) => match[1]?.trim())
+  for (const label of CONTRACT) assert.ok(headings.includes(label), label)
+  const mkdocs = read("mkdocs.yml")
+  const reference = mkdocs.slice(mkdocs.indexOf("  - Reference:"), mkdocs.indexOf("  - Development:"))
+  assert.match(reference, /Contract: reference\/contract\.md/)
 })
 
 test("no legacy word appears in the metadata files or in docs/", () => {
