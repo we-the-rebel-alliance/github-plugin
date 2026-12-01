@@ -968,6 +968,9 @@
     "check": "npm run lint && npm run typecheck && npm run bundle && npm run test && npm run pack && plugin-kit check && plugin-kit docs --check",
     "pack": "node scripts/check-pack.mjs"
   },
+  "overrides": {
+    "cross-spawn": "7.1.2"
+  },
   "devDependencies": {
     "@biomejs/biome": "2.6.9",
     "@opencode/client": "2.4.1",
