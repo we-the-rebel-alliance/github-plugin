@@ -1,6 +1,6 @@
 {
   "name": "@we-the-rebel-alliance/github-plugin",
-  "version": "0.0.1",
+  "version": "0.0.2",
   "description": "GitHub's issues, pull requests, code and Actions in OpenCode, through the vendor's MCP server and its REST and GraphQL API.",
   "keywords": [
     "opencode",

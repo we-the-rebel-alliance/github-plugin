@@ -53,7 +53,7 @@ GitHub from OpenCode, and for teams whose agents read and change their repositor
 OpenCode `>=2.4.1 <2.5.0`, and a GitHub account.
 
 ```sh
-opencode plugin add github:we-the-rebel-alliance/github-plugin#v0.0.1
+opencode plugin add github:we-the-rebel-alliance/github-plugin#v0.0.2
 ```
 
 The first release is `v0.0.0`; a later release pins its own tag. Start a new session, run `/connect`, choose GitHub, and
