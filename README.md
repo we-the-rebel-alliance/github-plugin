@@ -29,7 +29,7 @@ GitHub from OpenCode, and for teams whose agents read and change their repositor
 - **For:** GitHub's repositories, code, issues, pull requests, Actions and security alerts in OpenCode, for people who work in GitHub from OpenCode and for teams whose agents read and change their repositories.
 - **Not for:** the plugin contract and its conformance kit, which `plugin-contract` holds; another service's tools, which that service's own `<name>-plugin` holds; or the OpenCode host and its credentials, which OpenCode owns.
 - **Publishes:** a GitHub release for each tag `vX.Y.Z` from `v0.0.0`, not an npm package: the packed plugin tarball at X.Y.Z with its `capabilities` manifest version 1, its plugin-contract v0 conformance report `conformance.json`, and `SHA256SUMS` with their SHA-256 digests.
-- **Consumes:** `plugin-contract` `v0.0.0` and OpenCode's `@opencode/plugin` 2.4.1, each pinned by version and digest in `package-lock.json`; GitHub's hosted MCP server, its REST API version `2022-11-28` and its GraphQL API.
+- **Consumes:** `plugin-contract` `v0.1.1` and OpenCode's `@opencode/plugin` 2.4.1, each pinned by version and digest in `package-lock.json`; GitHub's hosted MCP server, its REST API version `2022-11-28` and its GraphQL API.
 - **Run by:** the OpenCode hosts that install it, a person's OpenCode and a product host that pins a release tag. `deploy` does not run it.
 
 ## Highlights

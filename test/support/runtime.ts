@@ -1,5 +1,5 @@
 /** The handlers, driven through their real entry, with a fixed clock, no host and a fake GitHub. */
-import { accountsOf } from "@we-the-rebel-alliance/plugin-contract/accounts"
+import { accountsOf, type AccountTelemetry } from "@we-the-rebel-alliance/plugin-contract/accounts"
 import { SourceError } from "@we-the-rebel-alliance/plugin-contract/events"
 import type { MethodCall } from "@we-the-rebel-alliance/plugin-contract/register"
 import type { UnguardedAgentsResult } from "@we-the-rebel-alliance/plugin-contract/access"
@@ -12,6 +12,9 @@ import { ACCOUNTS, createFakeGitHub, NOW } from "./github-fake.ts"
 
 /** The options the fixture and the tests use: two aliases. */
 export const OPTIONS = { accounts: { work: {}, personal: {} } } as const
+
+/** A recorder that writes nothing: a test that reads the event log passes its own. */
+const SILENT_ACCOUNT_EVENTS: AccountTelemetry = { record() {} }
 
 /** The events a call emitted, in order. */
 export interface Sent {
@@ -71,6 +74,7 @@ export function runtimeFor(input: { options?: Readonly<Record<string, unknown>>;
     version,
     hostVersion: "2.4.1",
     accounts: fakeAccounts(input.options ?? OPTIONS, input.missing ?? []),
+    accountEvents: SILENT_ACCOUNT_EVENTS,
     provider: createProvider({ deviceSignIn: true, fetch: fake.fetch }),
     root: process.cwd(),
     clock: () => NOW,

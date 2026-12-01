@@ -5,7 +5,7 @@
  * `ctx.tool`, `ctx.rpc` or `ctx.permission` itself.
  */
 import { Plugin } from "@opencode/plugin"
-import { redactReason } from "@we-the-rebel-alliance/plugin-contract/accounts"
+import { createAccountTelemetry, redactReason } from "@we-the-rebel-alliance/plugin-contract/accounts"
 import { assertHost, register } from "@we-the-rebel-alliance/plugin-contract/register"
 import { loadOptions, registerGithubAccounts } from "./accounts.ts"
 import { handlersFor, type HandlerRuntime } from "./handlers/index.ts"
@@ -32,6 +32,8 @@ export default Plugin.define({
       version,
       hostVersion: context.app.version,
       accounts,
+      // One recorder for the plugin's life: every status list records the sign-in changes of the contract's envelope.
+      accountEvents: createAccountTelemetry(manifest, { version }),
       provider: createProvider({
         deviceSignIn: options.clientId !== undefined,
         ...(options.appSlug === undefined ? {} : { appSlug: options.appSlug }),

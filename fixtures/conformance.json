@@ -324,5 +324,13 @@
       "unguardedAgents": [],
       "nextStep": null
     }
+  },
+  "rpc": {
+    "inputs": {
+      "api": {
+        "method": "GET",
+        "path": "/repos/example/work"
+      }
+    }
   }
 }

@@ -1,4 +1,5 @@
 /** The shapes, refusals and bus nudges the handlers share. */
+import type { AccountTelemetry } from "@we-the-rebel-alliance/plugin-contract/accounts"
 import { SourceError } from "@we-the-rebel-alliance/plugin-contract/events"
 import type { JsonSchema, Manifest } from "@we-the-rebel-alliance/plugin-contract/manifest"
 import type { UnguardedAgentsResult } from "@we-the-rebel-alliance/plugin-contract/access"
@@ -31,6 +32,8 @@ export interface HandlerRuntime {
   readonly hostVersion: string
   /** The accounts and their sign-ins. */
   readonly accounts: AccountWiring
+  /** The account events of the contract's envelope: each status list records the sign-in changes. */
+  readonly accountEvents: AccountTelemetry
   readonly provider: Provider
   /** The project folder a download writes inside. */
   readonly root: string
