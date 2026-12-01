@@ -1,10 +1,12 @@
 // The repository reads to the organisation's repository style: the README's sections in order, the MkDocs site whose
 // nav resolves and holds every page, the docs dependencies pinned, the docs job that the required check needs, the
-// Pages workflow held to the default branch, every relative link resolving, and none of the standard's legacy words in
-// prose. A published package named as its identifier in code formatting is allowed, so prose() removes inline code
-// before the legacy words are matched.
+// Pages workflow held to the default branch, the Release's sums named so a downloaded copy verifies, every relative
+// link resolving, and none of the standard's legacy words in prose. A published package named as its identifier in
+// code formatting is allowed, so prose() removes inline code before the legacy words are matched.
 import assert from "node:assert/strict"
-import { existsSync, readdirSync, readFileSync } from "node:fs"
+import { execFileSync } from "node:child_process"
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
+import { tmpdir } from "node:os"
 import { dirname, join, relative, resolve } from "node:path"
 import { test } from "node:test"
 import { fileURLToPath } from "node:url"
@@ -65,11 +67,15 @@ const HISTORY: readonly (readonly [RegExp, string])[] = [
 ]
 const METADATA = ["README.md", "mkdocs.yml", "AGENTS.md", "CONTRIBUTING.md", "SECURITY.md", "package.json"]
 
+interface Step {
+  readonly run?: string
+}
+
 interface Job {
   readonly "runs-on"?: string
   readonly needs?: string | readonly string[]
   readonly if?: string
-  readonly steps?: readonly unknown[]
+  readonly steps?: readonly Step[]
 }
 
 interface Workflow {
@@ -89,6 +95,23 @@ function job(workflow: Workflow, name: string): Job {
   const found = workflow.jobs?.[name]
   if (found === undefined) assert.fail(`the workflow has a ${name} job`)
   return found
+}
+
+/** The `run` scripts of a workflow's steps, in order across its jobs. */
+function stepScripts(path: string): string[] {
+  const workflow = parseYaml(read(path)) as Workflow
+  return Object.values(workflow.jobs ?? {}).flatMap((entry) => (entry?.steps ?? []).map((step) => step.run ?? ""))
+}
+
+/** The first step script and trimmed line that match the pattern, with the script's place in the workflow. */
+function findLine(path: string, pattern: RegExp): { readonly at: number; readonly line: string } | undefined {
+  const scripts = stepScripts(path)
+  for (const [at, script] of scripts.entries()) {
+    for (const line of script.split("\n")) {
+      if (pattern.test(line.trim())) return { at, line: line.trim() }
+    }
+  }
+  return undefined
 }
 
 test("the README has the standard's sections, in order, under a title that is not a package name", () => {
@@ -201,6 +224,42 @@ test("a second workflow publishes the site to GitHub Pages only on a push to mas
   // A manual run from another branch builds the site; it must not publish it.
   assert.equal(deploy.if, "github.event_name == 'push' && github.ref == 'refs/heads/master'")
   assert.ok(workflow.on?.push?.branches?.includes("master"), "the workflow runs on a push to master")
+})
+
+test("the Release's SHA256SUMS names bare files, so sha256sum -c passes on a download", () => {
+  const write = findLine(".github/workflows/release.yml", /sha256sum\b.*> .*SHA256SUMS\)?$/)
+  assert.ok(write !== undefined, "release.yml writes no SHA256SUMS")
+  assert.equal(
+    write.line,
+    "(cd release && sha256sum ./*.tgz ./conformance.json > SHA256SUMS)",
+    "release.yml writes SHA256SUMS with a folder in each name",
+  )
+  const check = findLine(".github/workflows/release.yml", /sha256sum -c SHA256SUMS\)?$/)
+  assert.ok(check !== undefined, "release.yml does not check SHA256SUMS")
+  assert.equal(check.line, "(cd release && sha256sum -c SHA256SUMS)", "release.yml checks SHA256SUMS somewhere else")
+  assert.ok(check.at > write.at, "release.yml checks SHA256SUMS before it writes them")
+
+  const directory = mkdtempSync(join(tmpdir(), "release-sums-"))
+  const download = mkdtempSync(join(tmpdir(), "release-download-"))
+  try {
+    mkdirSync(join(directory, "release"))
+    writeFileSync(join(directory, "release", "example-0.0.1.tgz"), "the tarball")
+    writeFileSync(join(directory, "release", "conformance.json"), "{}\n")
+    execFileSync("bash", ["-c", `set -euo pipefail\n${write.line}\n${check.line}`], { cwd: directory, stdio: "pipe" })
+    const sums = readFileSync(join(directory, "release", "SHA256SUMS"), "utf8").trim().split("\n")
+    assert.equal(sums.length, 2, "SHA256SUMS does not name both release files")
+    for (const line of sums) {
+      const name = line.split(/\s+/).slice(1).join(" ")
+      assert.match(name, /^\.\/[^/]+$/, `SHA256SUMS names ${name}, not a file beside it`)
+    }
+    for (const file of ["example-0.0.1.tgz", "conformance.json", "SHA256SUMS"]) {
+      copyFileSync(join(directory, "release", file), join(download, file))
+    }
+    execFileSync("sha256sum", ["-c", "SHA256SUMS"], { cwd: download, stdio: "pipe" })
+  } finally {
+    rmSync(directory, { recursive: true, force: true })
+    rmSync(download, { recursive: true, force: true })
+  }
 })
 
 test("every relative link in the README and in docs/ resolves", () => {

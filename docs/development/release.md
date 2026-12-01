@@ -29,7 +29,9 @@ git push origin vX.Y.Z
 
 1. it checks that the tag names the version in `package.json`;
 2. it runs `npm run check`, the whole gate;
-3. it packs the release files: the tarball, `conformance.json` from `plugin-kit check`, and `SHA256SUMS`;
+3. it packs the release files: the tarball, `conformance.json` from `plugin-kit check`, and `SHA256SUMS`, then checks
+   the files against `SHA256SUMS`. Each sum names its file by bare name, so `sha256sum -c SHA256SUMS` passes in the
+   folder a person downloads;
 4. it creates the GitHub release with those files and generated notes.
 
 A tag that names another version fails before anything is published.
