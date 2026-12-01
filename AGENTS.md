@@ -123,6 +123,8 @@ scripts/record-fixture.mjs rebuilds the fake provider's recorded fixture
   refusals and the transform.
 - `test/unit/repository-style.test.ts` proves the README's sections, the MkDocs site's nav and pinned requirements, the
   `docs` job and the Pages workflow, every relative link and the absence of the standard's legacy words.
+- `test/unit/lockfile.test.ts` proves every `cross-spawn` in `package-lock.json` is 7.1.2 or later, past
+  GHSA-ghv9-86vm-4v8m.
 - `test/host/skills.test.ts` loads the built plugin in the real embedded 2.4.1 host and proves every `skills/*/SKILL.md`
   id and its YAML description are registered.
 - `test/conformance/fixture.test.ts` replays `fixtures/conformance.json` through the handlers, so a changed answer fails
