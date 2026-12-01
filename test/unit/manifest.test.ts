@@ -5,9 +5,9 @@ import { manifest, packageName, version } from "../../src/manifest.ts"
 
 const methods = Object.entries(manifest.methods)
 
-test("the package is the github plugin at 0.0.0", () => {
+test("the package is the github plugin at 0.0.1", () => {
   assert.equal(packageName, "@we-the-rebel-alliance/github-plugin")
-  assert.equal(version, "0.0.0")
+  assert.equal(version, "0.0.1")
   assert.equal(manifest.plugin.name, "github")
   assert.equal(manifest.plugin.title, "GitHub")
   assert.equal(manifest.plugin.vendor.id, "github")

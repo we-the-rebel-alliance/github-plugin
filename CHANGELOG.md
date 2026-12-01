@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.0.1 (2026-12-01)
+
+- The README states the repository's contract: what the plugin is for and not for, what it publishes and consumes, and
+  who runs it.
+- The README and the docs site read to the repository style, with getting started, guides, reference and development
+  pages.
+
 ## 0.0.0 (2026-11-25)
 
 - GitHub's connector on plugin-contract v0: the hosted MCP tools passed through per account alias, plus `api`,
