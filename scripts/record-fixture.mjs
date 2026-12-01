@@ -72,6 +72,9 @@ const fixture = {
     },
   },
   events: { emitted, status },
+  // The input a refused non-read method is called with: `api` is the plugin's one non-read method, and this passes its
+  // schema, so T1's RPC call reaches the register and the permission refusal rather than an input refusal.
+  rpc: { inputs: { api: { method: "GET", path: "/repos/example/work" } } },
 }
 
 mkdirSync("fixtures", { recursive: true })

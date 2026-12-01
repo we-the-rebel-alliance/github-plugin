@@ -1,0 +1,85 @@
+// The account events of the contract's envelope (contract §19): every status list goes to the one recorder the plugin
+// builds, so an account that signs in, signs out or needs sign-in writes its event once, and a repeated state writes
+// nothing.
+import assert from "node:assert/strict"
+import { mkdtempSync, rmSync } from "node:fs"
+import { tmpdir } from "node:os"
+import { join } from "node:path"
+import { after, test } from "node:test"
+import { createAccountTelemetry, type AccountTelemetry } from "@we-the-rebel-alliance/plugin-contract/accounts"
+import { createEventLog, type TelemetryEvent } from "@we-the-rebel-alliance/plugin-contract/telemetry"
+import { manifest, version } from "../../src/manifest.ts"
+import { fakeAccounts, run, runtimeFor } from "../support/runtime.ts"
+
+const temp = mkdtempSync(join(tmpdir(), "github-account-telemetry-"))
+after(() => rmSync(temp, { recursive: true, force: true }))
+
+let logs = 0
+
+/** A recorder on its own log, as `setup` builds the plugin's one recorder. */
+function recorder(): { readonly telemetry: AccountTelemetry; readonly path: string } {
+  const path = join(temp, `events-${++logs}.jsonl`)
+  return { telemetry: createAccountTelemetry(manifest, { path, version }), path }
+}
+
+function events(path: string): TelemetryEvent[] {
+  return createEventLog({ path }).read()
+}
+
+function named(event: TelemetryEvent): unknown[] {
+  return [event.type, event.data.account?.value, event.data.state?.value]
+}
+
+test("a status that changes an account writes its one event, and a repeated status writes none", async () => {
+  const { telemetry, path } = recorder()
+  const runtime = runtimeFor({ missing: ["personal"], overrides: { accountEvents: telemetry } })
+
+  await run(runtime, "status", {}, "work")
+  assert.deepEqual(events(path).map(named), [
+    ["account.signed_in.v1", "work", "ready"],
+    ["account.needs_sign_in.v1", "personal", "needs_sign_in"],
+  ])
+
+  await run(runtime, "status", {}, "work")
+  assert.equal(events(path).length, 2, "the unchanged status wrote no new event")
+})
+
+test("a ready account that needs sign-in writes its sign-out event", async () => {
+  const base = fakeAccounts()
+  let expired = false
+  const { telemetry, path } = recorder()
+  const runtime = runtimeFor({
+    overrides: {
+      accounts: {
+        ...base,
+        state: async (alias: string) =>
+          expired && alias === "personal" ? { state: "needs_sign_in", reason: "The sign-in expired." } : base.state(alias),
+      },
+      accountEvents: telemetry,
+    },
+  })
+
+  await run(runtime, "status", {}, "work")
+  expired = true
+  await run(runtime, "status", {}, "work")
+
+  assert.deepEqual(events(path).map(named), [
+    ["account.signed_in.v1", "work", "ready"],
+    ["account.signed_in.v1", "personal", "ready"],
+    ["account.signed_out.v1", "personal", "needs_sign_in"],
+  ])
+})
+
+test("an alias in error writes no account event", async () => {
+  const base = fakeAccounts()
+  const { telemetry, path } = recorder()
+  const runtime = runtimeFor({
+    overrides: {
+      accounts: { ...base, state: async () => ({ state: "error", reason: "the connection failed" }) },
+      accountEvents: telemetry,
+    },
+  })
+
+  await run(runtime, "status", {}, "work")
+  assert.deepEqual(events(path), [])
+})

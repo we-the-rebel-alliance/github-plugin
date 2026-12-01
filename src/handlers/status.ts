@@ -3,7 +3,8 @@
  *
  * The host range, the version and the account list come from the manifest and the options; `unguardedAgents` names an
  * agent that no longer holds the rules `register` generated, and is never patched. A change of state is one `status`
- * nudge and one `account` nudge per alias whose sign-in state changed.
+ * nudge and one `account` nudge per alias whose sign-in state changed, and the same list goes to the account events of
+ * the contract's envelope.
  */
 import { accountStatuses, STATUS_SCHEMA, statusAnswer, type AccountSignal } from "@we-the-rebel-alliance/plugin-contract/accounts"
 import type { MethodHandler } from "@we-the-rebel-alliance/plugin-contract/register"
@@ -33,11 +34,13 @@ export function statusHandler(runtime: HandlerRuntime): MethodHandler {
       const next = runtime.nextStep()
       if (next !== null && problems.length === 0) problems.push(next)
       const unguarded = await unguardedOf(call)
+      const statuses = accountStatuses(runtime.accounts.accounts, signals)
+      runtime.accountEvents.record(statuses)
       const answer = statusAnswer({
         manifest: runtime.manifest,
         version: runtime.version,
         hostVersion: runtime.hostVersion,
-        accounts: accountStatuses(runtime.accounts.accounts, signals),
+        accounts: statuses,
         problems,
         unguardedAgents: unguarded,
       })
