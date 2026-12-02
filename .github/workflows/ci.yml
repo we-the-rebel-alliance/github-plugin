@@ -1,48 +1,44 @@
 name: CI
 
-# The org ruleset requires a check named ci, and ci fails closed. The docs job builds the MkDocs site and the check
-# job runs the code gate; ci needs both, runs with if: always(), and fails unless each one succeeded. A failed or
-# skipped job therefore fails the required check, instead of skipping it green.
+# The code gate is the organisation's reusable plugin CI. It runs `plugin / check` (lint, typecheck, the bundle the
+# sources produce, the tests, plugin-kit's conformance and docs checks), `plugin / docs` (mkdocs build --strict),
+# `plugin / actionlint` (every workflow against our runner labels) and `plugin / install` (the pushed commit installed
+# in OpenCode). The pack check is the one step the reusable does not run, so it stays here as its own job.
 #
-# The check job runs the whole code gate, so the required check covers lint, typecheck, bundle drift, tests, the pack
-# check, conformance, docs drift and the forbidden scan.
+# A called workflow's checks report as `<caller> / <callee>`, so the calling job is `plugin`, never `ci`. `ci` is the
+# one required check: it always runs and fails unless every job it needs succeeded, so a failed or skipped job fails
+# the check instead of skipping it green.
 #
 # It runs locally too: npm ci --ignore-scripts && npm run check
 #
-# Public repository: the jobs run on the org's `boxd-public` runner, named directly. A pull request from a fork waits
-# for approval before it runs.
+# Public repository: every job asks for the org's public runner, `boxd-public`, by name.
 
 on:
   pull_request:
   push:
     branches:
       - master
+  merge_group:
 
 permissions:
   contents: read
 
 concurrency:
-  group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/master' }}
 
 jobs:
-  docs:
-    name: docs
+  plugin:
+    name: plugin
+    uses: we-the-rebel-alliance/.github/.github/workflows/reusable-plugin-ci.yml@494b0603415be54b4028b4c33e4f64b1a3d98266
+    with:
+      runner: boxd-public
+      install: true
+
+  pack:
+    name: pack
     runs-on: boxd-public
     timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - name: Install docs dependencies
-        run: python3 -m venv .venv && .venv/bin/pip install -r docs/requirements.txt
-      - name: Build the docs site
-        run: .venv/bin/mkdocs build --strict
-
-  check:
-    name: check
-    runs-on: boxd-public
-    timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -51,35 +47,25 @@ jobs:
         with:
           node-version: 24
           package-manager-cache: false
-      - name: Fetch the contract over HTTPS
-        # The contract is a public repository, and npm records its GitHub dependency over ssh. A runner has no key.
-        run: git config --global url."https://github.com/".insteadOf "ssh://git@github.com/"
       - run: npm ci --ignore-scripts
-      - run: npm run lint
-      - run: npm run typecheck
-      - run: npm run bundle
-      - run: npm run bundle && git diff --exit-code dist/
-      - run: npm test
       - run: npm run pack
-      - run: npx plugin-kit check
-      - run: npx plugin-kit docs --check
 
   ci:
     name: ci
-    # Fail closed: a skipped job is not a pass for a required check, so the aggregate always runs and compares the
-    # result of each job it needs.
     if: always()
-    needs: [docs, check]
+    needs: [plugin, pack]
     runs-on: boxd-public
     timeout-minutes: 5
     steps:
-      - name: Both jobs passed
+      - name: Every job passed
         env:
-          DOCS_RESULT: ${{ needs.docs.result }}
-          CHECK_RESULT: ${{ needs.check.result }}
+          RESULTS: ${{ join(needs.*.result, ' ') }}
         run: |
           set -euo pipefail
-          if [ "$DOCS_RESULT" != "success" ] || [ "$CHECK_RESULT" != "success" ]; then
-            echo "docs is $DOCS_RESULT and check is $CHECK_RESULT; both must succeed"
-            exit 1
-          fi
+          echo "The jobs ended: $RESULTS"
+          for result in $RESULTS; do
+            if [ "$result" != "success" ]; then
+              echo "A job did not pass: $result"
+              exit 1
+            fi
+          done

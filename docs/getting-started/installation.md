@@ -11,7 +11,7 @@
 Install from a release tag:
 
 ```sh
-opencode plugin add github:we-the-rebel-alliance/github-plugin#v0.0.2
+opencode plugin add github:we-the-rebel-alliance/github-plugin#v0.0.6
 ```
 
 The first release is `v0.0.0`; a later release pins its own tag. A Git install does not update by itself: remove the
