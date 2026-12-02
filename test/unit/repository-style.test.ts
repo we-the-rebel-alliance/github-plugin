@@ -209,7 +209,7 @@ test("the docs workflow calls the reusable docs publish, which publishes on a pu
   const pages = job(workflow, "pages")
   assert.equal(pages.uses, `we-the-rebel-alliance/.github/.github/workflows/reusable-docs-publish.yml@${REUSABLE}`)
   assert.deepEqual(pages.with, { runner: "boxd-public" })
-  assert.deepEqual(pages.permissions, { pages: "write", "id-token": "write" })
+  assert.deepEqual(pages.permissions, { contents: "read", pages: "write", "id-token": "write" })
   assert.ok(workflow.on?.push?.branches?.includes("master"), "the workflow runs on a push to master")
   assert.ok(workflow.on !== undefined && "workflow_dispatch" in workflow.on, "the workflow runs by hand too")
 })
