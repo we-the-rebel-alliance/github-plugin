@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.0.6 (2026-12-02)
+
+- CI, docs and release call the organisation's reusable workflows, pinned to the reviewed commit: `plugin` runs the
+  plugin CI with the OpenCode install smoke test, `pages` publishes the site, and `release` makes the GitHub Release.
+  `ci` is still the one required check, and it needs the reusable call and the `pack` job, which the reusable does not
+  run.
+- The workflows gain the merge queue trigger, the workflow-and-ref concurrency group and actionlint, with the runner
+  labels in `.github/actionlint.yaml`.
+- The copies of the organisation's defaults go: the issue forms, the pull request template and `SECURITY.md` live once
+  in `we-the-rebel-alliance/.github`.
+- The contract resolves over `git+https://` in `package.json` and `package-lock.json`, so a fresh `npm ci` needs no SSH
+  key, and the workflows' `insteadOf` workaround goes.
+- `package.json` is private, and its description fits the standard's 120-character limit with no trailing full stop.
+- The dead `docs/plugin-standard.md` and `docs/contract.md` links point at plugin-contract's `docs/reference/`.
+- The README and the installation page pin the current release, `v0.0.6`.
+
 ## 0.0.2 (2026-12-01)
 
 - An account that signs in, signs out or newly needs a sign-in writes one event in plugin-contract v0.1.1's envelope; a

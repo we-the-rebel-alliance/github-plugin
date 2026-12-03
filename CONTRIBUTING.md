@@ -1,9 +1,9 @@
 # Contributing
 
 This repository is an OpenCode plugin on [plugin-contract](https://github.com/we-the-rebel-alliance/plugin-contract) v0.
-The contract is [docs/contract.md](https://github.com/we-the-rebel-alliance/plugin-contract/blob/master/docs/contract.md),
+The contract is [docs/reference/contract.md](https://github.com/we-the-rebel-alliance/plugin-contract/blob/master/docs/reference/contract.md),
 the bar for every plugin repository is
-[docs/plugin-standard.md](https://github.com/we-the-rebel-alliance/plugin-contract/blob/master/docs/plugin-standard.md),
+[docs/reference/plugin-standard.md](https://github.com/we-the-rebel-alliance/plugin-contract/blob/master/docs/reference/plugin-standard.md),
 and [AGENTS.md](AGENTS.md) is the working guide.
 
 ## Set up and check
@@ -27,8 +27,9 @@ npm run check
 | `plugin-kit check` | conformance T0 and T1, the doc file set, the forbidden patterns and no bundled kit |
 | `plugin-kit docs --check` | every generated doc section matches the manifest |
 
-CI runs the same steps in the `check` job and builds the docs site in the `docs` job; the required `ci` check needs
-both. `dist/` is generated and committed; CI bundles it again and fails when the committed copy is stale.
+CI runs the same steps in the reusable plugin CI's `plugin / check` job and builds the docs site in `plugin / docs`; the
+pack check is the separate `pack` job, and the required `ci` check needs every job it runs. `dist/` is generated and
+committed; CI bundles it again and fails when the committed copy is stale.
 
 ## The docs site
 
@@ -48,11 +49,12 @@ link and the repository style's legacy words.
 
 ## The contract pin
 
-`package.json` pins the contract to `github:we-the-rebel-alliance/plugin-contract#v0.0.0`. Move the pin to the
-contract's next release tag; never follow a branch. Never copy a contract module into this repository.
+`package.json` pins the contract to
+`git+https://github.com/we-the-rebel-alliance/plugin-contract.git#v0.1.1`. Move the pin to the contract's next release
+tag; never follow a branch. Never copy a contract module into this repository.
 
 The committed `package-lock.json` records the contract's repository over `git+https`, so a fresh `npm ci` needs no SSH
-key. Keep it that way; CI also rewrites an `ssh://git@github.com/` URL to HTTPS for an older lockfile.
+key; keep it that way.
 
 ## Pull requests
 
@@ -83,4 +85,5 @@ npx plugin-kit record --account personal
 Releases are tags, not npm packages. A release is prepared in one pull request,
 `chore(release): prepare vX.Y.Z`: the version in `package.json` and `package-lock.json`, the `CHANGELOG.md` section, and
 `npx plugin-kit docs` if the manifest changed. The owner pushes the tag after `master`'s CI passed; the release workflow
-checks the tag, builds, and creates the GitHub release with the packed tarball, the conformance report and `SHA256SUMS`.
+checks that the tag is on `master` and names the version, packs the committed `dist/`, and creates the GitHub release
+with the tarball, the conformance report and `SHA256SUMS`.

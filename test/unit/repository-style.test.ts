@@ -1,12 +1,10 @@
 // The repository reads to the organisation's repository style: the README's sections in order, the MkDocs site whose
-// nav resolves and holds every page, the docs dependencies pinned, the docs job that the required check needs, the
-// Pages workflow held to the default branch, the Release's sums named so a downloaded copy verifies, every relative
-// link resolving, and none of the standard's legacy words in prose. A published package named as its identifier in
-// code formatting is allowed, so prose() removes inline code before the legacy words are matched.
+// nav resolves and holds every page, the docs dependencies pinned, the workflows that call the organisation's reusable
+// plugin CI, docs and release, the required `ci` check that needs every job, the organisation's defaults left to
+// .github, every relative link resolving, and none of the standard's legacy words in prose. A published package named
+// as its identifier in code formatting is allowed, so prose() removes inline code before the legacy words are matched.
 import assert from "node:assert/strict"
-import { execFileSync } from "node:child_process"
-import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
-import { tmpdir } from "node:os"
+import { existsSync, readdirSync, readFileSync } from "node:fs"
 import { dirname, join, relative, resolve } from "node:path"
 import { test } from "node:test"
 import { fileURLToPath } from "node:url"
@@ -75,11 +73,20 @@ interface Job {
   readonly "runs-on"?: string
   readonly needs?: string | readonly string[]
   readonly if?: string
+  readonly uses?: string
+  readonly permissions?: Record<string, string>
+  readonly with?: Record<string, unknown>
   readonly steps?: readonly Step[]
 }
 
 interface Workflow {
-  readonly on?: { readonly push?: { readonly branches?: readonly string[] } }
+  readonly on?: {
+    readonly pull_request?: unknown
+    readonly merge_group?: unknown
+    readonly workflow_dispatch?: unknown
+    readonly push?: { readonly branches?: readonly string[]; readonly tags?: readonly string[] }
+  }
+  readonly concurrency?: { readonly group?: string; readonly "cancel-in-progress"?: string | boolean }
   readonly jobs?: Record<string, Job | undefined>
 }
 
@@ -95,23 +102,6 @@ function job(workflow: Workflow, name: string): Job {
   const found = workflow.jobs?.[name]
   if (found === undefined) assert.fail(`the workflow has a ${name} job`)
   return found
-}
-
-/** The `run` scripts of a workflow's steps, in order across its jobs. */
-function stepScripts(path: string): string[] {
-  const workflow = parseYaml(read(path)) as Workflow
-  return Object.values(workflow.jobs ?? {}).flatMap((entry) => (entry?.steps ?? []).map((step) => step.run ?? ""))
-}
-
-/** The first step script and trimmed line that match the pattern, with the script's place in the workflow. */
-function findLine(path: string, pattern: RegExp): { readonly at: number; readonly line: string } | undefined {
-  const scripts = stepScripts(path)
-  for (const [at, script] of scripts.entries()) {
-    for (const line of script.split("\n")) {
-      if (pattern.test(line.trim())) return { at, line: line.trim() }
-    }
-  }
-  return undefined
 }
 
 test("the README has the standard's sections, in order, under a title that is not a package name", () => {
@@ -185,81 +175,79 @@ test("the MkDocs site is Material, with every page in the nav and every requirem
   }
 })
 
-test("the docs job builds the site on the public runner and the ci check needs it", () => {
-  const workflow = parseYaml(read(".github/workflows/ci.yml")) as Workflow
-  const docsJob = job(workflow, "docs")
-  assert.equal(docsJob["runs-on"], "boxd-public")
-  assert.match(JSON.stringify(docsJob.steps), /mkdocs build --strict/)
-  assert.match(JSON.stringify(docsJob.steps), /docs\/requirements\.txt/)
+// A called workflow's checks report as `<caller> / <callee>`, so the calling job is `plugin`, never `ci`, and `ci` is
+// the aggregate that needs every job. A called workflow cannot hold more permission than its caller grants.
+const REUSABLE = "494b0603415be54b4028b4c33e4f64b1a3d98266"
 
-  const checkJob = job(workflow, "check")
-  assert.equal(checkJob["runs-on"], "boxd-public")
-  const steps = JSON.stringify(checkJob.steps)
-  for (const step of ["npm run lint", "npm run typecheck", "npm test", "npm run pack", "npx plugin-kit check", "npx plugin-kit docs --check"]) {
-    assert.ok(steps.includes(step), step)
-  }
+test("ci.yml calls the reusable plugin CI, and the required ci check needs every job", () => {
+  const workflow = parseYaml(read(".github/workflows/ci.yml")) as Workflow
+  const plugin = job(workflow, "plugin")
+  assert.equal(plugin.uses, `we-the-rebel-alliance/.github/.github/workflows/reusable-plugin-ci.yml@${REUSABLE}`)
+  assert.deepEqual(plugin.with, { runner: "boxd-public", install: true })
+
+  // The pack check is the one step the reusable does not run, so it stays here as its own job.
+  const pack = job(workflow, "pack")
+  assert.equal(pack["runs-on"], "boxd-public")
+  assert.match(JSON.stringify(pack.steps), /npm run pack/)
 
   const aggregate = job(workflow, "ci")
-  assert.deepEqual(needsOf(aggregate).sort(), ["check", "docs"])
-  // Without this condition a failed needed job skips ci, and a skipped required check passes.
   assert.equal(aggregate.if, "always()")
+  assert.deepEqual(needsOf(aggregate).sort(), ["pack", "plugin"])
   const aggregateSteps = JSON.stringify(aggregate.steps)
-  assert.ok(aggregateSteps.includes("needs.docs.result"))
-  assert.ok(aggregateSteps.includes("needs.check.result"))
-  assert.ok(aggregateSteps.includes("exit 1"))
-  // The names are not the guard: the step must compare each result with success and exit 1 on anything else.
-  const aggregateText = read(".github/workflows/ci.yml")
-  assert.match(aggregateText, /"\$DOCS_RESULT" != "success"/)
-  assert.match(aggregateText, /"\$CHECK_RESULT" != "success"/)
+  assert.match(aggregateSteps, /join\(needs\.\*\.result/)
+  assert.match(aggregateSteps, /exit 1/)
+
+  assert.ok(workflow.on !== undefined && "merge_group" in workflow.on, "ci.yml has no merge_group: trigger")
+  // The group is per workflow and ref, and a push to master is never cancelled.
+  const text = read(".github/workflows/ci.yml")
+  assert.match(text, /group: ci-\$\{\{ github\.workflow \}\}-\$\{\{ github\.ref \}\}/)
+  assert.match(text, /cancel-in-progress: \$\{\{ github\.ref != 'refs\/heads\/master' \}\}/)
 })
 
-test("a second workflow publishes the site to GitHub Pages only on a push to master", () => {
+test("the docs workflow calls the reusable docs publish, which publishes on a push to master only", () => {
   const workflow = parseYaml(read(".github/workflows/docs.yml")) as Workflow
-  const build = job(workflow, "build")
-  assert.equal(build["runs-on"], "boxd-public")
-  assert.match(JSON.stringify(build.steps), /mkdocs build --strict/)
-  assert.match(JSON.stringify(build.steps), /upload-pages-artifact/)
-  const deploy = job(workflow, "deploy")
-  assert.deepEqual(needsOf(deploy), ["build"])
-  // A manual run from another branch builds the site; it must not publish it.
-  assert.equal(deploy.if, "github.event_name == 'push' && github.ref == 'refs/heads/master'")
+  const pages = job(workflow, "pages")
+  assert.equal(pages.uses, `we-the-rebel-alliance/.github/.github/workflows/reusable-docs-publish.yml@${REUSABLE}`)
+  assert.deepEqual(pages.with, { runner: "boxd-public" })
+  assert.deepEqual(pages.permissions, { contents: "read", pages: "write", "id-token": "write" })
   assert.ok(workflow.on?.push?.branches?.includes("master"), "the workflow runs on a push to master")
+  assert.ok(workflow.on !== undefined && "workflow_dispatch" in workflow.on, "the workflow runs by hand too")
 })
 
-test("the Release's SHA256SUMS names bare files, so sha256sum -c passes on a download", () => {
-  const write = findLine(".github/workflows/release.yml", /sha256sum\b.*> .*SHA256SUMS\)?$/)
-  assert.ok(write !== undefined, "release.yml writes no SHA256SUMS")
-  assert.equal(
-    write.line,
-    "(cd release && sha256sum ./*.tgz ./conformance.json > SHA256SUMS)",
-    "release.yml writes SHA256SUMS with a folder in each name",
-  )
-  const check = findLine(".github/workflows/release.yml", /sha256sum -c SHA256SUMS\)?$/)
-  assert.ok(check !== undefined, "release.yml does not check SHA256SUMS")
-  assert.equal(check.line, "(cd release && sha256sum -c SHA256SUMS)", "release.yml checks SHA256SUMS somewhere else")
-  assert.ok(check.at > write.at, "release.yml checks SHA256SUMS before it writes them")
+test("the release workflow calls the reusable plugin release with contents: write", () => {
+  const workflow = parseYaml(read(".github/workflows/release.yml")) as Workflow
+  const release = job(workflow, "release")
+  assert.equal(release.uses, `we-the-rebel-alliance/.github/.github/workflows/reusable-plugin-release.yml@${REUSABLE}`)
+  assert.deepEqual(release.with, { runner: "boxd-public" })
+  assert.equal(release.permissions?.contents, "write")
+  assert.deepEqual(workflow.on?.push?.tags, ["v*"])
+  // The reusable workflow writes bare-name SHA256SUMS and checks it, so the caller holds no step of its own.
+  assert.ok(!/^\s+run:/m.test(read(".github/workflows/release.yml")), "release.yml copies the release steps")
+})
 
-  const directory = mkdtempSync(join(tmpdir(), "release-sums-"))
-  const download = mkdtempSync(join(tmpdir(), "release-download-"))
-  try {
-    mkdirSync(join(directory, "release"))
-    writeFileSync(join(directory, "release", "example-0.0.1.tgz"), "the tarball")
-    writeFileSync(join(directory, "release", "conformance.json"), "{}\n")
-    execFileSync("bash", ["-c", `set -euo pipefail\n${write.line}\n${check.line}`], { cwd: directory, stdio: "pipe" })
-    const sums = readFileSync(join(directory, "release", "SHA256SUMS"), "utf8").trim().split("\n")
-    assert.equal(sums.length, 2, "SHA256SUMS does not name both release files")
-    for (const line of sums) {
-      const name = line.split(/\s+/).slice(1).join(" ")
-      assert.match(name, /^\.\/[^/]+$/, `SHA256SUMS names ${name}, not a file beside it`)
-    }
-    for (const file of ["example-0.0.1.tgz", "conformance.json", "SHA256SUMS"]) {
-      copyFileSync(join(directory, "release", file), join(download, file))
-    }
-    execFileSync("sha256sum", ["-c", "SHA256SUMS"], { cwd: download, stdio: "pipe" })
-  } finally {
-    rmSync(directory, { recursive: true, force: true })
-    rmSync(download, { recursive: true, force: true })
+test("the organisation's defaults are not copied here, and actionlint knows our runner labels", () => {
+  const duplicates = [
+    ".github/ISSUE_TEMPLATE/bug.yml",
+    ".github/ISSUE_TEMPLATE/feature.yml",
+    ".github/PULL_REQUEST_TEMPLATE.md",
+    "SECURITY.md",
+  ]
+  for (const path of duplicates) assert.ok(!exists(path), `${path} is a copy of an organisation default`)
+  const config = parseYaml(read(".github/actionlint.yaml")) as {
+    readonly "self-hosted-runner"?: { readonly labels?: readonly string[] }
   }
+  for (const label of ["boxd", "boxd-public", "boxd-windows", "boxd-deploy"]) {
+    assert.ok(config["self-hosted-runner"]?.labels?.includes(label), `.github/actionlint.yaml does not name ${label}`)
+  }
+})
+
+test("package.json is private, and its description is the standard's shape", () => {
+  const pkg = JSON.parse(read("package.json")) as { readonly private?: boolean; readonly description?: string }
+  assert.equal(pkg.private, true)
+  const description = pkg.description ?? ""
+  assert.ok(description.length > 0, "the description is empty")
+  assert.ok(description.length <= 120, `the description is ${description.length} characters, more than 120`)
+  assert.ok(!description.endsWith("."), "the description ends with a full stop")
 })
 
 test("every relative link in the README and in docs/ resolves", () => {

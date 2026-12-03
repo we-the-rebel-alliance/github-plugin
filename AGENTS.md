@@ -1,9 +1,9 @@
 # AGENTS.md: GitHub plugin (`github`)
 
 For agents working in this repository. Read it fully before changing anything. The plugin follows
-[the plugin standard](https://github.com/we-the-rebel-alliance/plugin-contract/blob/master/docs/plugin-standard.md) and
-[the contract](https://github.com/we-the-rebel-alliance/plugin-contract/blob/master/docs/contract.md); where this file is
-silent, they decide.
+[the plugin standard](https://github.com/we-the-rebel-alliance/plugin-contract/blob/master/docs/reference/plugin-standard.md)
+and [the contract](https://github.com/we-the-rebel-alliance/plugin-contract/blob/master/docs/reference/contract.md); where
+this file is silent, they decide.
 
 ## What this plugin is
 
@@ -122,7 +122,8 @@ scripts/record-fixture.mjs rebuilds the fake provider's recorded fixture
 - `test/unit/skills.test.ts` proves `readSkills`/`registerSkills`: the shipped set, a folded `>` description, the
   refusals and the transform.
 - `test/unit/repository-style.test.ts` proves the README's sections, the MkDocs site's nav and pinned requirements, the
-  `docs` job and the Pages workflow, every relative link and the absence of the standard's legacy words.
+  reusable workflow calls the required `ci` check needs, every relative link and the absence of the standard's legacy
+  words.
 - `test/unit/lockfile.test.ts` proves every `cross-spawn` in `package-lock.json` is 7.1.2 or later, past
   GHSA-ghv9-86vm-4v8m.
 - `test/host/skills.test.ts` loads the built plugin in the real embedded 2.4.1 host and proves every `skills/*/SKILL.md`
@@ -136,8 +137,8 @@ scripts/record-fixture.mjs rebuilds the fake provider's recorded fixture
 The MkDocs site is `mkdocs.yml` and `docs/`: an index, getting started, guides, the reference pages (capabilities,
 configuration, accounts, automations, security) and development. Every page is in the `nav`, because
 `mkdocs build --strict` fails on one that is not, and every relative link is held by `test/unit/repository-style.test.ts`.
-CI builds the site in the `docs` job, and `.github/workflows/docs.yml` publishes it to GitHub Pages on a push to
-`master`.
+CI builds the site in the reusable plugin CI's `plugin / docs` job, and `.github/workflows/docs.yml` calls the reusable
+docs publish workflow on a push to `master`.
 
 Generated sections sit between `<!-- generated:<section> -->` and `<!-- /generated:<section> -->` markers; edit the
 manifest, not the section. Hand-written text is plain English: short sentences, one term per concept.
