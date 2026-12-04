@@ -20,6 +20,8 @@ GitHub from OpenCode, and for teams whose agents read and change their repositor
   names.
 - Follows the issues, pull requests, commits and notifications you are involved in as a cursor-based feed an automation
   can read.
+- Lists one repository's issues and pull requests as a `table` snapshot, so a dashboard reads structured rows instead of
+  polling the vendor's tool answers.
 - Signs in through GitHub device flow or a fine-grained personal access token, and reads an Enterprise Server through
   `api`.
 - Keeps reads and changes apart: reads run at every access level, changes ask or are off, and `api` asks on every call.
@@ -42,6 +44,8 @@ GitHub from OpenCode, and for teams whose agents read and change their repositor
   release-asset uploads.
 - **An activity feed with a cursor.** `events_list` merges issues, pull requests, commits and notifications, oldest
   first, per account.
+- **An issues snapshot for dashboards.** `issues` lists a repository's issues and pull requests as one `table` with
+  one level of structured data, read through the `github.issues` source.
 - **Untrusted by default.** Every page, probe and `api` answer carries `trust: "untrusted"`, and GitHub's text never
   becomes an instruction or a status line.
 - **Nothing stored.** OpenCode holds the credentials; the plugin writes no token to disk and logs none.
@@ -110,6 +114,7 @@ The plugin's contract surface, generated from `package.json`.
 |---|---|---|---|
 | `api` | admin | optional | `rest.read`, `rest.write`, `graphql.query`, `graphql.mutation`, `download`, `upload` |
 | `events_list` | read | optional | `search.issues`, `search.commits`, `notifications.list` |
+| `issues` | read | optional | `issues.list`, `pull_requests.list` |
 | `probe` | read | optional | `users.get` |
 | `status` | read | none | — |
 | `mcp:actions_get` | read | optional | `actions_get` |
@@ -216,6 +221,7 @@ The plugin's contract surface, generated from `package.json`.
 | Source | Kind | Reads or output | Method | Cost |
 |---|---|---|---|---|
 | `github.activity` | events | `event` | `events_list` | free |
+| `github.issues` | snapshot | `table` | `issues` | free |
 
 ### Actions
 

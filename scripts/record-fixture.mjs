@@ -11,9 +11,10 @@ import { NOW } from "../test/support/github-fake.ts"
 import { runtimeFor, run } from "../test/support/runtime.ts"
 
 const runtime = runtimeFor()
-const source = manifest.sources[0]
-if (source === undefined) throw new Error("the manifest declares no source")
-const sourceName = typeof source.input?.["source"] === "string" ? source.input["source"] : source.id
+const activitySource = manifest.sources.find((item) => item.id === "github.activity")
+const issuesSource = manifest.sources.find((item) => item.id === "github.issues")
+if (activitySource === undefined || issuesSource === undefined) throw new Error("the manifest does not declare both GitHub sources")
+const sourceName = typeof activitySource.input?.source === "string" ? activitySource.input.source : activitySource.id
 const since = "2026-11-01T00:00:00.000Z"
 
 const page = (account, input) => run(runtime, "events_list", { source: sourceName, ...input }, account)
@@ -36,6 +37,7 @@ const cursorRefusal = await refusal("personal", { cursor: workPage.cursor })
 const sourceRefusal = await refusal("work", { source: "other" })
 
 const probe = await run(runtime, "probe", { source: sourceName }, "work")
+const issues = await run(runtime, "issues", { source: "github", owner: "example", repo: "work", state: "all", kind: "both", limit: 50 }, "work")
 const sent = []
 const status = await run(runtime, "status", {}, "work", sent)
 // One change, so the fixture names every event the manifest declares: changed after the write, status and account from
@@ -54,7 +56,7 @@ const fixture = {
     cursors: [{ method: "events_list", account: "work", other: "personal", code: "CURSOR_INVALID" }],
   },
   sources: {
-    [source.id]: {
+    [activitySource.id]: {
       cases: [
         { name: "a work page", input: { source: sourceName, account: "work", since }, expect: "page", answer: workPage },
         { name: "a personal page", input: { source: sourceName, account: "personal", since }, expect: "page", answer: personalPage },
@@ -69,6 +71,13 @@ const fixture = {
       ],
       probe: { input: { source: sourceName, account: "work" }, answer: probe },
       atomicPages: { reason: "one page merges four provider reads under one cut, so a page is not one provider request" },
+    },
+    [issuesSource.id]: {
+      snapshot: {
+        input: { source: "github", account: "work", owner: "example", repo: "work", state: "all", kind: "both", limit: 50 },
+        answer: issues,
+      },
+      probe: { input: { source: "github", account: "work" }, answer: probe },
     },
   },
   events: { emitted, status },

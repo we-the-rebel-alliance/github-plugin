@@ -9,13 +9,15 @@ import { findSource } from "@we-the-rebel-alliance/plugin-contract/manifest"
 import { acceptAnswer } from "@we-the-rebel-alliance/plugin-contract/read"
 import { manifest } from "../../src/manifest.ts"
 import { createProvider } from "../../src/provider/client.ts"
-import { ACCOUNTS, createFakeGitHub, NOW } from "../support/github-fake.ts"
+import type { ApiOutput } from "../../src/provider/api.ts"
+import { issuesSnapshot } from "../../src/provider/issues.ts"
+import { ACCOUNTS, createFakeGitHub, EXTRA_WORK_ISSUES, NOW, type FakeOptions } from "../support/github-fake.ts"
 
 const work = ACCOUNTS["work"]!
 const personal = ACCOUNTS["personal"]!
 
-function setup() {
-  const fake = createFakeGitHub()
+function setup(options: FakeOptions = {}) {
+  const fake = createFakeGitHub(options)
   return { fake, provider: createProvider({ deviceSignIn: true, fetch: fake.fetch }) }
 }
 
@@ -222,6 +224,137 @@ test("a GraphQL query reads and a mutation changes", async () => {
   assert.equal(read.changed, false)
   const write = await provider.api({ credential: work, input: { graphql: { query: "mutation { addStar(input: {}) { clientMutationId } }" } }, root: process.cwd() })
   assert.equal(write.changed, true)
+})
+
+test("issues reads a repository's issues and pull requests as one table, newest update first", async () => {
+  const { fake, provider } = setup()
+  const snapshot = await provider.issues({ credential: work, request: { owner: "example", repo: "work", state: "all", kind: "both", limit: 50 }, now: NOW })
+  assert.equal(snapshot.asOf, new Date(NOW).toISOString())
+  assert.equal(snapshot.trust, "untrusted")
+  assert.deepEqual(snapshot.data.columns.map((column) => column.key), ["kind", "number", "title", "state", "labels", "closed_at", "updated_at", "url"])
+  assert.deepEqual(snapshot.data.rows.map((row) => [row["kind"], row["number"], row["state"]]), [
+    ["pull_request", 8, "merged"],
+    ["issue", 7, "open"],
+  ])
+  assert.equal(snapshot.data.rows[0]?.["closed_at"], "2026-11-21T12:00:00Z")
+  assert.equal(snapshot.data.rows[0]?.["url"], "https://github.com/example/work/pull/8")
+  assert.equal(snapshot.data.rows[1]?.["labels"], "ops")
+  assert.deepEqual(fake.calls, ["POST /graphql"])
+  // The answer is a snapshot source's, and a pick reaches a row's field without another envelope.
+  const source = findSource(manifest, "github.issues")
+  if (source === undefined) throw new Error("the manifest declares no github.issues source")
+  const accepted = acceptAnswer(source, "work", { account: "work", ...snapshot }, { pick: ["rows[].title"] })
+  assert.equal(accepted.ok, true, accepted.ok ? "" : accepted.failure.message)
+  if (accepted.ok && accepted.kind === "snapshot") assert.deepEqual(accepted.snapshot.data["rows"], [{ title: "Retry the webhook delivery" }, { title: "Queue migration notes" }])
+})
+
+test("issues narrows the GraphQL read by state and kind", async () => {
+  const { provider } = setup()
+  const snapshot = await provider.issues({ credential: work, request: { owner: "example", repo: "work", state: "open", kind: "issues", limit: 5 }, now: NOW })
+  assert.deepEqual(snapshot.data.rows.map((row) => [row["kind"], row["number"], row["state"]]), [["issue", 7, "open"]])
+})
+
+test("issues defaults to open items and fifty rows", async () => {
+  const { fake, provider } = setup({ extraWorkIssues: EXTRA_WORK_ISSUES })
+  const snapshot = await provider.issues({ credential: work, request: { owner: "example", repo: "work" }, now: NOW })
+  assert.deepEqual(snapshot.data.rows.map((row) => [row["kind"], row["number"], row["state"]]), [
+    ["issue", 11, "open"],
+    ["issue", 10, "open"],
+    ["issue", 7, "open"],
+  ])
+  const variables = fake.graphqlRequests.at(-1)
+  assert.equal(variables?.["first"], 50)
+  assert.deepEqual(variables?.["issueStates"], ["OPEN"])
+  assert.deepEqual(variables?.["pullRequestStates"], ["OPEN"])
+})
+
+test("issues with closed state lists closed issues and merged pull requests", async () => {
+  const { fake, provider } = setup({ extraWorkIssues: EXTRA_WORK_ISSUES })
+  const snapshot = await provider.issues({ credential: work, request: { owner: "example", repo: "work", state: "closed", kind: "both", limit: 50 }, now: NOW })
+  assert.deepEqual(snapshot.data.rows.map((row) => [row["kind"], row["number"], row["state"]]), [
+    ["issue", 9, "closed"],
+    ["pull_request", 8, "merged"],
+  ])
+  const variables = fake.graphqlRequests.at(-1)
+  assert.deepEqual(variables?.["issueStates"], ["CLOSED"])
+  assert.deepEqual(variables?.["pullRequestStates"], ["CLOSED", "MERGED"])
+})
+
+test("issues with kind pull_requests reads only pull requests", async () => {
+  const { fake, provider } = setup({ extraWorkIssues: EXTRA_WORK_ISSUES })
+  const snapshot = await provider.issues({ credential: work, request: { owner: "example", repo: "work", state: "all", kind: "pull_requests", limit: 50 }, now: NOW })
+  assert.deepEqual(snapshot.data.rows.map((row) => [row["kind"], row["number"], row["state"]]), [["pull_request", 8, "merged"]])
+  const variables = fake.graphqlRequests.at(-1)
+  assert.equal(variables?.["withIssues"], false)
+  assert.equal(variables?.["withPullRequests"], true)
+})
+
+test("issues with kind issues reads only issues", async () => {
+  const { fake, provider } = setup({ extraWorkIssues: EXTRA_WORK_ISSUES })
+  const snapshot = await provider.issues({ credential: work, request: { owner: "example", repo: "work", state: "all", kind: "issues", limit: 50 }, now: NOW })
+  assert.deepEqual(snapshot.data.rows.map((row) => [row["kind"], row["number"], row["state"]]), [
+    ["issue", 11, "open"],
+    ["issue", 10, "open"],
+    ["issue", 9, "closed"],
+    ["issue", 7, "open"],
+  ])
+  const variables = fake.graphqlRequests.at(-1)
+  assert.equal(variables?.["withIssues"], true)
+  assert.equal(variables?.["withPullRequests"], false)
+})
+
+test("issues with limit one answers the newest row and cuts a long title to a cell", async () => {
+  const { fake, provider } = setup({ extraWorkIssues: EXTRA_WORK_ISSUES })
+  const snapshot = await provider.issues({ credential: work, request: { owner: "example", repo: "work", state: "all", kind: "both", limit: 1 }, now: NOW })
+  assert.deepEqual(snapshot.data.rows.map((row) => [row["kind"], row["number"], row["state"]]), [["issue", 11, "open"]])
+  const title = snapshot.data.rows[0]?.["title"]
+  if (typeof title !== "string") throw new Error("the title cell is not a string")
+  assert.equal(title.length, 200)
+  assert.ok(title.endsWith("..."))
+  assert.equal(fake.graphqlRequests.at(-1)?.["first"], 1)
+})
+
+test("issues refuses a repository GitHub does not answer", async () => {
+  const { provider } = setup()
+  await assert.rejects(
+    () => provider.issues({ credential: work, request: { owner: "example", repo: "missing", state: "open", kind: "both", limit: 5 }, now: NOW }),
+    (error: unknown) => error instanceof SourceError && error.code === "UNAVAILABLE",
+  )
+})
+
+test("issues names a GraphQL error rather than the HTTP 200 it arrived with", async () => {
+  const { provider } = setup()
+  await assert.rejects(
+    () => provider.issues({ credential: work, request: { owner: "example", repo: "forbidden", state: "open", kind: "both", limit: 5 }, now: NOW }),
+    (error: unknown) =>
+      error instanceof SourceError &&
+      error.code === "UNAVAILABLE" &&
+      /GraphQL error: Could not resolve to a Repository/.test(error.message) &&
+      !/with 200/.test(error.message),
+  )
+})
+
+const answer = (over: Partial<ApiOutput>): ApiOutput => ({ ok: true, status: 200, truncated: false, trust: "untrusted", ...over })
+
+test("issues maps a 401 to NEEDS_SIGN_IN", async () => {
+  await assert.rejects(
+    () => issuesSnapshot(async () => answer({ ok: false, status: 401 }), { owner: "example", repo: "work" }, NOW),
+    (error: unknown) => error instanceof SourceError && error.code === "NEEDS_SIGN_IN",
+  )
+})
+
+test("issues maps a 429 to RATE_LIMITED", async () => {
+  await assert.rejects(
+    () => issuesSnapshot(async () => answer({ ok: false, status: 429 }), { owner: "example", repo: "work" }, NOW),
+    (error: unknown) => error instanceof SourceError && error.code === "RATE_LIMITED",
+  )
+})
+
+test("issues refuses a truncated answer as TOO_LARGE", async () => {
+  await assert.rejects(
+    () => issuesSnapshot(async () => answer({ truncated: true }), { owner: "example", repo: "work" }, NOW),
+    (error: unknown) => error instanceof SourceError && error.code === "TOO_LARGE",
+  )
 })
 
 test("a 4xx is a result with ok: false, and its next step says what GitHub means", async () => {

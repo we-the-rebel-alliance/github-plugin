@@ -21,13 +21,13 @@ test("the manifest is the contract's, and the namespace line fits its budget", (
   assert.deepEqual(manifest.plugin.host.tested, ["2.4.1"])
 })
 
-test("every callable is declared once: 102 methods, the inventory's classes", () => {
-  assert.equal(methods.length, 102)
+test("every callable is declared once: 103 methods, the inventory's classes", () => {
+  assert.equal(methods.length, 103)
   const classes = methods.reduce<Record<string, number>>((counts, [, item]) => {
     counts[item.class] = (counts[item.class] ?? 0) + 1
     return counts
   }, {})
-  assert.deepEqual(classes, { read: 64, write: 28, send: 5, delete: 2, admin: 3 })
+  assert.deepEqual(classes, { read: 65, write: 28, send: 5, delete: 2, admin: 3 })
   assert.equal(methods.filter(([name]) => name.startsWith("mcp:")).length, 98)
   assert.equal(new Set(methods.map(([name]) => name)).size, methods.length)
 })
@@ -58,7 +58,7 @@ test("a pass-through tool's operation is its own name, and the dangerous names c
 })
 
 test("the activity source is declared once, with its service, operations and limits", () => {
-  assert.equal(manifest.sources.length, 1)
+  assert.equal(manifest.sources.length, 2)
   const source = manifest.sources[0]!
   assert.equal(source.id, "github.activity")
   assert.equal(source.kind, "events")
@@ -69,6 +69,27 @@ test("the activity source is declared once, with its service, operations and lim
   assert.equal(source.cost?.class, "free")
   assert.ok((source.maxBytes ?? 0) > 0 && (source.maxBytes ?? 0) <= 1_048_576)
   const operations = manifest.methods["events_list"]?.operations ?? []
+  for (const operation of source.operations ?? []) assert.ok(operations.includes(operation), operation)
+})
+
+test("the issues source is a snapshot table with a repository's owner, repo, state, kind and limit", () => {
+  const source = manifest.sources.find((item) => item.id === "github.issues")
+  assert.ok(source !== undefined)
+  assert.equal(source.kind, "snapshot")
+  if (source.kind !== "snapshot") return
+  assert.equal(source.output, "table")
+  assert.equal(source.method, "issues")
+  assert.deepEqual(source.input, { source: "github" })
+  assert.equal(source.service?.id, "github.issues")
+  assert.equal(source.private, true)
+  assert.equal(source.cost?.class, "free")
+  assert.ok((source.maxBytes ?? 0) > 0 && (source.maxBytes ?? 0) <= 1_048_576)
+  assert.equal(source.params?.["owner"]?.required, true)
+  assert.equal(source.params?.["repo"]?.required, true)
+  assert.deepEqual(source.params?.["state"]?.enum, ["open", "closed", "all"])
+  assert.deepEqual(source.params?.["kind"]?.enum, ["issues", "pull_requests", "both"])
+  assert.equal(source.params?.["limit"]?.maximum, 100)
+  const operations = manifest.methods["issues"]?.operations ?? []
   for (const operation of source.operations ?? []) assert.ok(operations.includes(operation), operation)
 })
 

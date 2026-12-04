@@ -219,6 +219,14 @@
           "notifications.list"
         ]
       },
+      "issues": {
+        "class": "read",
+        "accounts": "optional",
+        "operations": [
+          "issues.list",
+          "pull_requests.list"
+        ]
+      },
       "probe": {
         "class": "read",
         "accounts": "optional",
@@ -949,6 +957,74 @@
         "urlHosts": [
           "github.com"
         ]
+      },
+      {
+        "id": "github.issues",
+        "kind": "snapshot",
+        "output": "table",
+        "method": "issues",
+        "input": {
+          "source": "github"
+        },
+        "service": {
+          "id": "github.issues",
+          "label": "Issues and pull requests"
+        },
+        "operations": [
+          "issues.list",
+          "pull_requests.list"
+        ],
+        "signals": [
+          "bus"
+        ],
+        "private": true,
+        "cost": {
+          "class": "free"
+        },
+        "maxBytes": 262144,
+        "params": {
+          "owner": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100,
+            "required": true,
+            "describe": "The repository owner, such as we-the-rebel-alliance."
+          },
+          "repo": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100,
+            "required": true,
+            "describe": "The repository name, such as github-plugin."
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "open",
+              "closed",
+              "all"
+            ],
+            "default": "open",
+            "describe": "Which issues and pull requests to list: open, closed (merged pull requests included) or all."
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "issues",
+              "pull_requests",
+              "both"
+            ],
+            "default": "both",
+            "describe": "Whether to list issues, pull requests or both."
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "default": 50,
+            "describe": "The most rows to answer, newest update first."
+          }
+        }
       }
     ],
     "actions": [],

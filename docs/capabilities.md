@@ -9,6 +9,7 @@ Every method, source, action and bus event the manifest declares.
 |---|---|---|---|
 | `api` | admin | optional | `rest.read`, `rest.write`, `graphql.query`, `graphql.mutation`, `download`, `upload` |
 | `events_list` | read | optional | `search.issues`, `search.commits`, `notifications.list` |
+| `issues` | read | optional | `issues.list`, `pull_requests.list` |
 | `probe` | read | optional | `users.get` |
 | `status` | read | none | — |
 | `mcp:actions_get` | read | optional | `actions_get` |
@@ -115,6 +116,7 @@ Every method, source, action and bus event the manifest declares.
 | Source | Kind | Reads or output | Method | Cost |
 |---|---|---|---|---|
 | `github.activity` | events | `event` | `events_list` | free |
+| `github.issues` | snapshot | `table` | `issues` | free |
 
 ### Actions
 
@@ -136,6 +138,13 @@ with its state and owner, the agents whose rules miss the generated ones, and on
 authored, and notifications the sign-in may read, merged oldest first with a cursor. The cursor is bound to the plugin,
 source, alias and sign-in, so another alias's cursor is `CURSOR_INVALID`.
 
+`issues` lists one repository's issues and pull requests, newest update first, as a `table` snapshot: each row carries
+`kind`, `number`, `title`, `state`, `labels`, `closed_at`, `updated_at` and `url`, plus `author`, `assignees`, `comments`,
+`created_at`, `merged_at` and `draft` for a pick. It takes `owner` and `repo`, and may narrow with `state` (`open`,
+`closed` or `all`), `kind` (`issues`, `pull_requests` or `both`) and `limit` (1 to 100, default 50). The answer is the
+snapshot envelope `{ account, data, asOf, trust }`: one level of structured data, with no second `output` and no text
+copy of the table. It is a sample, not a total.
+
 `api` is GitHub's REST and GraphQL API. It reads with GET and HEAD and the two Markdown renders, and every other request
 changes GitHub. A successful change emits `changed`; a read does not. The method declares its whole reach as operations
 (`rest.read`, `rest.write`, `graphql.query`, `graphql.mutation`, `download`, `upload`), and the permission gate asserts
@@ -156,6 +165,11 @@ vendor's tool accepts. On a GitHub Enterprise alias there are no MCP tools; `api
 `github.activity` is an events source (`kind: "events"`, `reads: "event"`). Its labels say what each item was (`issue`, `pr`, `commit`,
 the notification's type) and its state. It is private: it reads repositories the sign-in can see and the person's
 notifications. GitHub's API is not billed, so its cost class is `free`; GitHub's rate limits still apply.
+
+`github.issues` is a snapshot source (`kind: "snapshot"`, `output: "table"`) read by `issues`. It takes the repository
+as `owner` and `repo`, with the optional `state`, `kind` and `limit` params. A dashboard binds it as a provider and
+picks row fields such as `rows[].title`; an action can call `issues` live. Its answer is `{ account, data, asOf, trust }`,
+with the contract's `table` output in `data`.
 
 ## Actions and bus events
 

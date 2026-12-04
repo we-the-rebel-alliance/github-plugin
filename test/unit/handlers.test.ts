@@ -4,7 +4,7 @@ import { SourceError } from "@we-the-rebel-alliance/plugin-contract/events"
 import { accountStatuses } from "@we-the-rebel-alliance/plugin-contract/accounts"
 import { unguardedOf } from "../../src/handlers/shared.ts"
 import { createProvider } from "../../src/provider/client.ts"
-import { createFakeGitHub } from "../support/github-fake.ts"
+import { createFakeGitHub, EXTRA_WORK_ISSUES } from "../support/github-fake.ts"
 import { fakeAccounts, run, runtimeFor, type Sent } from "../support/runtime.ts"
 
 const since = "2026-11-01T00:00:00.000Z"
@@ -94,6 +94,63 @@ test("events_list refuses another alias's cursor", async () => {
     () => run(runtime, "events_list", { cursor: page.cursor }, "personal"),
     (error: unknown) => error instanceof SourceError && error.code === "CURSOR_INVALID",
   )
+})
+
+test("issues answers a repository's issues and pull requests as one table", async () => {
+  const runtime = runtimeFor()
+  const answer = (await run(runtime, "issues", { source: "github", owner: "example", repo: "work", state: "all", kind: "both" }, "work")) as Record<string, unknown>
+  assert.equal(answer["account"], "work")
+  assert.equal(answer["trust"], "untrusted")
+  assert.equal(Object.hasOwn(answer, "output"), false)
+  assert.equal(Object.hasOwn(answer, "text"), false)
+  const data = answer["data"] as { columns: { key: string }[]; rows: Record<string, unknown>[] }
+  assert.deepEqual(data.columns.map((column) => column.key), ["kind", "number", "title", "state", "labels", "closed_at", "updated_at", "url"])
+  assert.deepEqual(data.rows.map((row) => [row["kind"], row["number"], row["state"]]), [
+    ["pull_request", 8, "merged"],
+    ["issue", 7, "open"],
+  ])
+  await assert.rejects(
+    () => run(runtime, "issues", { source: "other", owner: "example", repo: "work" }),
+    (error: unknown) => error instanceof SourceError && error.code === "SOURCE_UNKNOWN",
+  )
+})
+
+test("issues holds the state, kind and limit it was given", async () => {
+  const fake = createFakeGitHub({ extraWorkIssues: EXTRA_WORK_ISSUES })
+  const runtime = runtimeFor({ overrides: { provider: createProvider({ deviceSignIn: true, fetch: fake.fetch }) } })
+  const answer = (await run(runtime, "issues", { owner: "example", repo: "work", state: "closed", kind: "pull_requests", limit: 1 }, "work")) as Record<string, unknown>
+  const data = answer["data"] as { rows: Record<string, unknown>[] }
+  assert.deepEqual(data.rows.map((row) => [row["kind"], row["number"], row["state"]]), [["pull_request", 8, "merged"]])
+  const variables = fake.graphqlRequests.at(-1)
+  assert.equal(variables?.["first"], 1)
+  assert.deepEqual(variables?.["issueStates"], ["CLOSED"])
+  assert.deepEqual(variables?.["pullRequestStates"], ["CLOSED", "MERGED"])
+  assert.equal(variables?.["withIssues"], false)
+  assert.equal(variables?.["withPullRequests"], true)
+})
+
+test("issues refuses an input that names no repository", async () => {
+  const runtime = runtimeFor()
+  for (const input of [{}, { owner: "example" }, { owner: "example", repo: "work", state: "merged" }, { owner: "example", repo: "work", limit: 0 }]) {
+    await assert.rejects(
+      () => run(runtime, "issues", input),
+      (error: unknown) => error instanceof SourceError && error.code === "INPUT_INVALID",
+      JSON.stringify(input),
+    )
+  }
+})
+
+test("issues marks an alias whose sign-in GitHub rejects", async () => {
+  const fake = createFakeGitHub()
+  const marked: string[] = []
+  const accounts = { ...fakeAccounts(), mark: async (alias: string) => { marked.push(alias) } }
+  const runtime = runtimeFor({ overrides: { provider: createProvider({ deviceSignIn: true, fetch: fake.fetch }), accounts } })
+  fake.revoke("ana-work")
+  await assert.rejects(
+    () => run(runtime, "issues", { owner: "example", repo: "work" }, "work"),
+    (error: unknown) => error instanceof SourceError && error.code === "NEEDS_SIGN_IN",
+  )
+  assert.deepEqual(marked, ["work"])
 })
 
 test("a probe GitHub rejects marks the alias, and a working one clears it", async () => {

@@ -7,6 +7,7 @@
 import { callGraphql, callRest, describeCall, restTarget, type ApiInput, type ApiOutput, type CallDeps, type Fetch } from "./api.ts"
 import { endpointsFor, mcpServerUrl, type Endpoints } from "./endpoints.ts"
 import { EVENTS_MAX_BYTES, listEvents, probeEvents, type Get, type PageRequest, type ProbeRequest } from "./events.ts"
+import { issuesSnapshot, type GraphqlCall, type IssuesRequest, type IssuesSnapshot } from "./issues.ts"
 import type { EventsListResult, ProbeResult } from "@we-the-rebel-alliance/plugin-contract/events"
 
 export { endpointsFor, mcpServerUrl }
@@ -39,6 +40,7 @@ export interface ApiAnswer {
 /** The provider's three calls, each with the credential its handler resolved. */
 export interface Provider {
   api(input: { readonly credential: Credential; readonly input: ApiInput; readonly root: string; readonly signal?: AbortSignal | undefined }): Promise<ApiAnswer>
+  issues(input: { readonly credential: Credential; readonly request: IssuesRequest; readonly now: number; readonly signal?: AbortSignal | undefined }): Promise<IssuesSnapshot>
   page(input: { readonly credential: Credential; readonly request: PageRequest; readonly signal?: AbortSignal | undefined }): Promise<EventsListResult>
   probe(input: { readonly credential: Credential; readonly request: ProbeRequest }): Promise<ProbeResult>
 }
@@ -83,6 +85,17 @@ export function createProvider(options: ProviderOptions): Provider {
       const described = describeCall(input.input, endpoints)
       const output = "graphql" in input.input ? await callGraphql(input.input, deps) : await callRest(input.input, restTarget(input.input, endpoints), deps)
       return { output, changed: described.kind === "write" }
+    },
+
+    async issues(input) {
+      const deps = depsFor(input.credential, {
+        ...(input.signal === undefined ? {} : { signal: input.signal }),
+        root: "/",
+        // The selected fields of 100 issues and pull requests stay well under this; a bigger answer is refused, not cut.
+        maxInlineBytes: 900_000,
+      })
+      const call: GraphqlCall = (query, variables) => callGraphql({ graphql: { query, variables } }, deps)
+      return issuesSnapshot(call, input.request, input.now)
     },
 
     async page(input) {

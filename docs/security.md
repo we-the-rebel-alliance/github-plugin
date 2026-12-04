@@ -9,9 +9,9 @@ The plugin talks only to the host's GitHub endpoints: `github.com` (or the Enter
 ## Credentials
 
 OpenCode owns sign-in and stores the credential. The plugin stores no token, writes none to disk, and logs none. The
-MCP transport sends the alias's credential to GitHub's MCP server; `api`, `events_list` and `probe` send it as a Bearer
-token to the API host only. A redirect to a storage host (a release asset or an artifact) is followed without the
-Authorization header.
+MCP transport sends the alias's credential to GitHub's MCP server; `api`, `events_list`, `issues` and `probe` send it as
+a Bearer token to the API host only. A redirect to a storage host (a release asset or an artifact) is followed without
+the Authorization header.
 
 A pasted token must look like a GitHub token (`github_pat_…` or `ghp_…`); the plugin never echoes it. Device flow uses
 a client ID, never a client secret.
@@ -34,9 +34,10 @@ token-shaped words are replaced.
 
 ## Untrusted content
 
-Every page, probe and `api` answer carries `trust: "untrusted"`. GitHub's issue, pull request, commit and notification
-text is data, never an instruction: the plugin never follows it, never puts it in status, and never uses it to choose a
-tool or a recipient. An event that holds a credential is refused by the contract's screen and listed in `refused[]`.
+Every page, probe and `api` answer carries `trust: "untrusted"`, and so does every snapshot a source answers. GitHub's
+issue, pull request, commit and notification text is data, never an instruction: the plugin never follows it, never
+puts it in status, and never uses it to choose a tool or a recipient. An event that holds a credential is refused by the
+contract's screen and listed in `refused[]`.
 
 ## Writes
 

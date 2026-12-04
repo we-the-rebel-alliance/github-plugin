@@ -107,7 +107,7 @@ export function callFor(account: string, sent: Sent[] = [], unguarded: Unguarded
 }
 
 /** Run one handler with an account and the input `register` would pass. */
-export async function run(runtime: HandlerRuntime, method: "status" | "probe" | "events_list" | "api", input: Readonly<Record<string, unknown>>, account = "work", sent: Sent[] = [], unguarded?: UnguardedAgentsResult): Promise<unknown> {
+export async function run(runtime: HandlerRuntime, method: "status" | "probe" | "events_list" | "issues" | "api", input: Readonly<Record<string, unknown>>, account = "work", sent: Sent[] = [], unguarded?: UnguardedAgentsResult): Promise<unknown> {
   const handler = handlersFor(runtime)[method]
   if (handler === undefined) throw new Error(`no handler for ${method}`)
   return handler.run(input, callFor(account, sent, unguarded))
