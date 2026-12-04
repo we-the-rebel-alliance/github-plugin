@@ -96,6 +96,36 @@ test("events_list refuses another alias's cursor", async () => {
   )
 })
 
+test("issues answers a repository's issues and pull requests as one table, with no second envelope or text copy", async () => {
+  const runtime = runtimeFor()
+  const answer = (await run(runtime, "issues", { source: "github", owner: "example", repo: "work", state: "all", kind: "both" }, "work")) as Record<string, unknown>
+  assert.equal(answer["account"], "work")
+  assert.equal(answer["trust"], "untrusted")
+  assert.equal(Object.hasOwn(answer, "output"), false)
+  assert.equal(Object.hasOwn(answer, "text"), false)
+  const data = answer["data"] as { columns: { key: string }[]; rows: Record<string, unknown>[] }
+  assert.deepEqual(data.columns.map((column) => column.key), ["kind", "number", "title", "state", "labels", "closed_at", "updated_at", "url"])
+  assert.deepEqual(data.rows.map((row) => [row["kind"], row["number"], row["state"]]), [
+    ["pull_request", 8, "merged"],
+    ["issue", 7, "open"],
+  ])
+  await assert.rejects(
+    () => run(runtime, "issues", { source: "other", owner: "example", repo: "work" }),
+    (error: unknown) => error instanceof SourceError && error.code === "SOURCE_UNKNOWN",
+  )
+})
+
+test("issues refuses an input that names no repository", async () => {
+  const runtime = runtimeFor()
+  for (const input of [{}, { owner: "example" }, { owner: "example", repo: "work", state: "merged" }, { owner: "example", repo: "work", limit: 0 }]) {
+    await assert.rejects(
+      () => run(runtime, "issues", input),
+      (error: unknown) => error instanceof SourceError && error.code === "INPUT_INVALID",
+      JSON.stringify(input),
+    )
+  }
+})
+
 test("a probe GitHub rejects marks the alias, and a working one clears it", async () => {
   const fake = createFakeGitHub()
   const marked: string[] = []

@@ -6,8 +6,9 @@ can work in two GitHub accounts at once without one alias's token reaching the o
 works in GitHub from OpenCode, and for the teams whose agents read and change their repositories.
 
 On top of GitHub's own tools the plugin adds `api` for what they lack, an `events_list` activity source with a cursor,
-`probe` and `status`. A profile with `host` names a GitHub Enterprise Server, which has no hosted MCP server: that
-alias gets an integration of its own, and `api` is its tool.
+an `issues` table source for one repository's issues and pull requests, `probe` and `status`. A profile with `host`
+names a GitHub Enterprise Server, which has no hosted MCP server: that alias gets an integration of its own, and `api`
+is its tool.
 
 ## How it fits together
 
@@ -15,7 +16,7 @@ alias gets an integration of its own, and `api` is its tool.
 flowchart LR
   Agent["OpenCode agent"] --> Plugin["GitHub plugin"]
   Plugin -->|"MCP tools"| MCP["GitHub's hosted MCP server"]
-  Plugin -->|"api, events_list, probe"| API["GitHub REST and GraphQL API"]
+  Plugin -->|"api, events_list, issues, probe"| API["GitHub REST and GraphQL API"]
   MCP --> GitHub["Your GitHub account"]
   API --> GitHub
 ```

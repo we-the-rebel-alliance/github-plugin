@@ -224,6 +224,42 @@ test("a GraphQL query reads and a mutation changes", async () => {
   assert.equal(write.changed, true)
 })
 
+test("issues reads a repository's issues and pull requests as one table, newest update first", async () => {
+  const { fake, provider } = setup()
+  const snapshot = await provider.issues({ credential: work, request: { owner: "example", repo: "work", state: "all", kind: "both", limit: 50 }, now: NOW })
+  assert.equal(snapshot.asOf, new Date(NOW).toISOString())
+  assert.equal(snapshot.trust, "untrusted")
+  assert.deepEqual(snapshot.data.columns.map((column) => column.key), ["kind", "number", "title", "state", "labels", "closed_at", "updated_at", "url"])
+  assert.deepEqual(snapshot.data.rows.map((row) => [row["kind"], row["number"], row["state"]]), [
+    ["pull_request", 8, "merged"],
+    ["issue", 7, "open"],
+  ])
+  assert.equal(snapshot.data.rows[0]?.["closed_at"], "2026-11-21T12:00:00Z")
+  assert.equal(snapshot.data.rows[0]?.["url"], "https://github.com/example/work/pull/8")
+  assert.equal(snapshot.data.rows[1]?.["labels"], "ops")
+  assert.deepEqual(fake.calls, ["POST /graphql"])
+  // The answer is a snapshot source's, and a pick reaches a row's field without another envelope.
+  const source = findSource(manifest, "github.issues")
+  if (source === undefined) throw new Error("the manifest declares no github.issues source")
+  const accepted = acceptAnswer(source, "work", { account: "work", ...snapshot }, { pick: ["rows[].title"] })
+  assert.equal(accepted.ok, true, accepted.ok ? "" : accepted.failure.message)
+  if (accepted.ok && accepted.kind === "snapshot") assert.deepEqual(accepted.snapshot.data["rows"], [{ title: "Retry the webhook delivery" }, { title: "Queue migration notes" }])
+})
+
+test("issues narrows the GraphQL read by state and kind", async () => {
+  const { provider } = setup()
+  const snapshot = await provider.issues({ credential: work, request: { owner: "example", repo: "work", state: "open", kind: "issues", limit: 5 }, now: NOW })
+  assert.deepEqual(snapshot.data.rows.map((row) => [row["kind"], row["number"], row["state"]]), [["issue", 7, "open"]])
+})
+
+test("issues refuses a repository GitHub does not answer", async () => {
+  const { provider } = setup()
+  await assert.rejects(
+    () => provider.issues({ credential: work, request: { owner: "example", repo: "missing", state: "open", kind: "both", limit: 5 }, now: NOW }),
+    (error: unknown) => error instanceof SourceError && error.code === "UNAVAILABLE",
+  )
+})
+
 test("a 4xx is a result with ok: false, and its next step says what GitHub means", async () => {
   const { provider } = setup()
   const answer = await provider.api({ credential: work, input: { method: "GET", path: "/repos/example/work/missing" }, root: process.cwd() })

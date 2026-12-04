@@ -8,7 +8,8 @@ this file is silent, they decide.
 ## What this plugin is
 
 GitHub's connector on plugin-contract v0. It passes GitHub's hosted MCP tools through, one server per account alias,
-and adds `api` for GitHub's REST and GraphQL API, an `events_list` activity source, `probe` and `status`. GitHub's
+and adds `api` for GitHub's REST and GraphQL API, an `events_list` activity source, an `issues` table source, `probe` and
+`status`. GitHub's
 hosted MCP server holds each alias's OAuth credential; the plugin replaces its generic OAuth with GitHub device flow or
 a fine-grained personal access token. A profile with `host` names a GitHub Enterprise Server, which has no hosted MCP
 server: that alias gets an integration of its own and `api` is its tool.
@@ -47,8 +48,8 @@ src/index.ts              Plugin.define({ id, setup }), assertHost, the account 
 src/manifest.ts           reads package.json capabilities and checks it with the contract
 src/accounts.ts           the mcp mechanism per alias, the Enterprise integration, sign-in methods and credentials
 src/skills.ts             reads skills/<name>/SKILL.md, parses the YAML frontmatter and registers each at setup
-src/handlers/             one file per method: status, probe, events_list, api
-src/provider/             GitHub's endpoints, REST/GraphQL client, activity feed, device flow
+src/handlers/             one file per method: status, probe, events_list, issues, api
+src/provider/             GitHub's endpoints, REST/GraphQL client, activity feed, issues table, device flow
 test/unit/                options, accounts, permissions, provider, handlers, manifest, skills, repository style
 test/conformance/         replays fixtures/conformance.json through the handlers
 test/host/host.test.ts    the host gate: 2.4.1 starts, 2.5.0 is refused
@@ -111,8 +112,8 @@ scripts/record-fixture.mjs rebuilds the fake provider's recorded fixture
 
 - `npm run lint` proves `biome check` finds no error.
 - `test/unit/options.test.ts` proves the options' defaults and the `OPTIONS_INVALID` refusals.
-- `test/unit/manifest.test.ts` proves the package name, the 102 methods, the classes and the source.
-- `test/unit/provider.test.ts` proves the REST and GraphQL mapping, the page and cursor, probe and the failure codes.
+- `test/unit/manifest.test.ts` proves the package name, the 103 methods, the classes and the sources.
+- `test/unit/provider.test.ts` proves the REST and GraphQL mapping, the issues table, the page and cursor, probe and the failure codes.
 - `test/unit/handlers.test.ts` drives every handler and checks the `changed`, `status` and `account` nudges.
 - `test/unit/accounts.test.ts` proves one MCP server per github.com alias, the Enterprise integration, and the
   credential states.

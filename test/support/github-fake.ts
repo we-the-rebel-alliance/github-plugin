@@ -187,6 +187,55 @@ function pageOf<T>(items: readonly T[], url: URL): { items: T[]; total: number }
   return { items: items.slice((page - 1) * perPage, page * perPage), total: items.length }
 }
 
+/** The repository a fixture account belongs to, such as example/work. */
+function repositoryOf(account: AccountData): string | undefined {
+  return account.issues[0]?.repository_url.replace("https://api.github.com/repos/", "")
+}
+
+/** GitHub's pull request state, where a merged one is MERGED rather than CLOSED. */
+function pullRequestState(issue: RawIssue): string {
+  return issue.pull_request?.merged_at !== undefined ? "MERGED" : issue.state.toUpperCase()
+}
+
+/** One issue or pull request in the GraphQL shapes the `issues` method selects. */
+function graphqlNode(issue: RawIssue, pullRequest: boolean): Record<string, unknown> {
+  return {
+    number: issue.number,
+    title: issue.title,
+    state: pullRequest ? pullRequestState(issue) : issue.state.toUpperCase(),
+    isDraft: pullRequest ? false : undefined,
+    author: { login: issue.user.login },
+    labels: { nodes: issue.labels.map((label) => ({ name: label.name })) },
+    assignees: { nodes: issue.assignees.map((assignee) => ({ login: assignee.login })) },
+    comments: { totalCount: 0 },
+    createdAt: issue.updated_at,
+    updatedAt: issue.updated_at,
+    closedAt: issue.state === "closed" ? (issue.pull_request?.merged_at ?? issue.updated_at) : undefined,
+    mergedAt: issue.pull_request?.merged_at,
+    url: issue.html_url,
+  }
+}
+
+/** The repository the `issues` query names, with only the states, kind and limit the query asks for. */
+function graphqlRepository(account: AccountData, variables: Record<string, unknown>): Record<string, unknown> | null {
+  const owner = typeof variables["owner"] === "string" ? variables["owner"] : ""
+  const repo = typeof variables["repo"] === "string" ? variables["repo"] : ""
+  if (`${owner}/${repo}` !== repositoryOf(account)) return null
+  const issueStates = Array.isArray(variables["issueStates"]) ? variables["issueStates"].map(String) : ["OPEN", "CLOSED"]
+  const pullRequestStates = Array.isArray(variables["pullRequestStates"]) ? variables["pullRequestStates"].map(String) : ["OPEN", "CLOSED", "MERGED"]
+  const first = typeof variables["first"] === "number" ? variables["first"] : 50
+  const withIssues = variables["withIssues"] !== false
+  const withPullRequests = variables["withPullRequests"] !== false
+  const issues = withIssues
+    ? account.issues.filter((issue) => issue.pull_request === undefined && issueStates.includes(issue.state.toUpperCase())).slice(0, first).map((issue) => graphqlNode(issue, false))
+    : []
+  const pullRequests = withPullRequests
+    ? account.issues.filter((issue) => issue.pull_request !== undefined && pullRequestStates.includes(pullRequestState(issue))).slice(0, first).map((issue) => graphqlNode(issue, true))
+    : []
+  return { issues: { nodes: issues }, pullRequests: { nodes: pullRequests } }
+}
+
+
 /** What one fake GitHub recorded: the requests, without a token, so a test can check what was asked. */
 /** What one test adds to the work account: extra issues at times it chooses. */
 export interface FakeOptions {
@@ -270,7 +319,10 @@ export function createFakeGitHub(options: FakeOptions = {}): FakeGitHub {
       return new Response("fixture bytes", { status: 200, headers: { "content-type": "application/octet-stream" } })
     }
     if (pathname === "/graphql" && method === "POST") {
-      const body = JSON.parse(String(init.body)) as { query?: string }
+      const body = JSON.parse(String(init.body)) as { query?: string; variables?: Record<string, unknown> }
+      if (typeof body.query === "string" && /\bissues\s*\(/.test(body.query) && /\bpullRequests\s*\(/.test(body.query)) {
+        return json({ data: { repository: graphqlRepository(account, body.variables ?? {}) } })
+      }
       const read = typeof body.query === "string" && /^\s*(?:query\b|\{)/.test(body.query)
       return json(read ? { data: { viewer: { login } } } : { data: { addStar: { clientMutationId: null } } })
     }

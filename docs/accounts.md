@@ -23,7 +23,7 @@ Accounts are held by the **mcp** mechanism: the vendor's MCP server holds them.
 GitHub's hosted MCP server has no dynamic client registration. The plugin replaces its generic OAuth method with
 GitHub device flow (when `clientId` is set) and a fine-grained personal access token, on the server's own integration.
 The MCP transport sends that credential as the Bearer token, and the plugin reads the same credential for `api`,
-`events_list` and `probe`.
+`events_list`, `issues` and `probe`.
 
 A GitHub App with expiring user tokens is renewed by the sign-in method's refresh hook. A rejected renewal, and a
 `probe` or `api` call GitHub answers 401, marks the connection as needing sign-in: the next call is `NEEDS_SIGN_IN` and

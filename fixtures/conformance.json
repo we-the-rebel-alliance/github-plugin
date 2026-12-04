@@ -284,6 +284,109 @@
       "atomicPages": {
         "reason": "one page merges four provider reads under one cut, so a page is not one provider request"
       }
+    },
+    "github.issues": {
+      "snapshot": {
+        "input": {
+          "source": "github",
+          "account": "work",
+          "owner": "example",
+          "repo": "work",
+          "state": "all",
+          "kind": "both",
+          "limit": 50
+        },
+        "answer": {
+          "account": "work",
+          "data": {
+            "columns": [
+              {
+                "key": "kind",
+                "label": "Kind"
+              },
+              {
+                "key": "number",
+                "label": "Number"
+              },
+              {
+                "key": "title",
+                "label": "Title"
+              },
+              {
+                "key": "state",
+                "label": "State"
+              },
+              {
+                "key": "labels",
+                "label": "Labels"
+              },
+              {
+                "key": "closed_at",
+                "label": "Closed"
+              },
+              {
+                "key": "updated_at",
+                "label": "Updated"
+              },
+              {
+                "key": "url",
+                "label": "URL"
+              }
+            ],
+            "rows": [
+              {
+                "kind": "pull_request",
+                "number": 8,
+                "title": "Retry the webhook delivery",
+                "state": "merged",
+                "labels": null,
+                "closed_at": "2026-11-21T12:00:00Z",
+                "updated_at": "2026-11-21T12:00:00Z",
+                "url": "https://github.com/example/work/pull/8",
+                "author": "sam-work",
+                "assignees": "ana-work",
+                "comments": 0,
+                "created_at": "2026-11-21T12:00:00Z",
+                "merged_at": "2026-11-21T12:00:00Z",
+                "draft": false
+              },
+              {
+                "kind": "issue",
+                "number": 7,
+                "title": "Queue migration notes",
+                "state": "open",
+                "labels": "ops",
+                "closed_at": null,
+                "updated_at": "2026-11-20T10:00:00Z",
+                "url": "https://github.com/example/work/issues/7",
+                "author": "ana-work",
+                "assignees": null,
+                "comments": 0,
+                "created_at": "2026-11-20T10:00:00Z",
+                "merged_at": null,
+                "draft": null
+              }
+            ]
+          },
+          "asOf": "2026-11-25T09:00:00.000Z",
+          "trust": "untrusted"
+        }
+      },
+      "probe": {
+        "input": {
+          "source": "github",
+          "account": "work"
+        },
+        "answer": {
+          "source": "github",
+          "account": "work",
+          "owner": {
+            "id": "github:ana-work",
+            "label": "ana-work"
+          },
+          "trust": "untrusted"
+        }
+      }
     }
   },
   "events": {

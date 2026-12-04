@@ -22,7 +22,7 @@ pasted for one alias is never used for another.
 
 ## Name the account on a call
 
-`api`, `events_list` and `probe` take `account: "<alias>"`:
+`api`, `events_list`, `issues` and `probe` take `account: "<alias>"`:
 
 ```js
 await tools.github.api({

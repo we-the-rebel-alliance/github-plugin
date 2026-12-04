@@ -10,10 +10,10 @@ The plugin is one `Plugin.define` entry, one `register` call, and one provider d
 | Manifest | `src/manifest.ts` | reads `package.json` `capabilities`, checks it with the contract's manifest module |
 | Accounts | `src/accounts.ts` | the `mcp` mechanism per alias, the Enterprise integration, the sign-in methods, credential resolution, status states |
 | Skills | `src/skills.ts` | reads every `skills/<name>/SKILL.md`, parses its YAML frontmatter (including `>` and `\|` block scalars), checks it and registers it through `ctx.skill.transform` |
-| Handlers | `src/handlers/` | one file per method: `status`, `probe`, `events_list`, `api` |
-| Provider | `src/provider/` | GitHub's REST and GraphQL client, the activity feed algorithm, device flow, endpoints |
+| Handlers | `src/handlers/` | one file per method: `status`, `probe`, `events_list`, `issues`, `api` |
+| Provider | `src/provider/` | GitHub's REST and GraphQL client, the activity feed algorithm, the issues table, device flow, endpoints |
 
-`register` wires doors 1 to 3: one agent tool per plugin method (`status`, `probe`, `events_list`, `api`) in the `github`
+`register` wires doors 1 to 3: one agent tool per plugin method (`status`, `probe`, `events_list`, `issues`, `api`) in the `github`
 namespace, the same tools in Code Mode, one RPC id `github`, the bus events, and the access rules from
 `capabilities.methods` and `options.access`. The 98 pass-through `mcp:<tool>` methods are the vendor MCP server's own
 tools; the plugin classifies them for the access rules and does not register or proxy them. No handler touches
@@ -51,6 +51,10 @@ Each stream has its own position in the cursor; a read pins a cut, lists the old
 when GitHub's retention or a result over the read's byte limit loses history. If one stream fails, the page still lists
 the others and puts the failed stream in `failed[]` (`github:issues`, `github:pull_requests`, `github:commits` or
 `github:notifications`, with the error code), leaving that stream's cursor position where it was.
+
+`src/provider/issues.ts` sends one GraphQL read that selects only the issue and pull request fields a dashboard shows.
+It maps both connections to the contract's `table` output, newest update first, and refuses an answer over the inline
+limit rather than cutting it.
 
 `src/provider/device-flow.ts` implements RFC 8628 device flow, the GitHub App token refresh, the token identity check
 and the installation count. No client secret is used.
