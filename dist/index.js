@@ -640,22 +640,22 @@ var require_Alias = __commonJS({
       resolve(doc, ctx) {
         if (ctx?.maxAliasCount === 0)
           throw new ReferenceError("Alias resolution is disabled");
-        let nodes;
+        let nodes2;
         if (ctx?.aliasResolveCache) {
-          nodes = ctx.aliasResolveCache;
+          nodes2 = ctx.aliasResolveCache;
         } else {
-          nodes = [];
+          nodes2 = [];
           visit.visit(doc, {
             Node: (_key, node2) => {
               if (identity.isAlias(node2) || identity.hasAnchor(node2))
-                nodes.push(node2);
+                nodes2.push(node2);
             }
           });
           if (ctx)
-            ctx.aliasResolveCache = nodes;
+            ctx.aliasResolveCache = nodes2;
         }
         let found = void 0;
-        for (const node2 of nodes) {
+        for (const node2 of nodes2) {
           if (node2 === this)
             break;
           if (node2.anchor === this.source)
@@ -14217,12 +14217,12 @@ function rewriteKeyNames(ctx) {
   const rewrites = /* @__PURE__ */ new Map();
   for (const record22 of pendingRecords.get(ctx) ?? []) {
     const seen = ctx.seen.get(record22);
-    const names = (seen?.def ?? seen?.schema)?.propertyNames;
-    if (!names || names === true || rewrites.has(names))
+    const names2 = (seen?.def ?? seen?.schema)?.propertyNames;
+    if (!names2 || names2 === true || rewrites.has(names2))
       continue;
-    const rewritten = stringifyKeyNames(bySchema, names, /* @__PURE__ */ new Set());
-    if (rewritten !== names)
-      rewrites.set(names, rewritten);
+    const rewritten = stringifyKeyNames(bySchema, names2, /* @__PURE__ */ new Set());
+    if (rewritten !== names2)
+      rewrites.set(names2, rewritten);
   }
   if (!rewrites.size)
     return;
@@ -19034,6 +19034,9 @@ var OUTPUT_NAMES = Object.keys(OUTPUTS);
 function isOutputName(name) {
   return typeof name === "string" && Object.hasOwn(OUTPUTS, name);
 }
+function outputValidator(name) {
+  return isOutputName(name) ? OUTPUTS[name] : void 0;
+}
 function isExtensionOutput(name) {
   return typeof name === "string" && EXTENSION_NAME.test(name);
 }
@@ -19320,13 +19323,13 @@ var methodsField = record(methodName, methodItem).superRefine((methods, context)
     if (group === void 0) groups.set(effective, [name]);
     else group.push(name);
   }
-  for (const [effective, names] of groups) {
-    if (names.length < 2) continue;
-    for (const name of names) {
+  for (const [effective, names2] of groups) {
+    if (names2.length < 2) continue;
+    for (const name of names2) {
       context.addIssue({
         code: "custom",
         path: [name],
-        message: `collides with ${names.filter((other) => other !== name).join(", ")}: OpenCode's tool action is ${effective} (punctuation becomes _, and Windows matches case-insensitively)`
+        message: `collides with ${names2.filter((other) => other !== name).join(", ")}: OpenCode's tool action is ${effective} (punctuation becomes _, and Windows matches case-insensitively)`
       });
     }
   }
@@ -21781,6 +21784,153 @@ async function probeEvents(get, input) {
   return probeResult({ source: SOURCE2, account: alias, owner });
 }
 
+// src/provider/issues.ts
+var MAX_ROWS = 100;
+var CELL_MAX = 200;
+var COLUMNS = [
+  { key: "kind", label: "Kind" },
+  { key: "number", label: "Number" },
+  { key: "title", label: "Title" },
+  { key: "state", label: "State" },
+  { key: "labels", label: "Labels" },
+  { key: "closed_at", label: "Closed" },
+  { key: "updated_at", label: "Updated" },
+  { key: "url", label: "URL" }
+];
+var QUERY = `query Issues(
+  $owner: String!
+  $repo: String!
+  $issueStates: [IssueState!]!
+  $pullRequestStates: [PullRequestState!]!
+  $first: Int!
+  $withIssues: Boolean!
+  $withPullRequests: Boolean!
+) {
+  repository(owner: $owner, name: $repo) {
+    issues(first: $first, states: $issueStates, orderBy: { field: UPDATED_AT, direction: DESC }) @include(if: $withIssues) {
+      nodes {
+        number
+        title
+        state
+        author { login }
+        labels(first: 20) { nodes { name } }
+        assignees(first: 20) { nodes { login } }
+        comments { totalCount }
+        createdAt
+        updatedAt
+        closedAt
+        url
+      }
+    }
+    pullRequests(first: $first, states: $pullRequestStates, orderBy: { field: UPDATED_AT, direction: DESC }) @include(if: $withPullRequests) {
+      nodes {
+        number
+        title
+        state
+        isDraft
+        author { login }
+        labels(first: 20) { nodes { name } }
+        assignees(first: 20) { nodes { login } }
+        comments { totalCount }
+        createdAt
+        updatedAt
+        closedAt
+        mergedAt
+        url
+      }
+    }
+  }
+}`;
+var plain6 = (value) => typeof value === "object" && value !== null && !Array.isArray(value);
+function cell(value) {
+  if (typeof value !== "string" || value === "") return null;
+  return value.length <= CELL_MAX ? value : `${value.slice(0, CELL_MAX - 3)}...`;
+}
+function nodes(value) {
+  if (!plain6(value) || !Array.isArray(value.nodes)) return [];
+  return value.nodes.filter(plain6);
+}
+function names(value, field2) {
+  const found = nodes(value).map((node2) => node2[field2]).filter((name) => typeof name === "string" && name !== "");
+  return found.length === 0 ? null : found.join(", ");
+}
+function row(kind, node2) {
+  const author = plain6(node2.author) ? cell(node2.author.login) : null;
+  const comments = plain6(node2.comments) && typeof node2.comments.totalCount === "number" ? node2.comments.totalCount : null;
+  const closed = cell(node2.closedAt) ?? cell(node2.mergedAt);
+  return {
+    kind,
+    number: typeof node2.number === "number" ? node2.number : null,
+    title: cell(node2.title),
+    state: cell(node2.state)?.toLowerCase() ?? null,
+    labels: cell(names(node2.labels, "name")),
+    closed_at: closed,
+    updated_at: cell(node2.updatedAt),
+    url: cell(node2.url),
+    author,
+    assignees: cell(names(node2.assignees, "login")),
+    comments,
+    created_at: cell(node2.createdAt),
+    merged_at: cell(node2.mergedAt),
+    draft: typeof node2.isDraft === "boolean" ? node2.isDraft : null
+  };
+}
+function byUpdated(left, right) {
+  const a = typeof left.updated_at === "string" ? left.updated_at : "";
+  const b = typeof right.updated_at === "string" ? right.updated_at : "";
+  if (a !== b) return b.localeCompare(a);
+  const leftNumber = typeof left.number === "number" ? left.number : 0;
+  const rightNumber = typeof right.number === "number" ? right.number : 0;
+  return rightNumber - leftNumber;
+}
+async function issuesSnapshot(call, request, now) {
+  const state = request.state ?? "open";
+  const kind = request.kind ?? "both";
+  const limit = Math.max(1, Math.min(MAX_ROWS, request.limit ?? 50));
+  const issueStates = state === "open" ? ["OPEN"] : state === "closed" ? ["CLOSED"] : ["OPEN", "CLOSED"];
+  const pullRequestStates = state === "open" ? ["OPEN"] : state === "closed" ? ["CLOSED", "MERGED"] : ["OPEN", "CLOSED", "MERGED"];
+  const output = await call(QUERY, {
+    owner: request.owner,
+    repo: request.repo,
+    issueStates,
+    pullRequestStates,
+    first: limit,
+    withIssues: kind !== "pull_requests",
+    withPullRequests: kind !== "issues"
+  });
+  if (!output.ok) {
+    const code = output.status === 401 ? "NEEDS_SIGN_IN" : output.status === 429 ? "RATE_LIMITED" : "UNAVAILABLE";
+    throw new SourceError({
+      code,
+      what: `GitHub answered the issues read for ${request.owner}/${request.repo} with ${output.status}`,
+      next: output.nextStep ?? "Check the owner and repository names, then try again."
+    });
+  }
+  if (output.truncated) {
+    throw new SourceError({
+      code: "TOO_LARGE",
+      what: `GitHub's answer for ${request.owner}/${request.repo} was larger than the plugin reads whole`,
+      next: "Ask for fewer rows with limit, or narrow state or kind."
+    });
+  }
+  const envelope2 = plain6(output.data) ? output.data : void 0;
+  const data = envelope2 !== void 0 && plain6(envelope2.data) ? envelope2.data : envelope2;
+  const repository = data !== void 0 && plain6(data.repository) ? data.repository : void 0;
+  if (repository === void 0) {
+    throw new SourceError({
+      code: "UNAVAILABLE",
+      what: `GitHub returned no repository ${request.owner}/${request.repo}`,
+      next: "Check the owner and repository names, and that the sign-in can read the repository."
+    });
+  }
+  const rows = [
+    ...kind === "pull_requests" ? [] : nodes(repository.issues).map((node2) => row("issue", node2)),
+    ...kind === "issues" ? [] : nodes(repository.pullRequests).map((node2) => row("pull_request", node2))
+  ];
+  rows.sort(byUpdated);
+  return { data: { columns: COLUMNS, rows: rows.slice(0, limit) }, asOf: new Date(now).toISOString(), trust: "untrusted" };
+}
+
 // src/provider/client.ts
 var serviceOf = (credential) => credential.host === void 0 ? "GitHub" : "GitHub Enterprise";
 function createProvider(options) {
@@ -21817,6 +21967,16 @@ function createProvider(options) {
       const described = describeCall(input.input, endpoints);
       const output = "graphql" in input.input ? await callGraphql(input.input, deps) : await callRest(input.input, restTarget(input.input, endpoints), deps);
       return { output, changed: described.kind === "write" };
+    },
+    async issues(input) {
+      const deps = depsFor(input.credential, {
+        ...input.signal === void 0 ? {} : { signal: input.signal },
+        root: "/",
+        // The selected fields of 100 issues and pull requests stay well under this; a bigger answer is refused, not cut.
+        maxInlineBytes: 9e5
+      });
+      const call = (query, variables) => callGraphql({ graphql: { query, variables } }, deps);
+      return issuesSnapshot(call, input.request, input.now);
     },
     async page(input) {
       return listEvents(get(input.credential, { ...input.signal === void 0 ? {} : { signal: input.signal } }), input.request);
@@ -22224,10 +22384,10 @@ var HOST2 = /^[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?(\.[A-Za-z0-9]([A-Za-z0-9-]*
 var optionsError = (detail2) => {
   throw new Error(`OPTIONS_INVALID: ${detail2}. Next step: fix the plugin's options in opencode.json.`);
 };
-var plain6 = (value) => typeof value === "object" && value !== null && !Array.isArray(value);
+var plain7 = (value) => typeof value === "object" && value !== null && !Array.isArray(value);
 function loadOptions(raw) {
   if (raw === void 0 || raw === null) raw = {};
-  if (!plain6(raw)) return optionsError("the plugin's options must be an object");
+  if (!plain7(raw)) return optionsError("the plugin's options must be an object");
   const known = /* @__PURE__ */ new Set(["access", "accounts", "allowUntestedHost", "toolsets", "lockdown", "clientId", "appSlug", "scopes"]);
   for (const key of Object.keys(raw)) if (!known.has(key)) optionsError(`"${key}" is not an option of this plugin`);
   const access = raw["access"] ?? "all";
@@ -22263,10 +22423,10 @@ function loadOptions(raw) {
     if (!toolsets.includes(toolset)) toolsets.push(toolset);
   }
   const rawAccounts = raw["accounts"] ?? {};
-  if (!plain6(rawAccounts)) optionsError("accounts must be a map of alias to profile");
+  if (!plain7(rawAccounts)) optionsError("accounts must be a map of alias to profile");
   const accounts = {};
   for (const [alias, profile] of Object.entries(rawAccounts)) {
-    if (!plain6(profile)) optionsError(`accounts.${alias} must be an object`);
+    if (!plain7(profile)) optionsError(`accounts.${alias} must be an object`);
     for (const key of Object.keys(profile)) if (key !== "host") optionsError(`accounts.${alias}.${key} is not a profile field`);
     const host2 = profile["host"];
     if (host2 !== void 0 && (typeof host2 !== "string" || !HOST2.test(host2))) optionsError(`accounts.${alias}.host must be a host name such as github.example.com`);
@@ -22728,6 +22888,85 @@ function eventsListHandler(runtime) {
   };
 }
 
+// src/handlers/issues.ts
+var TABLE = outputValidator("table")?.jsonSchema();
+if (TABLE === void 0) throw new Error("the contract has no table output");
+var SNAPSHOT = {
+  type: "object",
+  properties: {
+    account: { type: "string" },
+    data: TABLE,
+    asOf: { type: "string" },
+    trust: { type: "string", const: "untrusted" }
+  },
+  required: ["account", "data", "asOf", "trust"],
+  additionalProperties: false
+};
+var STATES = ["open", "closed", "all"];
+var KINDS = ["issues", "pull_requests", "both"];
+var INPUT = {
+  type: "object",
+  properties: {
+    source: { type: "string", description: "The source to read; only github." },
+    owner: { type: "string", minLength: 1, maxLength: 100, description: "The repository owner, such as we-the-rebel-alliance." },
+    repo: { type: "string", minLength: 1, maxLength: 100, description: "The repository name, such as github-plugin." },
+    state: { type: "string", enum: [...STATES], description: "Which items to list: open, closed (merged pull requests included) or all." },
+    kind: { type: "string", enum: [...KINDS], description: "Whether to list issues, pull requests or both." },
+    limit: { type: "integer", minimum: 1, maximum: 100, description: "The most rows to answer, newest update first." }
+  },
+  required: ["owner", "repo"],
+  additionalProperties: false
+};
+function stringInput(input, key, required2) {
+  const value = input[key];
+  if (value === void 0) {
+    if (required2) refuseInput([`${key} is required`]);
+    return void 0;
+  }
+  if (typeof value !== "string" || value.trim() === "") refuseInput([`${key} must be a non-empty string`]);
+  return value;
+}
+function issuesHandler(runtime) {
+  return {
+    description: "List one repository's issues and pull requests, newest update first, as a table snapshot: kind, number, title, state, labels, closed time, updated time and URL. A sample of at most 100 rows, not a total; use the mcp:list_issues or mcp:search_issues tools for filters beyond state and kind. It answers the `table` snapshot a collector binds to, with one level of structured data and no text copy.",
+    input: INPUT,
+    output: SNAPSHOT,
+    async run(input, call) {
+      const source2 = input.source;
+      if (source2 !== void 0 && (typeof source2 !== "string" || source2 !== SOURCE2)) refuseSource(runtime.plugin, String(source2));
+      const owner = stringInput(input, "owner", true);
+      const repo = stringInput(input, "repo", true);
+      const state = stringInput(input, "state", false);
+      if (state !== void 0 && !STATES.includes(state)) refuseInput([`state must be one of ${STATES.join(", ")}`]);
+      const kind = stringInput(input, "kind", false);
+      if (kind !== void 0 && !KINDS.includes(kind)) refuseInput([`kind must be one of ${KINDS.join(", ")}`]);
+      const limit = input.limit;
+      if (limit !== void 0 && (typeof limit !== "number" || !Number.isInteger(limit) || limit < 1 || limit > 100)) {
+        refuseInput(["limit must be an integer from 1 to 100"]);
+      }
+      const credential = await credentialFor(runtime, call);
+      try {
+        const snapshot = await runtime.provider.issues({
+          credential,
+          request: {
+            owner,
+            repo,
+            ...state === void 0 ? {} : { state },
+            ...kind === void 0 ? {} : { kind },
+            ...limit === void 0 ? {} : { limit }
+          },
+          now: runtime.clock(),
+          signal: call.signal
+        });
+        return { account: call.account, ...snapshot };
+      } catch (error2) {
+        if (error2 instanceof SourceError && error2.code === "NEEDS_SIGN_IN") await runtime.accounts.mark(call.account, error2.what);
+        throw error2;
+      }
+    }
+  };
+}
+
 // src/handlers/probe.ts
 function probeHandler(runtime) {
   return {
@@ -22805,6 +23044,7 @@ function handlersFor(runtime) {
     status: statusHandler(runtime),
     probe: probeHandler(runtime),
     events_list: eventsListHandler(runtime),
+    issues: issuesHandler(runtime),
     api: apiHandler(runtime)
   };
 }
@@ -22846,9 +23086,9 @@ function readSkills(directory = SKILLS) {
   } catch {
     throw invalid2("skills/", "is missing");
   }
-  const names = entries.filter((entry) => entry.isDirectory()).map((entry) => entry.name).sort();
-  if (names.length === 0) throw invalid2("skills/", "holds no <name>/SKILL.md");
-  return names.map((name) => {
+  const names2 = entries.filter((entry) => entry.isDirectory()).map((entry) => entry.name).sort();
+  if (names2.length === 0) throw invalid2("skills/", "holds no <name>/SKILL.md");
+  return names2.map((name) => {
     const file3 = `skills/${name}/SKILL.md`;
     let text6;
     try {
