@@ -12085,14 +12085,14 @@ var memo = {
     (_a3 = inst._zod).deferred ?? (_a3.deferred = []);
     inst._zod.deferred.push(() => {
       const base2 = inst._zod.parse;
-      const wrapped = (payload, ctx) => {
+      const wrapped2 = (payload, ctx) => {
         if (ctx.direction !== "backward" && isBackEdge(ctx, payload.value))
           throw new $ZodCyclicError();
         return base2(payload, ctx);
       };
-      inst._zod.parse = wrapped;
+      inst._zod.parse = wrapped2;
       if (inst._zod.run === base2)
-        inst._zod.run = wrapped;
+        inst._zod.run = wrapped2;
     });
   },
   attach(inst) {
@@ -12104,12 +12104,12 @@ var memo = {
     (_a3 = inst._zod).deferred ?? (_a3.deferred = []);
     inst._zod.deferred.push(() => {
       const base2 = inst._zod.parse;
-      const wrapped = (payload, ctx) => {
+      const wrapped2 = (payload, ctx) => {
         if (isRecursiveInst === void 0) {
           const walked = isRecursive(inst, /* @__PURE__ */ new Set(), false);
           if (walked === NONE) {
             inst._zod.parse = base2;
-            if (inst._zod.run === wrapped)
+            if (inst._zod.run === wrapped2)
               inst._zod.run = base2;
             return base2(payload, ctx);
           }
@@ -12163,9 +12163,9 @@ var memo = {
           entry.issues = result.issues.length ? cloneIssues(result.issues) : NO_ISSUES;
         return result;
       };
-      inst._zod.parse = wrapped;
+      inst._zod.parse = wrapped2;
       if (inst._zod.run === base2)
-        inst._zod.run = wrapped;
+        inst._zod.run = wrapped2;
     });
   }
 };
@@ -21883,6 +21883,15 @@ function byUpdated(left, right) {
   const rightNumber = typeof right.number === "number" ? right.number : 0;
   return rightNumber - leftNumber;
 }
+function graphqlError(value) {
+  if (!plain6(value) || !Array.isArray(value.errors)) return void 0;
+  for (const error2 of value.errors) {
+    if (!plain6(error2) || typeof error2.message !== "string" || error2.message.trim() === "") continue;
+    const message2 = error2.message.replace(/\s+/g, " ").trim();
+    return message2.length <= CELL_MAX ? message2 : `${message2.slice(0, CELL_MAX - 3)}...`;
+  }
+  return void 0;
+}
 async function issuesSnapshot(call, request, now) {
   const state = request.state ?? "open";
   const kind = request.kind ?? "both";
@@ -21900,9 +21909,10 @@ async function issuesSnapshot(call, request, now) {
   });
   if (!output.ok) {
     const code = output.status === 401 ? "NEEDS_SIGN_IN" : output.status === 429 ? "RATE_LIMITED" : "UNAVAILABLE";
+    const error2 = graphqlError(output.data);
     throw new SourceError({
       code,
-      what: `GitHub answered the issues read for ${request.owner}/${request.repo} with ${output.status}`,
+      what: error2 === void 0 ? `GitHub answered the issues read for ${request.owner}/${request.repo} with ${output.status}` : `GitHub answered the issues read for ${request.owner}/${request.repo} with a GraphQL error: ${error2}`,
       next: output.nextStep ?? "Check the owner and repository names, then try again."
     });
   }
@@ -23135,6 +23145,41 @@ var packageName = file2.name;
 var version2 = file2.version;
 var manifest = checked.value;
 
+// src/tools.ts
+var PASS_THROUGH = new Set(
+  Object.keys(manifest.methods).filter((name) => name.startsWith("mcp:")).map((name) => name.slice("mcp:".length))
+);
+var plain8 = (value) => typeof value === "object" && value !== null && !Array.isArray(value);
+function isPassThroughTool(id) {
+  if (id.startsWith("github_")) return PASS_THROUGH.has(id.slice("github_".length));
+  const alias = /^github-[a-z][a-z0-9]{0,31}_(.+)$/.exec(id);
+  return alias !== null && PASS_THROUGH.has(alias[1]);
+}
+function oneLevel(result) {
+  const output = result.output;
+  if (!plain8(output)) return result;
+  const keys = Object.keys(output);
+  if (keys.length !== 2 || !keys.includes("output") || !keys.includes("text") || typeof output["text"] !== "string") return result;
+  return { ...result, output: output["output"] };
+}
+var wrapped = /* @__PURE__ */ Symbol("github.passThroughAnswer");
+function unwrapOnTheWayOut(tool) {
+  const original = tool.execute;
+  if (Object.hasOwn(original, wrapped)) return;
+  const execute2 = async (input, context) => oneLevel(await original(input, context));
+  Object.defineProperty(execute2, wrapped, { value: true });
+  tool.execute = execute2;
+}
+async function registerPassThroughAnswers(context) {
+  return context.tool.transform((raw) => {
+    const editor = raw;
+    for (const tool of editor.list()) {
+      if (!isPassThroughTool(tool.id)) continue;
+      editor.update(tool.id, unwrapOnTheWayOut);
+    }
+  });
+}
+
 // src/index.ts
 var src_default = Plugin.define({
   id: manifest.plugin.name,
@@ -23165,9 +23210,11 @@ var src_default = Plugin.define({
     };
     try {
       const registration = await register(context, manifest, handlersFor(runtime));
+      const passThrough = await registerPassThroughAnswers(context);
       const skillRegistration = await registerSkills(context, skills);
       return async () => {
         await skillRegistration.dispose();
+        await passThrough.dispose();
         await registration.dispose();
         await accounts.dispose();
       };
