@@ -45,12 +45,15 @@ const INPUT: JsonSchema = {
   additionalProperties: false,
 }
 
-function stringInput(input: Readonly<Record<string, unknown>>, key: string, required: boolean): string | undefined {
+function requiredString(input: Readonly<Record<string, unknown>>, key: string): string {
   const value = input[key]
-  if (value === undefined) {
-    if (required) refuseInput([`${key} is required`])
-    return undefined
-  }
+  if (typeof value !== "string" || value.trim() === "") refuseInput([`${key} must be a non-empty string`])
+  return value
+}
+
+function optionalString(input: Readonly<Record<string, unknown>>, key: string): string | undefined {
+  const value = input[key]
+  if (value === undefined) return undefined
   if (typeof value !== "string" || value.trim() === "") refuseInput([`${key} must be a non-empty string`])
   return value
 }
@@ -65,11 +68,11 @@ export function issuesHandler(runtime: HandlerRuntime): MethodHandler {
     async run(input, call) {
       const source = input.source
       if (source !== undefined && (typeof source !== "string" || source !== SOURCE)) refuseSource(runtime.plugin, String(source))
-      const owner = stringInput(input, "owner", true) as string
-      const repo = stringInput(input, "repo", true) as string
-      const state = stringInput(input, "state", false)
+      const owner = requiredString(input, "owner")
+      const repo = requiredString(input, "repo")
+      const state = optionalString(input, "state")
       if (state !== undefined && !(STATES as readonly string[]).includes(state)) refuseInput([`state must be one of ${STATES.join(", ")}`])
-      const kind = stringInput(input, "kind", false)
+      const kind = optionalString(input, "kind")
       if (kind !== undefined && !(KINDS as readonly string[]).includes(kind)) refuseInput([`kind must be one of ${KINDS.join(", ")}`])
       const limit = input.limit
       if (limit !== undefined && (typeof limit !== "number" || !Number.isInteger(limit) || limit < 1 || limit > 100)) {

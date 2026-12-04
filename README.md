@@ -39,7 +39,7 @@ GitHub from OpenCode, and for teams whose agents read and change their repositor
 - **One account, one server.** Each github.com alias gets its own GitHub MCP server, named `github` or `github-<alias>`.
 - **Two accounts, no leaks.** One alias's token, cursor and tool rules never reach another alias's tools.
 - **The vendor's tools, passed through.** GitHub's 98 MCP tools keep GitHub's own names and updates; the plugin
-  classifies them for the access rules and flattens a legacy `output.output` envelope to one structured level.
+  classifies them for the access rules and does not proxy them.
 - **`api` for the rest.** One REST or GraphQL call covers what the MCP tools lack, with pagination, downloads and
   release-asset uploads.
 - **An activity feed with a cursor.** `events_list` merges issues, pull requests, commits and notifications, oldest
