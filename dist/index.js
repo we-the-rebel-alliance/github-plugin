@@ -12085,14 +12085,14 @@ var memo = {
     (_a3 = inst._zod).deferred ?? (_a3.deferred = []);
     inst._zod.deferred.push(() => {
       const base2 = inst._zod.parse;
-      const wrapped2 = (payload, ctx) => {
+      const wrapped = (payload, ctx) => {
         if (ctx.direction !== "backward" && isBackEdge(ctx, payload.value))
           throw new $ZodCyclicError();
         return base2(payload, ctx);
       };
-      inst._zod.parse = wrapped2;
+      inst._zod.parse = wrapped;
       if (inst._zod.run === base2)
-        inst._zod.run = wrapped2;
+        inst._zod.run = wrapped;
     });
   },
   attach(inst) {
@@ -12104,12 +12104,12 @@ var memo = {
     (_a3 = inst._zod).deferred ?? (_a3.deferred = []);
     inst._zod.deferred.push(() => {
       const base2 = inst._zod.parse;
-      const wrapped2 = (payload, ctx) => {
+      const wrapped = (payload, ctx) => {
         if (isRecursiveInst === void 0) {
           const walked = isRecursive(inst, /* @__PURE__ */ new Set(), false);
           if (walked === NONE) {
             inst._zod.parse = base2;
-            if (inst._zod.run === wrapped2)
+            if (inst._zod.run === wrapped)
               inst._zod.run = base2;
             return base2(payload, ctx);
           }
@@ -12163,9 +12163,9 @@ var memo = {
           entry.issues = result.issues.length ? cloneIssues(result.issues) : NO_ISSUES;
         return result;
       };
-      inst._zod.parse = wrapped2;
+      inst._zod.parse = wrapped;
       if (inst._zod.run === base2)
-        inst._zod.run = wrapped2;
+        inst._zod.run = wrapped;
     });
   }
 };
@@ -22927,12 +22927,14 @@ var INPUT = {
   required: ["owner", "repo"],
   additionalProperties: false
 };
-function stringInput(input, key, required2) {
+function requiredString(input, key) {
   const value = input[key];
-  if (value === void 0) {
-    if (required2) refuseInput([`${key} is required`]);
-    return void 0;
-  }
+  if (typeof value !== "string" || value.trim() === "") refuseInput([`${key} must be a non-empty string`]);
+  return value;
+}
+function optionalString(input, key) {
+  const value = input[key];
+  if (value === void 0) return void 0;
   if (typeof value !== "string" || value.trim() === "") refuseInput([`${key} must be a non-empty string`]);
   return value;
 }
@@ -22944,11 +22946,11 @@ function issuesHandler(runtime) {
     async run(input, call) {
       const source2 = input.source;
       if (source2 !== void 0 && (typeof source2 !== "string" || source2 !== SOURCE2)) refuseSource(runtime.plugin, String(source2));
-      const owner = stringInput(input, "owner", true);
-      const repo = stringInput(input, "repo", true);
-      const state = stringInput(input, "state", false);
+      const owner = requiredString(input, "owner");
+      const repo = requiredString(input, "repo");
+      const state = optionalString(input, "state");
       if (state !== void 0 && !STATES.includes(state)) refuseInput([`state must be one of ${STATES.join(", ")}`]);
-      const kind = stringInput(input, "kind", false);
+      const kind = optionalString(input, "kind");
       if (kind !== void 0 && !KINDS.includes(kind)) refuseInput([`kind must be one of ${KINDS.join(", ")}`]);
       const limit = input.limit;
       if (limit !== void 0 && (typeof limit !== "number" || !Number.isInteger(limit) || limit < 1 || limit > 100)) {
@@ -23145,41 +23147,6 @@ var packageName = file2.name;
 var version2 = file2.version;
 var manifest = checked.value;
 
-// src/tools.ts
-var PASS_THROUGH = new Set(
-  Object.keys(manifest.methods).filter((name) => name.startsWith("mcp:")).map((name) => name.slice("mcp:".length))
-);
-var plain8 = (value) => typeof value === "object" && value !== null && !Array.isArray(value);
-function isPassThroughTool(id) {
-  if (id.startsWith("github_")) return PASS_THROUGH.has(id.slice("github_".length));
-  const alias = /^github-[a-z][a-z0-9]{0,31}_(.+)$/.exec(id);
-  return alias !== null && PASS_THROUGH.has(alias[1]);
-}
-function oneLevel(result) {
-  const output = result.output;
-  if (!plain8(output)) return result;
-  const keys = Object.keys(output);
-  if (keys.length !== 2 || !keys.includes("output") || !keys.includes("text") || typeof output["text"] !== "string") return result;
-  return { ...result, output: output["output"] };
-}
-var wrapped = /* @__PURE__ */ Symbol("github.passThroughAnswer");
-function unwrapOnTheWayOut(tool) {
-  const original = tool.execute;
-  if (Object.hasOwn(original, wrapped)) return;
-  const execute2 = async (input, context) => oneLevel(await original(input, context));
-  Object.defineProperty(execute2, wrapped, { value: true });
-  tool.execute = execute2;
-}
-async function registerPassThroughAnswers(context) {
-  return context.tool.transform((raw) => {
-    const editor = raw;
-    for (const tool of editor.list()) {
-      if (!isPassThroughTool(tool.id)) continue;
-      editor.update(tool.id, unwrapOnTheWayOut);
-    }
-  });
-}
-
 // src/index.ts
 var src_default = Plugin.define({
   id: manifest.plugin.name,
@@ -23210,11 +23177,9 @@ var src_default = Plugin.define({
     };
     try {
       const registration = await register(context, manifest, handlersFor(runtime));
-      const passThrough = await registerPassThroughAnswers(context);
       const skillRegistration = await registerSkills(context, skills);
       return async () => {
         await skillRegistration.dispose();
-        await passThrough.dispose();
         await registration.dispose();
         await accounts.dispose();
       };
