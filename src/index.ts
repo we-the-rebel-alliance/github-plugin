@@ -12,6 +12,7 @@ import { handlersFor, type HandlerRuntime } from "./handlers/index.ts"
 import { readSkills, registerSkills } from "./skills.ts"
 import { manifest, version } from "./manifest.ts"
 import { createProvider } from "./provider/client.ts"
+import { registerPassThroughAnswers } from "./tools.ts"
 
 export default Plugin.define({
   id: manifest.plugin.name,
@@ -49,9 +50,12 @@ export default Plugin.define({
 
     try {
       const registration = await register(context, manifest, handlersFor(runtime))
+      // The vendor's tools are the host's; their legacy double envelope is ours to flatten on the way out.
+      const passThrough = await registerPassThroughAnswers(context)
       const skillRegistration = await registerSkills(context, skills)
       return async () => {
         await skillRegistration.dispose()
+        await passThrough.dispose()
         await registration.dispose()
         await accounts.dispose()
       }

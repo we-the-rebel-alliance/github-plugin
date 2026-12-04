@@ -25,6 +25,7 @@ runs every test with Node 24's own test runner.
 | `test/unit/manifest.test.ts` | the package name, the 103 methods, the classes and the sources |
 | `test/unit/provider.test.ts` | the REST and GraphQL mapping, the page and cursor, the issues table, probe and the failure codes |
 | `test/unit/handlers.test.ts` | every handler, with the `changed`, `status` and `account` nudges |
+| `test/unit/tools.test.ts` | a pass-through tool's legacy envelope is flattened, and an own method is left alone |
 | `test/unit/skills.test.ts` | `readSkills` and `registerSkills`: the shipped set, a folded description, the refusals and the transform |
 | `test/unit/repository-style.test.ts` | the README's sections, the docs site, the workflows, every relative link and the standard's legacy words |
 | `test/conformance/fixture.test.ts` | the recorded conformance answers, replayed so a changed answer fails the test |

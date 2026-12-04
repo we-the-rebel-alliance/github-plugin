@@ -154,11 +154,13 @@ upload sends a project file of at most 100 MB. A 4xx is a result with `ok: false
 ## Pass-through MCP tools
 
 The 98 `mcp:<tool>` entries are GitHub's hosted MCP server's own tools. The plugin declares them so the contract and the
-access rules know each one's class, but it never registers or proxies them: the server owns the tool. OpenCode names
-them `github_<tool>` for `default` and `github-<alias>_<tool>` for any other alias, and a rule for one alias cannot
-match another's tool. The tool takes no `account` argument: its server's name is the alias. The manifest's
-`accounts: "optional"` on those entries is the inventory's classification of the per-alias server, not a field the
-vendor's tool accepts. On a GitHub Enterprise alias there are no MCP tools; `api` is the only method that reaches GitHub.
+access rules know each one's class, but it never registers them: the server owns the tool. It does flatten a legacy
+tools-RPC envelope to one level, so an answer that arrives as `{ output: { output, text } }` becomes
+`{ output: <the tool's value> }` with no `text` copy. OpenCode names them `github_<tool>` for `default` and
+`github-<alias>_<tool>` for any other alias, and a rule for one alias cannot match another's tool. The tool takes no
+`account` argument: its server's name is the alias. The manifest's `accounts: "optional"` on those entries is the
+inventory's classification of the per-alias server, not a field the vendor's tool accepts. On a GitHub Enterprise alias
+there are no MCP tools; `api` is the only method that reaches GitHub.
 
 ## Source
 

@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- A pass-through MCP tool's legacy `{ output: { output, text } }` answer is flattened to one structured level, with no
+  `text` copy, for `list_issues`, `search_issues`, `search_pull_requests` and every other declared `mcp:` tool. This is
+  the issue's first request; the issues source below is the second.
 - `issues` lists one repository's issues and pull requests as the contract's `table` snapshot, newest update first, with
   optional `state`, `kind` and `limit`; the `github.issues` source makes it a provider for a dashboard, with one level
   of structured data and no text copy.

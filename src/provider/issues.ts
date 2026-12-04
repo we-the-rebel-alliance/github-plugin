@@ -152,6 +152,17 @@ function byUpdated(left: Record<string, string | number | boolean | null>, right
   return rightNumber - leftNumber
 }
 
+/** The first GraphQL error's message, cut to one line, or undefined when GitHub sent none. */
+function graphqlError(value: unknown): string | undefined {
+  if (!plain(value) || !Array.isArray(value.errors)) return undefined
+  for (const error of value.errors) {
+    if (!plain(error) || typeof error.message !== "string" || error.message.trim() === "") continue
+    const message = error.message.replace(/\s+/g, " ").trim()
+    return message.length <= CELL_MAX ? message : `${message.slice(0, CELL_MAX - 3)}...`
+  }
+  return undefined
+}
+
 /** A repository's issues and pull requests as the table output; throws a contract SourceError on a failed read. */
 export async function issuesSnapshot(call: GraphqlCall, request: IssuesRequest, now: number): Promise<IssuesSnapshot> {
   const state = request.state ?? "open"
@@ -170,9 +181,13 @@ export async function issuesSnapshot(call: GraphqlCall, request: IssuesRequest, 
   })
   if (!output.ok) {
     const code = output.status === 401 ? "NEEDS_SIGN_IN" : output.status === 429 ? "RATE_LIMITED" : "UNAVAILABLE"
+    const error = graphqlError(output.data)
     throw new SourceError({
       code,
-      what: `GitHub answered the issues read for ${request.owner}/${request.repo} with ${output.status}`,
+      what:
+        error === undefined
+          ? `GitHub answered the issues read for ${request.owner}/${request.repo} with ${output.status}`
+          : `GitHub answered the issues read for ${request.owner}/${request.repo} with a GraphQL error: ${error}`,
       next: output.nextStep ?? "Check the owner and repository names, then try again.",
     })
   }

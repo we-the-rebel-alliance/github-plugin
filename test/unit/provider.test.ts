@@ -9,6 +9,8 @@ import { findSource } from "@we-the-rebel-alliance/plugin-contract/manifest"
 import { acceptAnswer } from "@we-the-rebel-alliance/plugin-contract/read"
 import { manifest } from "../../src/manifest.ts"
 import { createProvider } from "../../src/provider/client.ts"
+import type { ApiOutput } from "../../src/provider/api.ts"
+import { issuesSnapshot } from "../../src/provider/issues.ts"
 import { ACCOUNTS, createFakeGitHub, NOW } from "../support/github-fake.ts"
 
 const work = ACCOUNTS["work"]!
@@ -257,6 +259,41 @@ test("issues refuses a repository GitHub does not answer", async () => {
   await assert.rejects(
     () => provider.issues({ credential: work, request: { owner: "example", repo: "missing", state: "open", kind: "both", limit: 5 }, now: NOW }),
     (error: unknown) => error instanceof SourceError && error.code === "UNAVAILABLE",
+  )
+})
+
+test("issues names a GraphQL error rather than the HTTP 200 it arrived with", async () => {
+  const { provider } = setup()
+  await assert.rejects(
+    () => provider.issues({ credential: work, request: { owner: "example", repo: "forbidden", state: "open", kind: "both", limit: 5 }, now: NOW }),
+    (error: unknown) =>
+      error instanceof SourceError &&
+      error.code === "UNAVAILABLE" &&
+      /GraphQL error: Could not resolve to a Repository/.test(error.message) &&
+      !/with 200/.test(error.message),
+  )
+})
+
+const answer = (over: Partial<ApiOutput>): ApiOutput => ({ ok: true, status: 200, truncated: false, trust: "untrusted", ...over })
+
+test("issues maps a 401 to NEEDS_SIGN_IN", async () => {
+  await assert.rejects(
+    () => issuesSnapshot(async () => answer({ ok: false, status: 401 }), { owner: "example", repo: "work" }, NOW),
+    (error: unknown) => error instanceof SourceError && error.code === "NEEDS_SIGN_IN",
+  )
+})
+
+test("issues maps a 429 to RATE_LIMITED", async () => {
+  await assert.rejects(
+    () => issuesSnapshot(async () => answer({ ok: false, status: 429 }), { owner: "example", repo: "work" }, NOW),
+    (error: unknown) => error instanceof SourceError && error.code === "RATE_LIMITED",
+  )
+})
+
+test("issues refuses a truncated answer as TOO_LARGE", async () => {
+  await assert.rejects(
+    () => issuesSnapshot(async () => answer({ truncated: true }), { owner: "example", repo: "work" }, NOW),
+    (error: unknown) => error instanceof SourceError && error.code === "TOO_LARGE",
   )
 })
 

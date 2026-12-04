@@ -235,7 +235,6 @@ function graphqlRepository(account: AccountData, variables: Record<string, unkno
   return { issues: { nodes: issues }, pullRequests: { nodes: pullRequests } }
 }
 
-
 /** What one fake GitHub recorded: the requests, without a token, so a test can check what was asked. */
 /** What one test adds to the work account: extra issues at times it chooses. */
 export interface FakeOptions {
@@ -321,7 +320,14 @@ export function createFakeGitHub(options: FakeOptions = {}): FakeGitHub {
     if (pathname === "/graphql" && method === "POST") {
       const body = JSON.parse(String(init.body)) as { query?: string; variables?: Record<string, unknown> }
       if (typeof body.query === "string" && /\bissues\s*\(/.test(body.query) && /\bpullRequests\s*\(/.test(body.query)) {
-        return json({ data: { repository: graphqlRepository(account, body.variables ?? {}) } })
+        const variables = body.variables ?? {}
+        if (variables["repo"] === "forbidden") {
+          return json({
+            data: { repository: null },
+            errors: [{ message: "Could not resolve to a Repository with the name 'example/forbidden'." }],
+          })
+        }
+        return json({ data: { repository: graphqlRepository(account, variables) } })
       }
       const read = typeof body.query === "string" && /^\s*(?:query\b|\{)/.test(body.query)
       return json(read ? { data: { viewer: { login } } } : { data: { addStar: { clientMutationId: null } } })

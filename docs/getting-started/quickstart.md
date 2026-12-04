@@ -7,7 +7,8 @@ more than one account at once ([Two GitHub accounts](../guides/two-accounts.md))
 
 GitHub's own tools arrive with each alias's hosted MCP server. Ask the agent to list the open issues in
 `we-the-rebel-alliance/github-plugin`, or call the tool `github_list_issues` with `owner`, `repo` and `state`. The
-alias is in the tool name: `github_<tool>` for `default` and `github-<alias>_<tool>` for another alias.
+alias is in the tool name: `github_<tool>` for `default` and `github-<alias>_<tool>` for another alias. A legacy
+`{ output: { output, text } }` answer is flattened to one structured level, with no `text` copy.
 
 ## Ask the API for what the tools lack
 

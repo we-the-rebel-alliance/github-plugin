@@ -16,8 +16,9 @@ The plugin is one `Plugin.define` entry, one `register` call, and one provider d
 `register` wires doors 1 to 3: one agent tool per plugin method (`status`, `probe`, `events_list`, `issues`, `api`) in the `github`
 namespace, the same tools in Code Mode, one RPC id `github`, the bus events, and the access rules from
 `capabilities.methods` and `options.access`. The 98 pass-through `mcp:<tool>` methods are the vendor MCP server's own
-tools; the plugin classifies them for the access rules and does not register or proxy them. No handler touches
-`ctx.tool`, `ctx.rpc` or `ctx.permission` itself.
+tools; the plugin classifies them for the access rules, does not register them, and flattens their legacy
+`{ output: { output, text } }` answer to one structured level. No handler touches `ctx.tool`, `ctx.rpc` or
+`ctx.permission` itself.
 
 ## Accounts
 

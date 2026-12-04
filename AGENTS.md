@@ -48,6 +48,7 @@ src/index.ts              Plugin.define({ id, setup }), assertHost, the account 
 src/manifest.ts           reads package.json capabilities and checks it with the contract
 src/accounts.ts           the mcp mechanism per alias, the Enterprise integration, sign-in methods and credentials
 src/skills.ts             reads skills/<name>/SKILL.md, parses the YAML frontmatter and registers each at setup
+src/tools.ts              flattens a pass-through tool's legacy { output: { output, text } } answer
 src/handlers/             one file per method: status, probe, events_list, issues, api
 src/provider/             GitHub's endpoints, REST/GraphQL client, activity feed, issues table, device flow
 test/unit/                options, accounts, permissions, provider, handlers, manifest, skills, repository style
@@ -119,6 +120,7 @@ scripts/record-fixture.mjs rebuilds the fake provider's recorded fixture
   credential states.
 - `test/unit/permissions.test.ts` proves `api` asks at every level where it runs and is off at read-only, while a
   pass-through MCP read still runs.
+- `test/unit/tools.test.ts` proves a pass-through tool's legacy envelope is flattened and an own method is left alone.
 - `test/host/host.test.ts` proves the tested range and the clean `HOST_UNTESTED` refusal.
 - `test/unit/skills.test.ts` proves `readSkills`/`registerSkills`: the shipped set, a folded `>` description, the
   refusals and the transform.

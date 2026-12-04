@@ -126,6 +126,19 @@ test("issues refuses an input that names no repository", async () => {
   }
 })
 
+test("issues marks an alias whose sign-in GitHub rejects", async () => {
+  const fake = createFakeGitHub()
+  const marked: string[] = []
+  const accounts = { ...fakeAccounts(), mark: async (alias: string) => { marked.push(alias) } }
+  const runtime = runtimeFor({ overrides: { provider: createProvider({ deviceSignIn: true, fetch: fake.fetch }), accounts } })
+  fake.revoke("ana-work")
+  await assert.rejects(
+    () => run(runtime, "issues", { owner: "example", repo: "work" }, "work"),
+    (error: unknown) => error instanceof SourceError && error.code === "NEEDS_SIGN_IN",
+  )
+  assert.deepEqual(marked, ["work"])
+})
+
 test("a probe GitHub rejects marks the alias, and a working one clears it", async () => {
   const fake = createFakeGitHub()
   const marked: string[] = []
