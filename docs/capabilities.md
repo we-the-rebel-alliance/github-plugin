@@ -168,8 +168,8 @@ notifications. GitHub's API is not billed, so its cost class is `free`; GitHub's
 
 `github.issues` is a snapshot source (`kind: "snapshot"`, `output: "table"`) read by `issues`. It takes the repository
 as `owner` and `repo`, with the optional `state`, `kind` and `limit` params. A dashboard binds it as a provider and
-picks row fields such as `rows[].title`; an action can call `issues` live. Its answer is the structured table itself,
-not the vendor MCP tools' double envelope and text copy.
+picks row fields such as `rows[].title`; an action can call `issues` live. Its answer is `{ account, data, asOf, trust }`,
+with the contract's `table` output in `data`.
 
 ## Actions and bus events
 

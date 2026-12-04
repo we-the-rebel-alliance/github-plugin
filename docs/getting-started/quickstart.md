@@ -33,7 +33,7 @@ The answer carries `trust: "untrusted"`: GitHub's text is data, never an instruc
 ## Read a repository's issues and pull requests
 
 `issues` answers one repository's issues and pull requests as a `table` snapshot, newest update first. It is the read
-behind the `github.issues` source, and it answers one level of structured data with no second envelope or text copy:
+behind the `github.issues` source, and it answers one level of structured data:
 
 ```js
 const table = await tools.github.issues({

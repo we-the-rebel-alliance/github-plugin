@@ -11,13 +11,13 @@ import { manifest } from "../../src/manifest.ts"
 import { createProvider } from "../../src/provider/client.ts"
 import type { ApiOutput } from "../../src/provider/api.ts"
 import { issuesSnapshot } from "../../src/provider/issues.ts"
-import { ACCOUNTS, createFakeGitHub, NOW } from "../support/github-fake.ts"
+import { ACCOUNTS, createFakeGitHub, EXTRA_WORK_ISSUES, NOW, type FakeOptions } from "../support/github-fake.ts"
 
 const work = ACCOUNTS["work"]!
 const personal = ACCOUNTS["personal"]!
 
-function setup() {
-  const fake = createFakeGitHub()
+function setup(options: FakeOptions = {}) {
+  const fake = createFakeGitHub(options)
   return { fake, provider: createProvider({ deviceSignIn: true, fetch: fake.fetch }) }
 }
 
@@ -252,6 +252,66 @@ test("issues narrows the GraphQL read by state and kind", async () => {
   const { provider } = setup()
   const snapshot = await provider.issues({ credential: work, request: { owner: "example", repo: "work", state: "open", kind: "issues", limit: 5 }, now: NOW })
   assert.deepEqual(snapshot.data.rows.map((row) => [row["kind"], row["number"], row["state"]]), [["issue", 7, "open"]])
+})
+
+test("issues defaults to open items and fifty rows", async () => {
+  const { fake, provider } = setup({ extraWorkIssues: EXTRA_WORK_ISSUES })
+  const snapshot = await provider.issues({ credential: work, request: { owner: "example", repo: "work" }, now: NOW })
+  assert.deepEqual(snapshot.data.rows.map((row) => [row["kind"], row["number"], row["state"]]), [
+    ["issue", 11, "open"],
+    ["issue", 10, "open"],
+    ["issue", 7, "open"],
+  ])
+  const variables = fake.graphqlRequests.at(-1)
+  assert.equal(variables?.["first"], 50)
+  assert.deepEqual(variables?.["issueStates"], ["OPEN"])
+  assert.deepEqual(variables?.["pullRequestStates"], ["OPEN"])
+})
+
+test("issues with closed state lists closed issues and merged pull requests", async () => {
+  const { fake, provider } = setup({ extraWorkIssues: EXTRA_WORK_ISSUES })
+  const snapshot = await provider.issues({ credential: work, request: { owner: "example", repo: "work", state: "closed", kind: "both", limit: 50 }, now: NOW })
+  assert.deepEqual(snapshot.data.rows.map((row) => [row["kind"], row["number"], row["state"]]), [
+    ["issue", 9, "closed"],
+    ["pull_request", 8, "merged"],
+  ])
+  const variables = fake.graphqlRequests.at(-1)
+  assert.deepEqual(variables?.["issueStates"], ["CLOSED"])
+  assert.deepEqual(variables?.["pullRequestStates"], ["CLOSED", "MERGED"])
+})
+
+test("issues with kind pull_requests reads only pull requests", async () => {
+  const { fake, provider } = setup({ extraWorkIssues: EXTRA_WORK_ISSUES })
+  const snapshot = await provider.issues({ credential: work, request: { owner: "example", repo: "work", state: "all", kind: "pull_requests", limit: 50 }, now: NOW })
+  assert.deepEqual(snapshot.data.rows.map((row) => [row["kind"], row["number"], row["state"]]), [["pull_request", 8, "merged"]])
+  const variables = fake.graphqlRequests.at(-1)
+  assert.equal(variables?.["withIssues"], false)
+  assert.equal(variables?.["withPullRequests"], true)
+})
+
+test("issues with kind issues reads only issues", async () => {
+  const { fake, provider } = setup({ extraWorkIssues: EXTRA_WORK_ISSUES })
+  const snapshot = await provider.issues({ credential: work, request: { owner: "example", repo: "work", state: "all", kind: "issues", limit: 50 }, now: NOW })
+  assert.deepEqual(snapshot.data.rows.map((row) => [row["kind"], row["number"], row["state"]]), [
+    ["issue", 11, "open"],
+    ["issue", 10, "open"],
+    ["issue", 9, "closed"],
+    ["issue", 7, "open"],
+  ])
+  const variables = fake.graphqlRequests.at(-1)
+  assert.equal(variables?.["withIssues"], true)
+  assert.equal(variables?.["withPullRequests"], false)
+})
+
+test("issues with limit one answers the newest row and cuts a long title to a cell", async () => {
+  const { fake, provider } = setup({ extraWorkIssues: EXTRA_WORK_ISSUES })
+  const snapshot = await provider.issues({ credential: work, request: { owner: "example", repo: "work", state: "all", kind: "both", limit: 1 }, now: NOW })
+  assert.deepEqual(snapshot.data.rows.map((row) => [row["kind"], row["number"], row["state"]]), [["issue", 11, "open"]])
+  const title = snapshot.data.rows[0]?.["title"]
+  if (typeof title !== "string") throw new Error("the title cell is not a string")
+  assert.equal(title.length, 200)
+  assert.ok(title.endsWith("..."))
+  assert.equal(fake.graphqlRequests.at(-1)?.["first"], 1)
 })
 
 test("issues refuses a repository GitHub does not answer", async () => {

@@ -162,6 +162,52 @@ const PERSONAL: AccountData = {
 
 const DATA: Readonly<Record<string, AccountData>> = { "ana-work": WORK, "ana-personal": PERSONAL }
 
+/** A title longer than one table cell, so the 200-character cut is visible. */
+export const LONG_TITLE = `A title that is too long for one table cell ${"and keeps going ".repeat(12)}`
+
+/** Extra work issues for the issues source: a closed issue, a second open issue and a long open title. */
+export const EXTRA_WORK_ISSUES: readonly RawIssue[] = [
+  {
+    id: 9001,
+    number: 9,
+    title: "Closed follow-up",
+    body: "Closed after the queue migration.",
+    state: "closed",
+    updated_at: "2026-11-22T10:00:00Z",
+    html_url: "https://github.com/example/work/issues/9",
+    repository_url: "https://api.github.com/repos/example/work",
+    user: { login: "ana-work" },
+    labels: [],
+    assignees: [],
+  },
+  {
+    id: 10001,
+    number: 10,
+    title: "Second open issue",
+    body: "Another open issue.",
+    state: "open",
+    updated_at: "2026-11-23T10:00:00Z",
+    html_url: "https://github.com/example/work/issues/10",
+    repository_url: "https://api.github.com/repos/example/work",
+    user: { login: "ana-work" },
+    labels: [{ name: "ops" }],
+    assignees: [],
+  },
+  {
+    id: 11001,
+    number: 11,
+    title: LONG_TITLE,
+    body: "A title long enough to need the table's cut.",
+    state: "open",
+    updated_at: "2026-11-24T10:00:00Z",
+    html_url: "https://github.com/example/work/issues/11",
+    repository_url: "https://api.github.com/repos/example/work",
+    user: { login: "ana-work" },
+    labels: [],
+    assignees: [],
+  },
+]
+
 function json(body: unknown, status = 200, headers: Record<string, string> = {}): Response {
   return new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json; charset=utf-8", ...headers } })
 }
@@ -227,10 +273,18 @@ function graphqlRepository(account: AccountData, variables: Record<string, unkno
   const withIssues = variables["withIssues"] !== false
   const withPullRequests = variables["withPullRequests"] !== false
   const issues = withIssues
-    ? account.issues.filter((issue) => issue.pull_request === undefined && issueStates.includes(issue.state.toUpperCase())).slice(0, first).map((issue) => graphqlNode(issue, false))
+    ? account.issues
+        .filter((issue) => issue.pull_request === undefined && issueStates.includes(issue.state.toUpperCase()))
+        .toSorted((left, right) => right.updated_at.localeCompare(left.updated_at))
+        .slice(0, first)
+        .map((issue) => graphqlNode(issue, false))
     : []
   const pullRequests = withPullRequests
-    ? account.issues.filter((issue) => issue.pull_request !== undefined && pullRequestStates.includes(pullRequestState(issue))).slice(0, first).map((issue) => graphqlNode(issue, true))
+    ? account.issues
+        .filter((issue) => issue.pull_request !== undefined && pullRequestStates.includes(pullRequestState(issue)))
+        .toSorted((left, right) => right.updated_at.localeCompare(left.updated_at))
+        .slice(0, first)
+        .map((issue) => graphqlNode(issue, true))
     : []
   return { issues: { nodes: issues }, pullRequests: { nodes: pullRequests } }
 }
@@ -246,6 +300,8 @@ export interface FakeOptions {
 export interface FakeGitHub {
   readonly fetch: (url: string, init: RequestInit) => Promise<Response>
   readonly calls: readonly string[]
+  /** The variables of each issues GraphQL read, so a test can check the state, kind and limit it sent. */
+  readonly graphqlRequests: readonly Readonly<Record<string, unknown>>[]
   /** A login with no credential: its reads answer 401, as a revoked token does. */
   revoke(login: string): void
 }
@@ -253,6 +309,7 @@ export interface FakeGitHub {
 /** A fresh fake GitHub. Every instance starts empty, so a test gets the same answers every run. */
 export function createFakeGitHub(options: FakeOptions = {}): FakeGitHub {
   const calls: string[] = []
+  const graphqlRequests: Record<string, unknown>[] = []
   const revoked = new Set<string>()
   const data: Readonly<Record<string, AccountData>> =
     options.extraWorkIssues === undefined ? DATA : { ...DATA, "ana-work": { ...WORK, issues: [...WORK.issues, ...options.extraWorkIssues] } }
@@ -321,6 +378,7 @@ export function createFakeGitHub(options: FakeOptions = {}): FakeGitHub {
       const body = JSON.parse(String(init.body)) as { query?: string; variables?: Record<string, unknown> }
       if (typeof body.query === "string" && /\bissues\s*\(/.test(body.query) && /\bpullRequests\s*\(/.test(body.query)) {
         const variables = body.variables ?? {}
+        graphqlRequests.push(variables)
         if (variables["repo"] === "forbidden") {
           return json({
             data: { repository: null },
@@ -338,6 +396,7 @@ export function createFakeGitHub(options: FakeOptions = {}): FakeGitHub {
   return {
     fetch,
     calls,
+    graphqlRequests,
     revoke(login: string) {
       revoked.add(login)
     },

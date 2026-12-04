@@ -15,15 +15,24 @@ interface RecordedCase {
   readonly refuses?: string
 }
 
+interface RecordedEventsSource {
+  readonly cases: readonly RecordedCase[]
+  readonly probe: { readonly input: Readonly<Record<string, unknown>>; readonly answer: unknown }
+}
+
+interface RecordedSnapshotSource {
+  readonly probe: { readonly input: Readonly<Record<string, unknown>>; readonly answer: unknown }
+  readonly snapshot: { readonly input: Readonly<Record<string, unknown>>; readonly answer: unknown }
+}
+
 interface Fixture {
   readonly plugin: string
   readonly namespace: string
   readonly accounts: { readonly real: boolean; readonly aliases: readonly string[]; readonly required: { method: string; code: string }; readonly unknown: { method: string; account: string; code: string } }
-  readonly sources: Record<string, {
-    readonly cases?: readonly RecordedCase[]
-    readonly probe: { readonly input: Readonly<Record<string, unknown>>; readonly answer: unknown }
-    readonly snapshot?: { readonly input: Readonly<Record<string, unknown>>; readonly answer: unknown }
-  }>
+  readonly sources: {
+    readonly "github.activity"?: RecordedEventsSource
+    readonly "github.issues"?: RecordedSnapshotSource
+  }
   readonly events: { readonly emitted: readonly string[]; readonly status: unknown }
 }
 
@@ -48,7 +57,8 @@ test("the fixture was recorded for this package, with two accounts and the names
 
 test("every recorded page is what the handlers answer today, and passes the consumer's check", async () => {
   const runtime = runtimeFor()
-  for (const item of recorded.cases ?? []) {
+  assert.ok(recorded.cases.length > 0, "github.activity records its cases")
+  for (const item of recorded.cases) {
     const { account, input } = withoutAccount(item.input ?? {})
     if (item.refuses !== undefined) {
       await assert.rejects(
@@ -69,7 +79,7 @@ test("the recorded issues snapshot is what the handler answers today, and passes
   const runtime = runtimeFor()
   const issuesSource = findSource(manifest, "github.issues")
   const issuesRecorded = fixture.sources["github.issues"]
-  if (issuesSource === undefined || issuesRecorded?.snapshot === undefined) throw new Error("fixtures/conformance.json records no github.issues snapshot")
+  if (issuesSource === undefined || issuesRecorded === undefined) throw new Error("fixtures/conformance.json records no github.issues snapshot")
   const { account, input } = withoutAccount(issuesRecorded.snapshot.input)
   const answer = await run(runtime, "issues", input, account)
   assert.deepEqual(answer, issuesRecorded.snapshot.answer)

@@ -4,7 +4,7 @@
 
 - `issues` lists one repository's issues and pull requests as the contract's `table` snapshot, newest update first, with
   optional `state`, `kind` and `limit`; the `github.issues` source makes it a provider for a dashboard, with one level
-  of structured data and no text copy.
+  of structured data.
 
 ## 0.0.6 (2026-12-02)
 

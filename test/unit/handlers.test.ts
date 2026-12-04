@@ -4,7 +4,7 @@ import { SourceError } from "@we-the-rebel-alliance/plugin-contract/events"
 import { accountStatuses } from "@we-the-rebel-alliance/plugin-contract/accounts"
 import { unguardedOf } from "../../src/handlers/shared.ts"
 import { createProvider } from "../../src/provider/client.ts"
-import { createFakeGitHub } from "../support/github-fake.ts"
+import { createFakeGitHub, EXTRA_WORK_ISSUES } from "../support/github-fake.ts"
 import { fakeAccounts, run, runtimeFor, type Sent } from "../support/runtime.ts"
 
 const since = "2026-11-01T00:00:00.000Z"
@@ -96,7 +96,7 @@ test("events_list refuses another alias's cursor", async () => {
   )
 })
 
-test("issues answers a repository's issues and pull requests as one table, with no second envelope or text copy", async () => {
+test("issues answers a repository's issues and pull requests as one table", async () => {
   const runtime = runtimeFor()
   const answer = (await run(runtime, "issues", { source: "github", owner: "example", repo: "work", state: "all", kind: "both" }, "work")) as Record<string, unknown>
   assert.equal(answer["account"], "work")
@@ -113,6 +113,20 @@ test("issues answers a repository's issues and pull requests as one table, with 
     () => run(runtime, "issues", { source: "other", owner: "example", repo: "work" }),
     (error: unknown) => error instanceof SourceError && error.code === "SOURCE_UNKNOWN",
   )
+})
+
+test("issues holds the state, kind and limit it was given", async () => {
+  const fake = createFakeGitHub({ extraWorkIssues: EXTRA_WORK_ISSUES })
+  const runtime = runtimeFor({ overrides: { provider: createProvider({ deviceSignIn: true, fetch: fake.fetch }) } })
+  const answer = (await run(runtime, "issues", { owner: "example", repo: "work", state: "closed", kind: "pull_requests", limit: 1 }, "work")) as Record<string, unknown>
+  const data = answer["data"] as { rows: Record<string, unknown>[] }
+  assert.deepEqual(data.rows.map((row) => [row["kind"], row["number"], row["state"]]), [["pull_request", 8, "merged"]])
+  const variables = fake.graphqlRequests.at(-1)
+  assert.equal(variables?.["first"], 1)
+  assert.deepEqual(variables?.["issueStates"], ["CLOSED"])
+  assert.deepEqual(variables?.["pullRequestStates"], ["CLOSED", "MERGED"])
+  assert.equal(variables?.["withIssues"], false)
+  assert.equal(variables?.["withPullRequests"], true)
 })
 
 test("issues refuses an input that names no repository", async () => {
