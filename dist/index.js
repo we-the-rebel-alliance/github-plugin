@@ -22940,7 +22940,7 @@ function optionalString(input, key) {
 }
 function issuesHandler(runtime) {
   return {
-    description: "List one repository's issues and pull requests, newest update first, as a table snapshot: kind, number, title, state, labels, closed time, updated time and URL. A sample of at most 100 rows, not a total; use the mcp:list_issues or mcp:search_issues tools for filters beyond state and kind. It answers the `table` snapshot a collector binds to, with one level of structured data and no text copy.",
+    description: "List one repository's issues and pull requests, newest update first, as a table snapshot: kind, number, title, state, labels, closed time, updated time and URL. A sample of at most 100 rows, not a total; use the mcp:list_issues or mcp:search_issues tools for filters beyond state and kind. It answers the `table` snapshot a collector binds to, with one level of structured data.",
     input: INPUT,
     output: SNAPSHOT,
     async run(input, call) {
