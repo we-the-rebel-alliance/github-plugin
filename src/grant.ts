@@ -60,7 +60,7 @@ function publicKeyOf(value: unknown): KeyObject | undefined {
 /** The published entry as the verifier's keys, or undefined when it is not a usable public key. */
 function keysOf(value: unknown): GrantKeys | undefined {
   if (!plain(value) || typeof value["kid"] !== "string" || !KID.test(value["kid"])) return undefined
-  const key = publicKeyOf(value["jwk"] ?? value["publicKey"])
+  const key = publicKeyOf(value["jwk"] ?? value["publicKey"] ?? (typeof value["x"] === "string" ? value : undefined))
   if (key === undefined) return undefined
   const revoked = Array.isArray(value["revoked"]) && value["revoked"].every((id) => typeof id === "string") ? [...value["revoked"]] : undefined
   return { keys: { [value["kid"]]: key }, ...(revoked === undefined ? {} : { revoked }) }

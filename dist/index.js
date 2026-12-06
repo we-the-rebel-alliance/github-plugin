@@ -23264,7 +23264,7 @@ function publicKeyOf(value) {
 }
 function keysOf(value) {
   if (!plain9(value) || typeof value["kid"] !== "string" || !KID2.test(value["kid"])) return void 0;
-  const key = publicKeyOf(value["jwk"] ?? value["publicKey"]);
+  const key = publicKeyOf(value["jwk"] ?? value["publicKey"] ?? (typeof value["x"] === "string" ? value : void 0));
   if (key === void 0) return void 0;
   const revoked = Array.isArray(value["revoked"]) && value["revoked"].every((id) => typeof id === "string") ? [...value["revoked"]] : void 0;
   return { keys: { [value["kid"]]: key }, ...revoked === void 0 ? {} : { revoked } };
