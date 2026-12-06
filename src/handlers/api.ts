@@ -111,7 +111,7 @@ export const API_INPUT: JsonSchema = {
   additionalProperties: false
 }
 
-const API_OUTPUT: JsonSchema = {
+export const API_OUTPUT: JsonSchema = {
   type: "object",
   properties: {
     ok: { type: "boolean", description: "A 2xx status, and for GraphQL no errors. A 4xx is a result with ok: false, not an error." },

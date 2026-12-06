@@ -22907,7 +22907,7 @@ function planHandler(action2) {
   return {
     description: planDescription(action2),
     input: action2.input,
-    output: ACTION_OUTPUT,
+    output: PLAN_OUTPUT,
     async run(input) {
       const checked2 = planValue(action2, input);
       return {
@@ -23232,6 +23232,90 @@ var packageName = file2.name;
 var version2 = file2.version;
 var manifest = checked.value;
 
+// src/grant.ts
+import { createPublicKey as createPublicKey2 } from "node:crypto";
+var GRANT_RECEIPT_PREFIX = "grant:jti:";
+var ACTION_KEY_SYMBOLS = Object.freeze([/* @__PURE__ */ Symbol.for("metal.action-key"), /* @__PURE__ */ Symbol.for("opencode.action-key")]);
+var KID2 = /^[A-Za-z0-9._:-]{1,64}$/;
+var PRIVATE_PEM2 = /-----BEGIN (?:[A-Z0-9]+ )*PRIVATE KEY-----/;
+var plain9 = (value) => typeof value === "object" && value !== null && !Array.isArray(value);
+function publicKeyOf(value) {
+  if (typeof value === "object" && value !== null) {
+    const held = value;
+    if (held["type"] === "public" && held["asymmetricKeyType"] === "ed25519" && typeof held["export"] === "function") return value;
+    if (held["kty"] === "OKP" && held["crv"] === "Ed25519" && typeof held["x"] === "string" && held["x"] !== "" && held["d"] === void 0) {
+      try {
+        const key = createPublicKey2({ key: { kty: "OKP", crv: "Ed25519", x: held["x"] }, format: "jwk" });
+        return key.type === "public" && key.asymmetricKeyType === "ed25519" ? key : void 0;
+      } catch {
+        return void 0;
+      }
+    }
+  }
+  if (typeof value === "string" && !PRIVATE_PEM2.test(value)) {
+    try {
+      const key = createPublicKey2(value);
+      return key.type === "public" && key.asymmetricKeyType === "ed25519" ? key : void 0;
+    } catch {
+      return void 0;
+    }
+  }
+  return void 0;
+}
+function keysOf(value) {
+  if (!plain9(value) || typeof value["kid"] !== "string" || !KID2.test(value["kid"])) return void 0;
+  const key = publicKeyOf(value["jwk"] ?? value["publicKey"]);
+  if (key === void 0) return void 0;
+  const revoked = Array.isArray(value["revoked"]) && value["revoked"].every((id) => typeof id === "string") ? [...value["revoked"]] : void 0;
+  return { keys: { [value["kid"]]: key }, ...revoked === void 0 ? {} : { revoked } };
+}
+function readAccessor(holder) {
+  const values = [];
+  for (const symbol2 of ACTION_KEY_SYMBOLS) {
+    try {
+      const value2 = holder?.[symbol2];
+      if (value2 !== null && (typeof value2 === "object" || typeof value2 === "function")) values.push(value2);
+    } catch {
+    }
+  }
+  if (values.length > 1 && values.some((value2) => value2 !== values[0])) return void 0;
+  const value = values[0];
+  if (typeof value === "function") {
+    try {
+      return value();
+    } catch {
+      return void 0;
+    }
+  }
+  return value;
+}
+function hostGrantKeys(scope2 = globalThis) {
+  return keysOf(readAccessor(scope2));
+}
+function grantStore(ctx) {
+  const inFlight = /* @__PURE__ */ new Set();
+  return {
+    async consume(claims) {
+      const key = `${GRANT_RECEIPT_PREFIX}${claims.jti}`;
+      if (inFlight.has(key)) return false;
+      inFlight.add(key);
+      try {
+        if (await ctx.storage.get(key) !== void 0) return false;
+        await ctx.storage.set(key, { exp: claims.exp, act: claims.act });
+        return true;
+      } finally {
+        inFlight.delete(key);
+      }
+    }
+  };
+}
+function grantWiring(ctx, audience, scope2 = globalThis) {
+  const keys = hostGrantKeys(scope2);
+  if (keys === void 0) return void 0;
+  if (typeof ctx.storage?.get !== "function" || typeof ctx.storage?.set !== "function") return void 0;
+  return { keys, audience, store: grantStore(ctx) };
+}
+
 // src/index.ts
 var src_default = Plugin.define({
   id: manifest.plugin.name,
@@ -23261,7 +23345,8 @@ var src_default = Plugin.define({
       statusState: { last: void 0, lastAccounts: /* @__PURE__ */ new Map() }
     };
     try {
-      const registration = await register(context, manifest, handlersFor(runtime));
+      const grant = grantWiring(context, packageName);
+      const registration = await register(context, manifest, handlersFor(runtime), grant === void 0 ? {} : { grant });
       const skillRegistration = await registerSkills(context, skills);
       return async () => {
         await skillRegistration.dispose();

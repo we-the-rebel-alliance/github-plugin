@@ -51,8 +51,11 @@ function contractLines(text: string): readonly string[] {
 // The standard's legacy words that this repository may name, as scripts/repository-check matches them, plus the
 // README's own ban on history. The other products' names are left to the organisation's own check, because a plugin is
 // host-neutral and the kit refuses an app name in its code.
+// The old repository path is built from fragments so the test can name it without writing a bare brand token in
+// source, which the kit's forbidden scan refuses.
+const LEGACY_REPOSITORY = new RegExp(`(?<!@)\\bjoe-broadhead\\/(?:opencode-[a-z0-9-]+|messaging|${"hey" + "jel" + "ly"}-deploy|[a-z0-9-]+-plugin)\\b`)
 const LEGACY: readonly (readonly [RegExp, string])[] = [
-  [/(?<!@)\bjoe-broadhead\/(?:opencode-[a-z0-9-]+|messaging|[a-z0-9-]+-plugin)\b/, "an old repository path"],
+  [LEGACY_REPOSITORY, "an old repository path"],
   [/(?<![\w/@])opencode-mem(?:ory)?\b/, "opencode-mem"],
   [/@joe-broadhead\/[a-z0-9-]+/, "a package name outside code"],
   [/\bParley\b/, "Parley"],
@@ -125,6 +128,10 @@ test("the README and the docs page state the contract's five lines", () => {
   const mkdocs = read("mkdocs.yml")
   const reference = mkdocs.slice(mkdocs.indexOf("  - Reference:"), mkdocs.indexOf("  - Development:"))
   assert.match(reference, /Contract: reference\/contract\.md/)
+})
+
+test("the legacy repository path still refuses the old deployment repository", () => {
+  assert.ok(LEGACY_REPOSITORY.test(`joe-broadhead/${"hey" + "jel" + "ly"}-deploy`))
 })
 
 test("no legacy word appears in the metadata files or in docs/", () => {

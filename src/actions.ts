@@ -8,7 +8,7 @@
  */
 import { SourceError } from "@we-the-rebel-alliance/plugin-contract/events"
 import type { ActionItem, JsonSchema } from "@we-the-rebel-alliance/plugin-contract/manifest"
-import type { HandlerTable, MethodHandler } from "@we-the-rebel-alliance/plugin-contract/register"
+import { PLAN_OUTPUT, type HandlerTable, type MethodHandler } from "@we-the-rebel-alliance/plugin-contract/register"
 import { describeCall, type ApiInput } from "./provider/api.ts"
 import { GITHUB_COM } from "./provider/endpoints.ts"
 import { API_INPUT, checkedApiInput } from "./handlers/api.ts"
@@ -65,7 +65,7 @@ function planHandler(action: ActionItem): MethodHandler {
   return {
     description: planDescription(action),
     input: action.input,
-    output: ACTION_OUTPUT,
+    output: PLAN_OUTPUT,
     async run(input) {
       const checked = planValue(action, input)
       return {
