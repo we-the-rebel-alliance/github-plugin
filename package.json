@@ -1525,7 +1525,7 @@
     "fixtures": "node scripts/record-fixture.mjs",
     "docs": "plugin-kit docs",
     "docs:check": "plugin-kit docs --check",
-    "check": "npm run lint && npm run typecheck && npm run bundle && npm run test && npm run pack && plugin-kit check && plugin-kit docs --check",
+    "check": "npm run lint && npm run typecheck && npm run bundle && npm run test && npm run pack && node scripts/check-brand.mjs --self-test && node scripts/check-brand.mjs && plugin-kit check && plugin-kit docs --check",
     "pack": "node scripts/check-pack.mjs"
   },
   "overrides": {

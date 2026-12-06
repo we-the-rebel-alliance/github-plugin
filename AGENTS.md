@@ -52,7 +52,7 @@ src/grant.ts              the host's published action key and the durable grant:
 src/skills.ts             reads skills/<name>/SKILL.md, parses the YAML frontmatter and registers each at setup
 src/handlers/             one file per method: status, probe, events_list, issues, api
 src/provider/             GitHub's endpoints, REST/GraphQL client, activity feed, issues table, device flow
-test/unit/                options, accounts, permissions, provider, handlers, manifest, skills, repository style
+test/unit/                options, accounts, permissions, grants, provider, handlers, manifest, skills, repository style
 test/conformance/         replays fixtures/conformance.json through the handlers
 test/host/host.test.ts    the host gate: 2.4.1 starts, 2.5.0 is refused
 test/host/skills.test.ts  the real 2.4.1 host registers every skill and its YAML description
@@ -62,6 +62,7 @@ mkdocs.yml                the MkDocs site on Material, with its Markdown extensi
 docs/                     the site: index, getting-started/, guides/, the reference pages and development/
 fixtures/conformance.json the recorded conformance answers the kit replays
 scripts/bundle.mjs        builds dist/index.js with esbuild
+scripts/check-brand.mjs  the self-tested brand guard over paths and comment-stripped files
 scripts/check-pack.mjs   checks the packed tarball
 scripts/record-fixture.mjs rebuilds the fake provider's recorded fixture
 ```

@@ -10,8 +10,9 @@ runs every test with Node 24's own test runner.
 | `npm run lint` | `@biomejs/biome` finds no lint error |
 | `npm run typecheck` | the sources and tests typecheck under strict settings |
 | `npm run bundle` | `dist/index.js` is built from `src/index.ts` with esbuild; commit the result |
-| `npm test` | the options, accounts, permissions, manifest, provider, handlers, skills and fixture tests pass |
+| `npm test` | the options, accounts, permissions, grants, manifest, provider, handlers, skills and fixture tests pass |
 | `npm run pack` | the tarball carries the built entry, the manifest, the skills, the icons, `README.md` and `LICENSE`, and nothing else |
+| `node scripts/check-brand.mjs --self-test && node scripts/check-brand.mjs` | the guard passes its planted-name and stale-allowlist cases, then reads every path and comment-stripped file |
 | `plugin-kit check` | conformance T0 and T1, the doc file set, the forbidden patterns and no bundled kit |
 | `plugin-kit docs --check` | every generated doc section matches the manifest |
 

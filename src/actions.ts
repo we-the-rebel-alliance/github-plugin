@@ -11,11 +11,8 @@ import type { ActionItem, JsonSchema } from "@we-the-rebel-alliance/plugin-contr
 import { PLAN_OUTPUT, type HandlerTable, type MethodHandler } from "@we-the-rebel-alliance/plugin-contract/register"
 import { describeCall, type ApiInput } from "./provider/api.ts"
 import { GITHUB_COM } from "./provider/endpoints.ts"
-import { API_INPUT, checkedApiInput } from "./handlers/api.ts"
+import { checkedApiInput } from "./handlers/api.ts"
 import { credentialFor, refuseInput, type HandlerRuntime } from "./handlers/shared.ts"
-
-/** The input of `github.api`: the same call the api method takes, so both doors read one shape. */
-export const API_ACTION_INPUT: JsonSchema = API_INPUT
 
 /** What an action's commit answers: the API answer, marked untrusted. */
 export const ACTION_OUTPUT: JsonSchema = {
