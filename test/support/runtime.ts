@@ -107,8 +107,30 @@ export function callFor(account: string, sent: Sent[] = [], unguarded: Unguarded
 }
 
 /** Run one handler with an account and the input `register` would pass. */
-export async function run(runtime: HandlerRuntime, method: "status" | "probe" | "events_list" | "issues" | "api", input: Readonly<Record<string, unknown>>, account = "work", sent: Sent[] = [], unguarded?: UnguardedAgentsResult): Promise<unknown> {
+export async function run(runtime: HandlerRuntime, method: string, input: Readonly<Record<string, unknown>>, account = "work", sent: Sent[] = [], unguarded?: UnguardedAgentsResult): Promise<unknown> {
   const handler = handlersFor(runtime)[method]
   if (handler === undefined) throw new Error(`no handler for ${method}`)
   return handler.run(input, callFor(account, sent, unguarded))
+}
+
+/** One action's recorded preview and commit, in the fixture's shape. */
+export interface ActionRecording {
+  readonly id: string
+  readonly preview: { readonly answer: unknown }
+  readonly commit: { readonly answer: unknown }
+}
+
+/** Plan and commit one action as a person would, so the fixture records both answers. */
+export async function recordAction(runtime: HandlerRuntime, action: { readonly id: string; readonly preview: string; readonly commit: string }, input: Readonly<Record<string, unknown>>, account = "work"): Promise<ActionRecording> {
+  const handlers = handlersFor(runtime)
+  const previewHandler = handlers[action.preview]
+  const commitHandler = handlers[action.commit]
+  if (previewHandler === undefined || commitHandler === undefined) throw new Error(`no plan or commit handler for ${action.id}`)
+  const preview = (await previewHandler.run(input, callFor(account))) as Record<string, unknown>
+  const commit = await commitHandler.run({}, { ...callFor(account), plan: preview })
+  return {
+    id: action.id,
+    preview: { answer: { output: preview["output"], ...(preview["changes"] === undefined ? {} : { changes: preview["changes"] }), trust: preview["trust"] } },
+    commit: { answer: commit },
+  }
 }

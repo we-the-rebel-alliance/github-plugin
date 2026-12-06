@@ -110,6 +110,8 @@ Every method, source, action and bus event the manifest declares.
 | `mcp:update_issue_comment` | send | optional | `update_issue_comment` |
 | `mcp:update_pull_request` | write | optional | `update_pull_request` |
 | `mcp:update_pull_request_branch` | write | optional | `update_pull_request_branch` |
+| `plan_api` | read | optional | `actions.plan` |
+| `commit_api` | admin | optional | `actions.commit` |
 
 ### Sources
 
@@ -120,7 +122,9 @@ Every method, source, action and bus event the manifest declares.
 
 ### Actions
 
-None.
+| Action | Effect | Preview | Commit |
+|---|---|---|---|
+| `github.api` | irreversible | `plan_api` | `commit_api` |
 
 ### Bus events
 
@@ -173,10 +177,14 @@ with the contract's `table` output in `data`.
 
 ## Actions and bus events
 
-The manifest declares no actions: no method here has a plan/commit pair, so there is nothing a person previews before a
-commit. Every `api` call asks through the access rules in an agent session, because the one method can change GitHub;
-an app with no session has no ask to answer and no plan to commit, so this plugin offers it no change path: `api` is an
-agent-session operation here. At `read-only` it is off.
+The manifest declares one action, `github.api`. Its preview is `plan_api`, a read that checks the call changes GitHub and
+answers a plan; its commit is `commit_api`, which runs the call and answers the API result. A person can preview it and
+commit it under a host-signed grant, and in an agent session the API still asks through the access rules, because the
+one method can change GitHub. At `read-only` it is off.
+
+The 37 write-capable `mcp:` tools are the vendor server's own writes, not methods this plugin handles. Contract decision
+D12 holds that class: a pass-through tool has no preview and commit for an action to name, so it stays a method with its
+class and access rule, and the owner decides whether a later contract release defines an action shape for it.
 
 The plugin emits `changed` after its own write, `status` when its state changes, and `account` when an alias signs in or
 needs sign-in.

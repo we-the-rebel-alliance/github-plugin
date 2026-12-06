@@ -37,7 +37,7 @@ export interface ApiAnswer {
   readonly changed: boolean
 }
 
-/** The provider's three calls, each with the credential its handler resolved. */
+/** The provider's calls, each with the credential its handler resolved. */
 export interface Provider {
   api(input: { readonly credential: Credential; readonly input: ApiInput; readonly root: string; readonly signal?: AbortSignal | undefined }): Promise<ApiAnswer>
   issues(input: { readonly credential: Credential; readonly request: IssuesRequest; readonly now: number; readonly signal?: AbortSignal | undefined }): Promise<IssuesSnapshot>
@@ -107,5 +107,6 @@ export function createProvider(options: ProviderOptions): Provider {
       const probeGet: Get = async (path, query) => callRest({ method: "GET", path, query }, restTarget({ method: "GET", path, query }, deps.endpoints), deps)
       return probeEvents(probeGet, input.request)
     },
+
   }
 }

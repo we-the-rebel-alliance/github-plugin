@@ -397,7 +397,7 @@
     ],
     "status": {
       "name": "github",
-      "version": "0.0.6",
+      "version": "0.0.0",
       "host": {
         "version": "2.4.1",
         "range": ">=2.4.1 <2.5.0",
@@ -428,11 +428,218 @@
       "nextStep": null
     }
   },
+  "actions": [
+    {
+      "id": "github.api",
+      "preview": {
+        "answer": {
+          "output": {
+            "action": "github.api",
+            "input": {
+              "method": "POST",
+              "path": "/repos/example/work/issues",
+              "body": {
+                "title": "A test issue"
+              }
+            }
+          },
+          "changes": [
+            "GitHub's REST and GraphQL API on GitHub"
+          ],
+          "trust": "untrusted"
+        }
+      },
+      "commit": {
+        "answer": {
+          "trust": "untrusted",
+          "output": {
+            "ok": true,
+            "status": 201,
+            "contentType": "application/json",
+            "truncated": false,
+            "trust": "untrusted",
+            "data": {
+              "number": 9,
+              "title": "Created by a test"
+            }
+          }
+        }
+      }
+    }
+  ],
+  "grants": {
+    "publicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEABj5ea+qxTJRj5cG+D+1Pcw5UQdRbobMj0JvhRyzySwM=\n-----END PUBLIC KEY-----\n",
+    "cases": [
+      {
+        "name": "valid",
+        "token": "eyJhbGciOiJFZDI1NTE5Iiwia2lkIjoiaG9zdF8yMDI2XzEyIiwidHlwIjoicGx1Z2luLWNvbnRyYWN0LWFjdCtqd3QifQ.eyJhdWQiOiJAd2UtdGhlLXJlYmVsLWFsbGlhbmNlL2dpdGh1Yi1wbHVnaW4iLCJjb25zdW1lciI6ImNvbnN1bWVyOmdpdGh1YiIsImNhcGFiaWxpdHkiOiJjb21taXRfYXBpIiwiYWNjb3VudCI6IndvcmsiLCJzY29wZSI6e30sImFjdCI6ImdpdGh1Yi5hcGkiLCJkaWdlc3QiOiJzaGEyNTY6MjQ3ODhkNTA5Y2M3YmNiZDI3YWQ5Mzc3ZDQxOGYzZTY1YTBhZGUxZDBmYWRmYzM3NmQ2OTYwNzcxN2Q0MDI5YiIsIm1hbmlmZXN0Ijoic2hhMjU2OmFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWEiLCJpYXQiOjE3OTk5OTk5OTUsImV4cCI6MTgwMDAwMDA1NSwianRpIjoiZ2l0aHViX3ZhbGlkXzEiLCJjZm0iOnRydWV9.7GSfccDV4uLv2q6QjUNDwilQBN38_TY3ilLto4aILfLVzybAYk_RcMXQEmkUk55GgIsIevLPNZ4euVeCoqmnAQ",
+        "input": {
+          "method": "POST",
+          "path": "/repos/example/work/issues",
+          "body": {
+            "title": "A test issue"
+          }
+        },
+        "request": {
+          "act": "github.api",
+          "actions": {
+            "github.api": "required"
+          },
+          "audience": "@we-the-rebel-alliance/github-plugin",
+          "consumer": "consumer:github",
+          "capability": "commit_api",
+          "account": "work",
+          "scope": {},
+          "manifest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "now": 1800000000
+        },
+        "store": {
+          "used": []
+        },
+        "expect": {
+          "ok": true
+        }
+      },
+      {
+        "name": "wrong audience",
+        "token": "eyJhbGciOiJFZDI1NTE5Iiwia2lkIjoiaG9zdF8yMDI2XzEyIiwidHlwIjoicGx1Z2luLWNvbnRyYWN0LWFjdCtqd3QifQ.eyJhdWQiOiJAd2UtdGhlLXJlYmVsLWFsbGlhbmNlL290aGVyLXBsdWdpbiIsImNvbnN1bWVyIjoiY29uc3VtZXI6Z2l0aHViIiwiY2FwYWJpbGl0eSI6ImNvbW1pdF9hcGkiLCJhY2NvdW50Ijoid29yayIsInNjb3BlIjp7fSwiYWN0IjoiZ2l0aHViLmFwaSIsImRpZ2VzdCI6InNoYTI1NjoyNDc4OGQ1MDljYzdiY2JkMjdhZDkzNzdkNDE4ZjNlNjVhMGFkZTFkMGZhZGZjMzc2ZDY5NjA3NzE3ZDQwMjliIiwibWFuaWZlc3QiOiJzaGEyNTY6YWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYSIsImlhdCI6MTc5OTk5OTk5NSwiZXhwIjoxODAwMDAwMDU1LCJqdGkiOiJnaXRodWJfd3JvbmdfYXVkXzEiLCJjZm0iOnRydWV9.UkrqL-9ELpO_QXeuOckma8mtnShU4aCPv1F5I8-mxtci__pGZJbI7bddStHZEgPX_8m8cqT0fFqQutQU0iHxDQ",
+        "input": {
+          "method": "POST",
+          "path": "/repos/example/work/issues",
+          "body": {
+            "title": "A test issue"
+          }
+        },
+        "request": {
+          "act": "github.api",
+          "actions": {
+            "github.api": "required"
+          },
+          "audience": "@we-the-rebel-alliance/github-plugin",
+          "consumer": "consumer:github",
+          "capability": "commit_api",
+          "account": "work",
+          "scope": {},
+          "manifest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "now": 1800000000
+        },
+        "store": {
+          "used": []
+        },
+        "expect": {
+          "ok": false,
+          "code": "GRANT_AUDIENCE_MISMATCH"
+        }
+      },
+      {
+        "name": "replayed",
+        "token": "eyJhbGciOiJFZDI1NTE5Iiwia2lkIjoiaG9zdF8yMDI2XzEyIiwidHlwIjoicGx1Z2luLWNvbnRyYWN0LWFjdCtqd3QifQ.eyJhdWQiOiJAd2UtdGhlLXJlYmVsLWFsbGlhbmNlL2dpdGh1Yi1wbHVnaW4iLCJjb25zdW1lciI6ImNvbnN1bWVyOmdpdGh1YiIsImNhcGFiaWxpdHkiOiJjb21taXRfYXBpIiwiYWNjb3VudCI6IndvcmsiLCJzY29wZSI6e30sImFjdCI6ImdpdGh1Yi5hcGkiLCJkaWdlc3QiOiJzaGEyNTY6MjQ3ODhkNTA5Y2M3YmNiZDI3YWQ5Mzc3ZDQxOGYzZTY1YTBhZGUxZDBmYWRmYzM3NmQ2OTYwNzcxN2Q0MDI5YiIsIm1hbmlmZXN0Ijoic2hhMjU2OmFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWEiLCJpYXQiOjE3OTk5OTk5OTUsImV4cCI6MTgwMDAwMDA1NSwianRpIjoiZ2l0aHViX3ZhbGlkXzEiLCJjZm0iOnRydWV9.7GSfccDV4uLv2q6QjUNDwilQBN38_TY3ilLto4aILfLVzybAYk_RcMXQEmkUk55GgIsIevLPNZ4euVeCoqmnAQ",
+        "input": {
+          "method": "POST",
+          "path": "/repos/example/work/issues",
+          "body": {
+            "title": "A test issue"
+          }
+        },
+        "request": {
+          "act": "github.api",
+          "actions": {
+            "github.api": "required"
+          },
+          "audience": "@we-the-rebel-alliance/github-plugin",
+          "consumer": "consumer:github",
+          "capability": "commit_api",
+          "account": "work",
+          "scope": {},
+          "manifest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "now": 1800000000
+        },
+        "store": {
+          "used": [
+            "github_valid_1"
+          ]
+        },
+        "expect": {
+          "ok": false,
+          "code": "GRANT_REPLAYED"
+        }
+      },
+      {
+        "name": "expired",
+        "token": "eyJhbGciOiJFZDI1NTE5Iiwia2lkIjoiaG9zdF8yMDI2XzEyIiwidHlwIjoicGx1Z2luLWNvbnRyYWN0LWFjdCtqd3QifQ.eyJhdWQiOiJAd2UtdGhlLXJlYmVsLWFsbGlhbmNlL2dpdGh1Yi1wbHVnaW4iLCJjb25zdW1lciI6ImNvbnN1bWVyOmdpdGh1YiIsImNhcGFiaWxpdHkiOiJjb21taXRfYXBpIiwiYWNjb3VudCI6IndvcmsiLCJzY29wZSI6e30sImFjdCI6ImdpdGh1Yi5hcGkiLCJkaWdlc3QiOiJzaGEyNTY6MjQ3ODhkNTA5Y2M3YmNiZDI3YWQ5Mzc3ZDQxOGYzZTY1YTBhZGUxZDBmYWRmYzM3NmQ2OTYwNzcxN2Q0MDI5YiIsIm1hbmlmZXN0Ijoic2hhMjU2OmFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWEiLCJpYXQiOjE3OTk5OTkwMDAsImV4cCI6MTc5OTk5OTA2MCwianRpIjoiZ2l0aHViX2V4cGlyZWRfMSIsImNmbSI6dHJ1ZX0.AwwX3LJoCzRTjUTIkon9XQBts8Jb4XRpMPHdy-93wYLBjLh571aiejA8U9Uq4eNPnPDBvp3_7q5zTlRfcLNRCw",
+        "input": {
+          "method": "POST",
+          "path": "/repos/example/work/issues",
+          "body": {
+            "title": "A test issue"
+          }
+        },
+        "request": {
+          "act": "github.api",
+          "actions": {
+            "github.api": "required"
+          },
+          "audience": "@we-the-rebel-alliance/github-plugin",
+          "consumer": "consumer:github",
+          "capability": "commit_api",
+          "account": "work",
+          "scope": {},
+          "manifest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "now": 1800000000
+        },
+        "store": {
+          "used": []
+        },
+        "expect": {
+          "ok": false,
+          "code": "GRANT_EXPIRED"
+        }
+      },
+      {
+        "name": "digest mismatch",
+        "token": "eyJhbGciOiJFZDI1NTE5Iiwia2lkIjoiaG9zdF8yMDI2XzEyIiwidHlwIjoicGx1Z2luLWNvbnRyYWN0LWFjdCtqd3QifQ.eyJhdWQiOiJAd2UtdGhlLXJlYmVsLWFsbGlhbmNlL2dpdGh1Yi1wbHVnaW4iLCJjb25zdW1lciI6ImNvbnN1bWVyOmdpdGh1YiIsImNhcGFiaWxpdHkiOiJjb21taXRfYXBpIiwiYWNjb3VudCI6IndvcmsiLCJzY29wZSI6e30sImFjdCI6ImdpdGh1Yi5hcGkiLCJkaWdlc3QiOiJzaGEyNTY6YjYyMzI1ZDJiMWE0OTY2MjBjODBkN2YyYjZlODMyYTBjYWNjYmJkNjI1N2M3OGZiZGNmNDZiZDk3YWZkMzk5OSIsIm1hbmlmZXN0Ijoic2hhMjU2OmFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWEiLCJpYXQiOjE3OTk5OTk5OTUsImV4cCI6MTgwMDAwMDA1NSwianRpIjoiZ2l0aHViX2RpZ2VzdF8xIiwiY2ZtIjp0cnVlfQ.KBNJJeom4cuXJh5au09qCfHF4UrtadXCZUwuJleXcQ3EvEMG7pvx4HrY2i9LwtUakXWnh5KxZT0wJ2DcvjhPCQ",
+        "input": {
+          "method": "POST",
+          "path": "/repos/example/work/issues",
+          "body": {
+            "title": "A test issue"
+          }
+        },
+        "request": {
+          "act": "github.api",
+          "actions": {
+            "github.api": "required"
+          },
+          "audience": "@we-the-rebel-alliance/github-plugin",
+          "consumer": "consumer:github",
+          "capability": "commit_api",
+          "account": "work",
+          "scope": {},
+          "manifest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "now": 1800000000
+        },
+        "store": {
+          "used": []
+        },
+        "expect": {
+          "ok": false,
+          "code": "GRANT_DIGEST_MISMATCH"
+        }
+      }
+    ]
+  },
   "rpc": {
     "inputs": {
       "api": {
         "method": "GET",
         "path": "/repos/example/work"
+      },
+      "plan_api": {
+        "method": "POST",
+        "path": "/repos/example/work/issues",
+        "body": {
+          "title": "A test issue"
+        }
       }
     }
   }

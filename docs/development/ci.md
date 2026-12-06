@@ -32,9 +32,11 @@ for approval before the jobs run.
 
 ## The site
 
-`.github/workflows/docs.yml` calls the reusable docs publish workflow, which builds the site and publishes it to GitHub
-Pages. Its deploy job runs only on a push to `master`, so a manual run from another branch builds the site without
-publishing it. Pages must be on for the repository, which is a repository setting.
+`.github/workflows/docs.yml` builds the site with `mkdocs build --strict` and publishes it to GitHub Pages with
+`actions/configure-pages`, `actions/upload-pages-artifact` and `actions/deploy-pages`, each pinned by commit. Its deploy
+job runs only on a push to `master`, so a manual run from another branch builds the site without publishing it. The
+build also proves the site carries its own OpenMono and Inter faces and names no font host. Pages must be on for the
+repository, which is a repository setting.
 
 ## Release
 

@@ -57,7 +57,7 @@ GitHub from OpenCode, and for teams whose agents read and change their repositor
 OpenCode `>=2.4.1 <2.5.0`, and a GitHub account.
 
 ```sh
-opencode plugin add github:we-the-rebel-alliance/github-plugin#v0.0.6
+opencode plugin add github:we-the-rebel-alliance/github-plugin#v0.0.0
 ```
 
 The first release is `v0.0.0`; a later release pins its own tag. Start a new session, run `/connect`, choose GitHub, and
@@ -215,6 +215,8 @@ The plugin's contract surface, generated from `package.json`.
 | `mcp:update_issue_comment` | send | optional | `update_issue_comment` |
 | `mcp:update_pull_request` | write | optional | `update_pull_request` |
 | `mcp:update_pull_request_branch` | write | optional | `update_pull_request_branch` |
+| `plan_api` | read | optional | `actions.plan` |
+| `commit_api` | admin | optional | `actions.commit` |
 
 ### Sources
 
@@ -225,7 +227,9 @@ The plugin's contract surface, generated from `package.json`.
 
 ### Actions
 
-None.
+| Action | Effect | Preview | Commit |
+|---|---|---|---|
+| `github.api` | irreversible | `plan_api` | `commit_api` |
 
 ### Bus events
 
