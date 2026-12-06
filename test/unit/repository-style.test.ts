@@ -211,7 +211,10 @@ test("ci.yml calls the reusable plugin CI, and the required ci check needs every
 
   const brand = job(workflow, "brand-check")
   assert.equal(brand["runs-on"], "boxd-public")
-  assert.match(JSON.stringify(brand.steps), /plugin-kit forbidden/)
+  const brandSteps = JSON.stringify(brand.steps)
+  assert.match(brandSteps, /scripts\/check-brand\.mjs --self-test/)
+  assert.match(brandSteps, /scripts\/check-brand\.mjs/)
+  assert.doesNotMatch(brandSteps, /plugin-kit forbidden/)
   const aggregateSteps = JSON.stringify(aggregate.steps)
   assert.match(aggregateSteps, /join\(needs\.\*\.result/)
   assert.match(aggregateSteps, /exit 1/)

@@ -1,12 +1,17 @@
 import assert from "node:assert/strict"
 import { generateKeyPairSync } from "node:crypto"
+import { mkdtemp, rm } from "node:fs/promises"
+import { tmpdir } from "node:os"
+import { join } from "node:path"
 import { test } from "node:test"
+import type { Plugin } from "@opencode/plugin"
 import { act, type ActHost } from "@we-the-rebel-alliance/plugin-contract/act"
-import { signGrant } from "@we-the-rebel-alliance/plugin-contract/grant"
+import { signGrant, verifyGrant } from "@we-the-rebel-alliance/plugin-contract/grant"
 import { manifestHash } from "@we-the-rebel-alliance/plugin-contract/manifest"
 import { register, type RegisterContext } from "@we-the-rebel-alliance/plugin-contract/register"
+import plugin from "../../src/index.ts"
 import { handlersFor } from "../../src/handlers/index.ts"
-import { GRANT_RECEIPT_PREFIX, grantWiring } from "../../src/grant.ts"
+import { GRANT_RECEIPT_PREFIX, grantStore, grantWiring, hostGrantKeys } from "../../src/grant.ts"
 import { manifest, packageName, version } from "../../src/manifest.ts"
 import { runtimeFor } from "../support/runtime.ts"
 
@@ -92,6 +97,99 @@ function hostContext() {
   return { context, handlers, emitted }
 }
 
+/** A full `Plugin.Context` for `src/index.ts`'s setup: the register host plus the accounts and skills domains. */
+function setupContext(store: ReturnType<typeof storage>) {
+  const base = hostContext()
+  const integrations = new Map<string, { id: string; name: string; methods: { id: string; type: string }[] }>()
+  const servers = new Map<string, { name: string; integrationID: string; config: Record<string, unknown> }>()
+  const connections = new Map<string, unknown>()
+  const resolved = new Map<string, unknown>()
+  const statuses = new Map<string, unknown>()
+  const editor = {
+    get(id: string) {
+      const found = integrations.get(id)
+      return found === undefined ? undefined : { id: found.id, name: found.name }
+    },
+    update(id: string, update: (integration: { id: string; name: string; methods: { id: string; type: string }[] }) => void) {
+      const held = integrations.get(id) ?? { id, name: id, methods: [] }
+      update(held)
+      integrations.set(id, held)
+    },
+  }
+  const integrationEditor = {
+    ...editor,
+    method: {
+      list(id: string) {
+        return integrations.get(id)?.methods ?? []
+      },
+      update(input: { integrationID: string; method: { id: string; type: string } }) {
+        const held = integrations.get(input.integrationID)
+        if (held === undefined) throw new Error(`no integration ${input.integrationID}`)
+        held.methods = held.methods.filter((method) => method.id !== input.method.id)
+        held.methods.push({ id: input.method.id, type: input.method.type })
+      },
+      remove(id: string, method: { id: string }) {
+        const held = integrations.get(id)
+        if (held !== undefined) held.methods = held.methods.filter((item) => item.id !== method.id)
+      },
+    },
+  }
+  const context = {
+    ...base.context,
+    app: { name: "opencode", version: "2.4.1", channel: "test" },
+    location: { directory: process.cwd() },
+    options: { access: "all", accounts: { work: {}, personal: {} } },
+    storage: store,
+    mcp: {
+      transform: async (callback: (value: { set(name: string, config: Record<string, unknown>): void }) => void) => {
+        callback({
+          set(name, config) {
+            servers.set(name, { name, integrationID: name, config })
+            if (!integrations.has(name)) integrations.set(name, { id: name, name, methods: [{ id: "host-oauth", type: "oauth" }] })
+          },
+        })
+        return { async dispose() {} }
+      },
+      list: async () => ({ data: [...servers.values()] }),
+    },
+    integration: {
+      transform: async (callback: (value: typeof integrationEditor) => void) => {
+        callback(integrationEditor)
+        return { async dispose() {} }
+      },
+      get: async ({ integrationID }: { integrationID: string }) => ({ data: integrations.get(integrationID) }),
+      connection: {
+        active: async (id: string) => {
+          const held = connections.get(id)
+          return held !== undefined && statuses.has(id) ? { ...(held as object), status: statuses.get(id) } : held
+        },
+        resolve: async (connection: { id: string }) => resolved.get(connection.id),
+        status: async ({ integrationID, status }: { integrationID: string; status: unknown }) => {
+          if (status === undefined) statuses.delete(integrationID)
+          else statuses.set(integrationID, status)
+        },
+      },
+    },
+    event: {
+      subscribe: () =>
+        ({
+          async *[Symbol.asyncIterator]() {
+            // No event arrives in a test.
+          },
+        }) as AsyncIterable<never>,
+    },
+    skill: {
+      transform: async (callback: (value: { add(skill: unknown): void }) => void) => {
+        callback({ add() {} })
+        return { async dispose() {} }
+      },
+    },
+  } as unknown as Plugin.Context
+  connections.set("github-work", { id: "github-work", label: "ana-work" })
+  resolved.set("github-work", { type: "oauth", access: "fixture-work-access", metadata: { login: "ana-work" } })
+  return { context, base, connections, resolved, integrations, servers }
+}
+
 function withKey<T>(key: ReturnType<typeof generateKeyPairSync>, run: () => Promise<T>): Promise<T> {
   const jwk = key.publicKey.export({ format: "jwk" })
   ;(globalThis as Record<symbol, unknown>)[KEY] = { kid: KID, jwk }
@@ -118,16 +216,15 @@ function sign(key: ReturnType<typeof generateKeyPairSync>["privateKey"], input: 
   })
 }
 
-/** A plugin instance and the `act` host over its RPC handlers and one storage. */
-async function setup() {
-  const store = storage()
-  const grant = grantWiring({ storage: store }, AUDIENCE)
-  assert.ok(grant !== undefined, "the host key and storage make a grant verifier")
-  const host = hostContext()
-  const runtime = runtimeFor()
-  const registration = await register(host.context, manifest, handlersFor(runtime), { grant })
+/** The installed manifest, as the host reads it. */
+function installed() {
+  return { package: packageName, version, directory: process.cwd(), manifest, hash: manifestHash(manifest) }
+}
+
+/** The `act` host over the plugin's captured RPC handlers. */
+function actHostFor(handlers: Record<string, RpcHandler>): ActHost {
   const rpc = async (method: string, input: unknown) => {
-    const handler = host.handlers[method]
+    const handler = handlers[method]
     if (handler === undefined) throw new Error(`no RPC handler for ${method}`)
     return handler(input, {
       signal: new AbortController().signal,
@@ -136,7 +233,7 @@ async function setup() {
       },
     })
   }
-  const actHost: ActHost = {
+  return {
     async openSession() {
       return { sessionID: "s1", async close() {} }
     },
@@ -149,35 +246,52 @@ async function setup() {
       return answer
     },
   }
+}
+
+/** Preview `github.api` through `act`, as an app does. */
+async function previewWith(host: ActHost, input: Readonly<Record<string, unknown>>, account = ACCOUNT) {
+  const outcome = await act(host, {
+    installed: installed(),
+    action: "github.api",
+    grant: { consumer: CONSUMER, action: "github.api", account, manifestHash: manifestHash(manifest) },
+    consumer: CONSUMER,
+    phase: "preview",
+    input,
+  })
+  if (!outcome.ok) throw new Error(outcome.failure.message)
+  if (outcome.phase !== "preview") throw new Error("the action did not answer a preview")
+  return outcome.preview
+}
+
+/** Commit `github.api` through `act`, with the plan and the host-signed token. */
+function commitWith(host: ActHost, planId: string, token: string, account = ACCOUNT) {
+  return act(host, {
+    installed: installed(),
+    action: "github.api",
+    grant: { consumer: CONSUMER, action: "github.api", account, manifestHash: manifestHash(manifest) },
+    consumer: CONSUMER,
+    phase: "commit",
+    planId,
+    grantToken: token,
+  })
+}
+
+/** A plugin instance and the `act` host over its RPC handlers and one storage. */
+async function setup() {
+  const store = storage()
+  const grant = grantWiring({ storage: store }, AUDIENCE)
+  assert.ok(grant !== undefined, "the host key and storage make a grant verifier")
+  const host = hostContext()
+  const runtime = runtimeFor()
+  const registration = await register(host.context, manifest, handlersFor(runtime), { grant })
+  const actHost = actHostFor(host.handlers)
   return {
     store,
     host,
     actHost,
     registration,
-    async preview(input: Readonly<Record<string, unknown>>, account = ACCOUNT) {
-      const outcome = await act(actHost, {
-        installed: { package: packageName, version, directory: process.cwd(), manifest, hash: manifestHash(manifest) },
-        action: "github.api",
-        grant: { consumer: CONSUMER, action: "github.api", account, manifestHash: manifestHash(manifest) },
-        consumer: CONSUMER,
-        phase: "preview",
-        input,
-      })
-      if (!outcome.ok) throw new Error(outcome.failure.message)
-      if (outcome.phase !== "preview") throw new Error("the action did not answer a preview")
-      return outcome.preview
-    },
-    async commit(planId: string, token: string, account = ACCOUNT) {
-      return act(actHost, {
-        installed: { package: packageName, version, directory: process.cwd(), manifest, hash: manifestHash(manifest) },
-        action: "github.api",
-        grant: { consumer: CONSUMER, action: "github.api", account, manifestHash: manifestHash(manifest) },
-        consumer: CONSUMER,
-        phase: "commit",
-        planId,
-        grantToken: token,
-      })
-    },
+    preview: (input: Readonly<Record<string, unknown>>, account = ACCOUNT) => previewWith(actHost, input, account),
+    commit: (planId: string, token: string, account = ACCOUNT) => commitWith(actHost, planId, token, account),
     async close() {
       await registration.dispose()
     },
@@ -319,5 +433,117 @@ test("a host with no published action key gets no grant verifier", async () => {
     if (!refused.ok) assert.equal(refused.failure.code, "GRANT_INVALID")
   } finally {
     await registration.dispose()
+  }
+})
+
+test("the plugin's setup wires the grant verifier into register", async () => {
+  const key = generateKeyPairSync("ed25519")
+  const other = generateKeyPairSync("ed25519")
+  const home = await mkdtemp(join(tmpdir(), "github-grant-"))
+  const previous = { HOME: process.env.HOME, XDG_DATA_HOME: process.env.XDG_DATA_HOME, XDG_STATE_HOME: process.env.XDG_STATE_HOME }
+  process.env.HOME = home
+  process.env.XDG_DATA_HOME = join(home, "data")
+  process.env.XDG_STATE_HOME = join(home, "state")
+  try {
+    await withKey(key, async () => {
+      const store = storage()
+      const world = setupContext(store)
+      const cleanup = await plugin.setup(world.context)
+      if (cleanup === undefined) throw new Error("setup returned no cleanup")
+      try {
+        const host = actHostFor(world.base.handlers)
+        const preview = await previewWith(host, write("A granted issue from setup"))
+        const outcome = await commitWith(host, preview.planId, sign(key.privateKey, { planId: preview.planId }))
+        assert.equal(outcome.ok, true, outcome.ok ? "" : outcome.failure.message)
+        assert.ok([...store.held.keys()].some((held) => held.startsWith(GRANT_RECEIPT_PREFIX)), "the setup's verifier stored the receipt")
+        const badPlan = await previewWith(host, write("An invalid grant from setup"))
+        const bad = await commitWith(host, badPlan.planId, sign(other.privateKey, { planId: badPlan.planId }))
+        assert.equal(bad.ok, false)
+        if (!bad.ok) assert.equal(bad.failure.code, "GRANT_INVALID")
+      } finally {
+        await cleanup()
+      }
+    })
+  } finally {
+    for (const [name, value] of Object.entries(previous)) {
+      if (value === undefined) delete process.env[name]
+      else process.env[name] = value
+    }
+    await rm(home, { recursive: true, force: true })
+  }
+})
+
+test("the published key shapes are read, and the fail-closed paths refuse", async () => {
+  const key = generateKeyPairSync("ed25519")
+  const other = generateKeyPairSync("ed25519")
+  const jwk = key.publicKey.export({ format: "jwk" })
+  const OPENCODE_KEY = Symbol.for("opencode.action-key")
+  const clean = () => {
+    delete (globalThis as Record<symbol, unknown>)[KEY]
+    delete (globalThis as Record<symbol, unknown>)[OPENCODE_KEY]
+  }
+
+  try {
+    // The top-level `{ kid, kty, crv, x }` shape added in cc9d3458.
+    ;(globalThis as Record<symbol, unknown>)[KEY] = { kid: KID, ...jwk }
+    const keys = hostGrantKeys(globalThis)
+    assert.ok(keys !== undefined)
+    const top = await verifyGrant({
+      grant: sign(key.privateKey, { planId: "plan_top" }),
+      input: { planId: "plan_top" },
+      act: "github.api",
+      actions: { "github.api": "required" },
+      keys,
+      audience: AUDIENCE,
+      consumer: CONSUMER,
+      capability: "github.commit_api",
+      account: ACCOUNT,
+      manifest: manifestHash(manifest),
+      now: NOW,
+      store: grantStore({ storage: storage() }),
+    })
+    assert.equal(top.ok, true, top.ok ? "" : top.reason)
+
+    // The newer accessor name alone.
+    clean()
+    ;(globalThis as Record<symbol, unknown>)[OPENCODE_KEY] = { kid: KID, jwk }
+    assert.ok(hostGrantKeys(globalThis) !== undefined)
+
+    // Two different values under the two names are not trusted.
+    ;(globalThis as Record<symbol, unknown>)[KEY] = { kid: KID, jwk }
+    ;(globalThis as Record<symbol, unknown>)[OPENCODE_KEY] = { kid: "other", jwk: other.publicKey.export({ format: "jwk" }) }
+    assert.equal(hostGrantKeys(globalThis), undefined)
+
+    // A private JWK, and a private PEM, are not accepted.
+    clean()
+    ;(globalThis as Record<symbol, unknown>)[KEY] = { kid: KID, jwk: { ...jwk, d: "private" } }
+    assert.equal(hostGrantKeys(globalThis), undefined)
+    ;(globalThis as Record<symbol, unknown>)[KEY] = { kid: KID, publicKey: key.privateKey.export({ type: "pkcs8", format: "pem" }) }
+    assert.equal(hostGrantKeys(globalThis), undefined)
+
+    // No storage means no verifier; a throwing store refuses the grant.
+    assert.equal(grantWiring({}, AUDIENCE), undefined)
+    clean()
+    ;(globalThis as Record<symbol, unknown>)[KEY] = { kid: KID, jwk }
+    const wiring = grantWiring({ storage: { async get() { throw new Error("storage is down") }, async set() {} } }, AUDIENCE)
+    assert.ok(wiring !== undefined)
+    const refused = await verifyGrant({
+      grant: sign(key.privateKey, { planId: "plan_store" }),
+      input: { planId: "plan_store" },
+      act: "github.api",
+      actions: { "github.api": "required" },
+      keys: wiring.keys,
+      audience: AUDIENCE,
+      consumer: CONSUMER,
+      capability: "github.commit_api",
+      account: ACCOUNT,
+      manifest: manifestHash(manifest),
+      now: NOW,
+      store: wiring.store,
+    })
+    assert.equal(refused.ok, false)
+    if (!refused.ok) assert.equal(refused.code, "GRANT_STORE_UNAVAILABLE")
+  } finally {
+    clean()
   }
 })

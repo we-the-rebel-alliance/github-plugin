@@ -22,7 +22,8 @@ runs every test with Node 24's own test runner.
 | `test/unit/options.test.ts` | the options' defaults and the `OPTIONS_INVALID` refusals |
 | `test/unit/accounts.test.ts` | one MCP server per github.com alias, the Enterprise integration and the credential states |
 | `test/unit/permissions.test.ts` | `api` asks at every level where it runs and is off at read-only, while a pass-through MCP read still runs |
-| `test/unit/manifest.test.ts` | the package name, the 103 methods, the classes and the sources |
+| `test/unit/grant.test.ts` | the production setup wires the grant verifier, `act()` previews and commits `github.api`, and invalid, expired, replayed, wrong-manifest and wrong-account grants fail |
+| `test/unit/manifest.test.ts` | the package name, the 105 methods, the classes and the sources |
 | `test/unit/provider.test.ts` | the REST and GraphQL mapping, the page and cursor, the issues table, probe and the failure codes |
 | `test/unit/handlers.test.ts` | every handler, with the `changed`, `status` and `account` nudges |
 | `test/unit/skills.test.ts` | `readSkills` and `registerSkills`: the shipped set, a folded description, the refusals and the transform |
