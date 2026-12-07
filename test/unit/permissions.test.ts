@@ -29,3 +29,17 @@ test("a declared pass-through MCP read still runs at read-only", () => {
   const rule = rulesFor(manifest, "read-only", ["default"]).find((held) => held.action === "github_get_me" && held.resource === "*")
   assert.equal(rule?.effect, "allow")
 })
+
+test("the api action's preview is a read and its commit keeps the api ask", () => {
+  const plan = manifest.methods["plan_api"]!
+  const commit = manifest.methods["commit_api"]!
+  assert.equal(plan.class, "read")
+  assert.equal(effectFor(plan, "read-only"), "allow")
+  assert.equal(commit.class, "admin")
+  assert.equal(commit.effect, "ask")
+  assert.equal(effectFor(commit, "all"), "ask")
+  assert.equal(effectFor(commit, "ask-changes"), "ask")
+  assert.equal(effectFor(commit, "read-only"), "deny")
+  const rule = rulesFor(manifest, "all", ["default"]).find((held) => held.action === "github.commit_api" && held.resource === "*")
+  assert.equal(rule?.effect, "ask")
+})

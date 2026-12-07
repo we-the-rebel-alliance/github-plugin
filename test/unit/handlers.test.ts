@@ -2,10 +2,11 @@ import assert from "node:assert/strict"
 import { test } from "node:test"
 import { SourceError } from "@we-the-rebel-alliance/plugin-contract/events"
 import { accountStatuses } from "@we-the-rebel-alliance/plugin-contract/accounts"
+import { handlersFor } from "../../src/handlers/index.ts"
 import { unguardedOf } from "../../src/handlers/shared.ts"
 import { createProvider } from "../../src/provider/client.ts"
 import { createFakeGitHub, EXTRA_WORK_ISSUES } from "../support/github-fake.ts"
-import { fakeAccounts, run, runtimeFor, type Sent } from "../support/runtime.ts"
+import { callFor, fakeAccounts, run, runtimeFor, type Sent } from "../support/runtime.ts"
 
 const since = "2026-11-01T00:00:00.000Z"
 
@@ -14,7 +15,7 @@ test("status reports the plugin, the host, both aliases and a ready state", asyn
   const sent: Sent[] = []
   const answer = (await run(runtime, "status", {}, "work", sent)) as Record<string, unknown>
   assert.equal(answer["name"], "github")
-  assert.equal(answer["version"], "0.0.6")
+  assert.equal(answer["version"], "0.0.0")
   assert.deepEqual(answer["host"], { version: "2.4.1", range: ">=2.4.1 <2.5.0", tested: ["2.4.1"] })
   assert.equal(answer["state"], "ready")
   assert.deepEqual(answer["unguardedAgents"], [])
@@ -223,4 +224,34 @@ test("the status answer's aliases are the accountStatuses the manifest declares"
     work: { state: "ready", owner: { id: "github:ana-work", label: "ana-work" } },
     personal: { state: "ready", owner: { id: "github:ana-personal", label: "ana-personal" } },
   }))
+})
+
+test("the api action previews a write, refuses a read, and commits through the API", async () => {
+  const runtime = runtimeFor()
+  const handlers = handlersFor(runtime)
+  const planHandler = handlers["plan_api"]
+  const commitHandler = handlers["commit_api"]
+  assert.ok(planHandler !== undefined && commitHandler !== undefined)
+  await assert.rejects(
+    () => planHandler.run({ method: "GET", path: "/repos/example/work" }, callFor("work")),
+    (error: unknown) => error instanceof SourceError && error.code === "INPUT_INVALID",
+  )
+  const sent: Sent[] = []
+  const plan = (await planHandler.run({ method: "POST", path: "/repos/example/work/issues", body: { title: "A test issue" } }, callFor("work", sent))) as Record<string, unknown>
+  assert.equal(plan["method"], "commit_api")
+  assert.deepEqual(sent, [])
+  const answer = (await commitHandler.run({}, { ...callFor("work", sent), plan })) as { trust: string; output: { status: number } }
+  assert.equal(answer.trust, "untrusted")
+  assert.equal(answer.output.status, 201)
+  assert.deepEqual(sent, [{ event: "changed", data: { capability: "github.activity", account: "work", reason: "write" } }])
+})
+
+test("an action commit without its plan is PLAN_INVALID", async () => {
+  const runtime = runtimeFor()
+  const commit = handlersFor(runtime)["commit_api"]
+  assert.ok(commit !== undefined)
+  await assert.rejects(
+    () => commit.run({}, callFor("work")),
+    (error: unknown) => error instanceof SourceError && error.code === "PLAN_INVALID",
+  )
 })

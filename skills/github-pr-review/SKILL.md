@@ -29,7 +29,7 @@ branches, and the size. Then choose:
 - `get_reviews` and `get_review_comments` before you say anything about earlier reviews.
 - `get_check_runs` for CI.
 
-Don't send every method at once: each answer decides whether the next one is needed.
+Do not send every method at once: each answer decides whether the next one is needed.
 
 ## CI checks and failures
 

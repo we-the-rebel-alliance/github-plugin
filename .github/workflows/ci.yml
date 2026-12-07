@@ -50,10 +50,47 @@ jobs:
       - run: npm ci --ignore-scripts
       - run: npm run pack
 
+  docs:
+    name: docs
+    runs-on: boxd-public
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: python3 -m venv .venv && .venv/bin/pip install -r docs/requirements.txt
+      - run: .venv/bin/mkdocs build --strict
+      - name: The site carries its faces and asks no font host
+        run: |
+          set -euo pipefail
+          for file in OpenMono-Regular.woff2 OpenMono-Italic.woff2 OpenMono-SemiBold.woff2 OpenMono-Bold.woff2; do
+            test -f "site/fonts/openmono/${file}"
+          done
+          test -f site/fonts/openmono/OFL.txt
+          grep -q -- '--md-code-font: "OpenMono"' site/stylesheets/extra.css
+          if grep -rIlE 'fonts\.googleapis\.com|fonts\.gstatic\.com' site; then
+            echo "the built site asks a font host" >&2
+            exit 1
+          fi
+
+  brand-check:
+    name: brand-check
+    runs-on: boxd-public
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: The guard proves itself, then reads the tree
+        run: |
+          set -euo pipefail
+          node scripts/check-brand.mjs --self-test
+          node scripts/check-brand.mjs
+
   ci:
     name: ci
     if: always()
-    needs: [plugin, pack]
+    needs: [plugin, pack, docs, brand-check]
     runs-on: boxd-public
     timeout-minutes: 5
     steps:

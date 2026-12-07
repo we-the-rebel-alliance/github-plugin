@@ -5,7 +5,7 @@ import { accountsOf, resolveAccount } from "@we-the-rebel-alliance/plugin-contra
 import { findSource } from "@we-the-rebel-alliance/plugin-contract/manifest"
 import { acceptAnswer } from "@we-the-rebel-alliance/plugin-contract/read"
 import { manifest, packageName } from "../../src/manifest.ts"
-import { OPTIONS, run, runtimeFor, type Sent } from "../support/runtime.ts"
+import { OPTIONS, recordAction, run, runtimeFor, type Sent } from "../support/runtime.ts"
 
 interface RecordedCase {
   readonly name?: string
@@ -34,6 +34,9 @@ interface Fixture {
     readonly "github.issues"?: RecordedSnapshotSource
   }
   readonly events: { readonly emitted: readonly string[]; readonly status: unknown }
+  readonly actions: readonly { readonly id: string; readonly preview: { readonly answer: unknown }; readonly commit: { readonly answer: unknown } }[]
+  readonly grants: { readonly publicKey: string; readonly cases: readonly { readonly name?: string; readonly expect?: { readonly ok?: boolean; readonly code?: string } }[] }
+  readonly rpc: { readonly inputs: Readonly<Record<string, Readonly<Record<string, unknown>>>> }
 }
 
 const fixture = JSON.parse(readFileSync(new URL("../../fixtures/conformance.json", import.meta.url), "utf8")) as Fixture
@@ -101,6 +104,30 @@ test("the fixture records every bus event the manifest declares", async () => {
   await run(runtime, "api", { method: "POST", path: "/repos/example/work/issues", body: { title: "A test issue" } }, "work", sent)
   assert.deepEqual([...new Set(sent.map((item) => item.event))].sort(), [...fixture.events.emitted].sort())
   assert.deepEqual([...fixture.events.emitted].sort(), Object.keys(manifest.events).sort())
+})
+
+test("every recorded action is what its plan and commit handlers answer today", async () => {
+  const runtime = runtimeFor()
+  assert.equal(fixture.actions.length, manifest.actions.length)
+  for (const action of manifest.actions) {
+    const recorded = fixture.actions.find((item) => item.id === action.id)
+    assert.ok(recorded, action.id)
+    const input = fixture.rpc.inputs[action.preview]
+    assert.ok(input, action.preview)
+    assert.deepEqual(await recordAction(runtime, action, input), recorded, action.id)
+  }
+})
+
+test("the fixture records a host key, a valid grant and the four refusals", () => {
+  assert.match(fixture.grants.publicKey, /^-----BEGIN PUBLIC KEY-----/)
+  assert.deepEqual(fixture.grants.cases.map((item) => item.name), ["valid", "wrong audience", "replayed", "expired", "digest mismatch"])
+  assert.deepEqual(fixture.grants.cases.map((item) => item.expect), [
+    { ok: true },
+    { ok: false, code: "GRANT_AUDIENCE_MISMATCH" },
+    { ok: false, code: "GRANT_REPLAYED" },
+    { ok: false, code: "GRANT_EXPIRED" },
+    { ok: false, code: "GRANT_DIGEST_MISMATCH" },
+  ])
 })
 
 test("the account resolution is the contract's: a missing account asks, an unknown one is refused", () => {

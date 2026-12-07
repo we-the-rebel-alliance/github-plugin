@@ -1,7 +1,7 @@
 /**
  * The plugin's one entry: `Plugin.define({ id, setup })`, the host gate, the accounts, and one `register` call.
  *
- * `register` wires doors 1–3 from `handlers`, resolves accounts and generates the access rules. This file never calls
+ * `register` wires doors 1 to 3 from `handlers`, resolves accounts and generates the access rules. This file never calls
  * `ctx.tool`, `ctx.rpc` or `ctx.permission` itself.
  */
 import { Plugin } from "@opencode/plugin"
@@ -10,7 +10,8 @@ import { assertHost, register } from "@we-the-rebel-alliance/plugin-contract/reg
 import { loadOptions, registerGithubAccounts } from "./accounts.ts"
 import { handlersFor, type HandlerRuntime } from "./handlers/index.ts"
 import { readSkills, registerSkills } from "./skills.ts"
-import { manifest, version } from "./manifest.ts"
+import { manifest, packageName, version } from "./manifest.ts"
+import { grantWiring } from "./grant.ts"
 import { createProvider } from "./provider/client.ts"
 
 export default Plugin.define({
@@ -48,7 +49,10 @@ export default Plugin.define({
     }
 
     try {
-      const registration = await register(context, manifest, handlersFor(runtime))
+      // A host-signed grant is verified with the host's published key and a durable single-use ledger; a host that
+      // publishes neither leaves every commit behind a permission ask, never behind a grant it did not sign.
+      const grant = grantWiring(context, packageName)
+      const registration = await register(context, manifest, handlersFor(runtime), grant === undefined ? {} : { grant })
       const skillRegistration = await registerSkills(context, skills)
       return async () => {
         await skillRegistration.dispose()

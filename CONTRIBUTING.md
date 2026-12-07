@@ -22,14 +22,17 @@ npm run check
 | `npm run lint` | `@biomejs/biome` finds no lint error |
 | `npm run typecheck` | the sources and tests typecheck under strict settings |
 | `npm run bundle` | `dist/index.js` is built from `src/index.ts` with esbuild; commit the result |
-| `npm test` | the options, accounts, manifest, provider, handlers and fixture tests pass |
+| `npm test` | the options, accounts, permissions, grants, skills, manifest, provider, handlers, repository-style, lockfile and fixture tests pass |
 | `npm run pack` | the tarball carries the built entry, the manifest, the skills, the icons, `README.md` and `LICENSE`, and nothing else |
+| `node scripts/check-brand.mjs --self-test && node scripts/check-brand.mjs` | the brand guard passes its own planted-name and stale-allowlist cases, then reads every path and comment-stripped file |
 | `plugin-kit check` | conformance T0 and T1, the doc file set, the forbidden patterns and no bundled kit |
 | `plugin-kit docs --check` | every generated doc section matches the manifest |
 
-CI runs the same steps in the reusable plugin CI's `plugin / check` job and builds the docs site in `plugin / docs`; the
-pack check is the separate `pack` job, and the required `ci` check needs every job it runs. `dist/` is generated and
-committed; CI bundles it again and fails when the committed copy is stale.
+CI runs lint, typecheck, the bundle check, `npm test`, `plugin-kit check` and `plugin-kit docs --check` in the reusable
+plugin CI's `plugin / check` job, and builds the docs site in `plugin / docs`. The repository's own `docs` job repeats the
+strict build and checks the fonts, `brand-check` runs the brand guard, and `pack` checks the tarball. The required `ci`
+check needs `plugin`, `pack`, `docs` and `brand-check`. `dist/` is generated
+and committed; CI bundles it again and fails when the committed copy is stale.
 
 ## The docs site
 
@@ -61,9 +64,10 @@ key; keep it that way.
 One change per pull request, based on `master`, with a conventional commit (`feat:`, `fix:`, `docs:`, `chore:`). The
 pull request says what changed and why, the contract section it implements, and the exact `npm run check` result.
 
-A new method, source or action starts in `package.json` `capabilities`, then its handler in `src/handlers/`, then its
-tests, then `npx plugin-kit docs`, then `npx plugin-kit check`. Every capability has tests, including its negative
-cases.
+A new method, source or action starts in `package.json` `capabilities`, then its handler in `src/handlers/` (an
+action's plan and commit in `src/actions.ts`), then its tests, then `npx plugin-kit docs`, then `npx plugin-kit check`. A
+grant or key change goes through `src/grant.ts` and `test/unit/grant.test.ts`. Every capability has tests, including its
+negative cases.
 
 ## Fixtures
 

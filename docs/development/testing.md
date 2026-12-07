@@ -10,8 +10,9 @@ runs every test with Node 24's own test runner.
 | `npm run lint` | `@biomejs/biome` finds no lint error |
 | `npm run typecheck` | the sources and tests typecheck under strict settings |
 | `npm run bundle` | `dist/index.js` is built from `src/index.ts` with esbuild; commit the result |
-| `npm test` | the options, accounts, permissions, manifest, provider, handlers, skills and fixture tests pass |
+| `npm test` | the options, accounts, permissions, grants, manifest, provider, handlers, skills and fixture tests pass |
 | `npm run pack` | the tarball carries the built entry, the manifest, the skills, the icons, `README.md` and `LICENSE`, and nothing else |
+| `node scripts/check-brand.mjs --self-test && node scripts/check-brand.mjs` | the guard passes its planted-name and stale-allowlist cases, then reads every path and comment-stripped file |
 | `plugin-kit check` | conformance T0 and T1, the doc file set, the forbidden patterns and no bundled kit |
 | `plugin-kit docs --check` | every generated doc section matches the manifest |
 
@@ -22,11 +23,13 @@ runs every test with Node 24's own test runner.
 | `test/unit/options.test.ts` | the options' defaults and the `OPTIONS_INVALID` refusals |
 | `test/unit/accounts.test.ts` | one MCP server per github.com alias, the Enterprise integration and the credential states |
 | `test/unit/permissions.test.ts` | `api` asks at every level where it runs and is off at read-only, while a pass-through MCP read still runs |
-| `test/unit/manifest.test.ts` | the package name, the 103 methods, the classes and the sources |
+| `test/unit/grant.test.ts` | the production setup wires the grant verifier, `act()` previews and commits `github.api`, and invalid, expired, replayed, wrong-manifest and wrong-account grants fail |
+| `test/unit/manifest.test.ts` | the package name, the 105 methods, the classes and the sources |
 | `test/unit/provider.test.ts` | the REST and GraphQL mapping, the page and cursor, the issues table, probe and the failure codes |
 | `test/unit/handlers.test.ts` | every handler, with the `changed`, `status` and `account` nudges |
 | `test/unit/skills.test.ts` | `readSkills` and `registerSkills`: the shipped set, a folded description, the refusals and the transform |
 | `test/unit/repository-style.test.ts` | the README's sections, the docs site, the workflows, every relative link and the standard's legacy words |
+| `test/unit/lockfile.test.ts` | every `cross-spawn` in `package-lock.json` is 7.1.2 or later, past GHSA-ghv9-86vm-4v8m |
 | `test/conformance/fixture.test.ts` | the recorded conformance answers, replayed so a changed answer fails the test |
 | `test/host/host.test.ts` | the tested range and the clean `HOST_UNTESTED` refusal |
 | `test/host/skills.test.ts` | the real 2.4.1 host registers every skill and its YAML description |

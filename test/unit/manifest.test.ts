@@ -5,9 +5,9 @@ import { manifest, packageName, version } from "../../src/manifest.ts"
 
 const methods = Object.entries(manifest.methods)
 
-test("the package is the github plugin at 0.0.6", () => {
+test("the package is the github plugin at 0.0.0", () => {
   assert.equal(packageName, "@we-the-rebel-alliance/github-plugin")
-  assert.equal(version, "0.0.6")
+  assert.equal(version, "0.0.0")
   assert.equal(manifest.plugin.name, "github")
   assert.equal(manifest.plugin.title, "GitHub")
   assert.equal(manifest.plugin.vendor.id, "github")
@@ -21,13 +21,13 @@ test("the manifest is the contract's, and the namespace line fits its budget", (
   assert.deepEqual(manifest.plugin.host.tested, ["2.4.1"])
 })
 
-test("every callable is declared once: 103 methods, the inventory's classes", () => {
-  assert.equal(methods.length, 103)
+test("every callable is declared once: 105 methods, the inventory's classes", () => {
+  assert.equal(methods.length, 105)
   const classes = methods.reduce<Record<string, number>>((counts, [, item]) => {
     counts[item.class] = (counts[item.class] ?? 0) + 1
     return counts
   }, {})
-  assert.deepEqual(classes, { read: 65, write: 28, send: 5, delete: 2, admin: 3 })
+  assert.deepEqual(classes, { read: 66, write: 28, send: 5, delete: 2, admin: 4 })
   assert.equal(methods.filter(([name]) => name.startsWith("mcp:")).length, 98)
   assert.equal(new Set(methods.map(([name]) => name)).size, methods.length)
 })
@@ -93,9 +93,46 @@ test("the issues source is a snapshot table with a repository's owner, repo, sta
   for (const operation of source.operations ?? []) assert.ok(operations.includes(operation), operation)
 })
 
-test("the manifest declares the three bus events and no actions", () => {
+/** Every property an action's input schema declares, recursively, must carry a title. */
+function untitledProperties(schema: unknown, path: string): string[] {
+  if (typeof schema !== "object" || schema === null) return []
+  const record = schema as Record<string, unknown>
+  const problems: string[] = []
+  const properties = record["properties"]
+  if (typeof properties === "object" && properties !== null && !Array.isArray(properties)) {
+    for (const [key, value] of Object.entries(properties as Record<string, unknown>)) {
+      if (typeof value !== "object" || value === null || typeof (value as Record<string, unknown>)["title"] !== "string") problems.push(`${path}.${key}`)
+      problems.push(...untitledProperties(value, `${path}.${key}`))
+    }
+  }
+  const items = record["items"]
+  if (typeof items === "object" && items !== null) problems.push(...untitledProperties(items, `${path}[]`))
+  const anyOf = record["anyOf"]
+  if (Array.isArray(anyOf)) for (const [index, item] of anyOf.entries()) problems.push(...untitledProperties(item, `${path}.anyOf[${index}]`))
+  return problems
+}
+
+test("the plugin's own write is declared once as an action, and a pass-through tool is not", () => {
   assert.deepEqual(Object.keys(manifest.events).sort(), ["account", "changed", "status"])
-  assert.deepEqual(manifest.actions, [])
+  assert.equal(manifest.actions.length, 1)
+  const action = manifest.actions[0]!
+  assert.equal(action.id, "github.api")
+  assert.equal(action.effect, "irreversible")
+  assert.equal(manifest.methods[action.preview]?.class, "read")
+  assert.equal(manifest.methods[action.preview]?.plans, true)
+  assert.equal(manifest.methods[action.commit]?.commits, action.preview)
+  assert.equal(manifest.methods[action.commit]?.class, "admin")
+  assert.notEqual(action.preview, action.commit)
+  assert.equal(action.input["type"], "object")
+  assert.deepEqual(untitledProperties(action.input, action.id), [])
+  // D12: an mcp: write is the vendor's tool, so it is declared as a method and never as an action.
+  const mcpWrites = methods.filter(([name, item]) => name.startsWith("mcp:") && item.class !== "read")
+  assert.ok(mcpWrites.length > 0)
+  for (const [name] of mcpWrites) assert.ok(!manifest.actions.some((held) => held.commit === `commit_${name.slice(4)}`), name)
+  for (const [name, item] of methods) {
+    if (item.plans !== true) continue
+    assert.equal(Object.values(manifest.methods).filter((held) => held.commits === name).length, 1, name)
+  }
 })
 
 test("the options carry access, accounts and the plugin's own settings, each with a default where it has one", () => {

@@ -5,6 +5,7 @@
  * permission assertions and the answer checks. The provider is the only layer that talks to GitHub.
  */
 import type { HandlerTable } from "@we-the-rebel-alliance/plugin-contract/register"
+import { actionHandlers } from "../actions.ts"
 import { apiHandler } from "./api.ts"
 import { eventsListHandler } from "./events-list.ts"
 import { issuesHandler } from "./issues.ts"
@@ -14,7 +15,7 @@ import type { HandlerRuntime } from "./shared.ts"
 
 export type { HandlerRuntime } from "./shared.ts"
 
-/** Every method's handler. The pass-through `mcp:<tool>` methods belong to the vendor's server and have none. */
+/** Every method's handler. The pass-through `mcp:<tool>` methods belong to the vendor's server and have none; the plugin's own action methods are built from the manifest. */
 export function handlersFor(runtime: HandlerRuntime): HandlerTable {
   return {
     status: statusHandler(runtime),
@@ -22,5 +23,6 @@ export function handlersFor(runtime: HandlerRuntime): HandlerTable {
     events_list: eventsListHandler(runtime),
     issues: issuesHandler(runtime),
     api: apiHandler(runtime),
+    ...actionHandlers(runtime),
   }
 }

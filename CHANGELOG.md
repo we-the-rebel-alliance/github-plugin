@@ -1,7 +1,13 @@
 # Changelog
 
-## Unreleased
+## 0.0.0 (2026-12-06)
 
+- The `v0.0.0` wave: version `0.0.0`, and the plugin's own `api` write declared as an action with a titled input schema
+  and preview and commit methods. The vendor's `mcp:` writes stay methods under contract decision D12: a pass-through
+  tool has no preview and commit for an action to name.
+- The docs site sets code in self-hosted OpenMono 1.001 and text in self-hosted Inter 4.1, with `font: false` and the
+  faces' licences and SHA-256 pins kept in `docs/fonts/`; the docs job proves the built site carries them and asks no
+  font host.
 - `issues` lists one repository's issues and pull requests as the contract's `table` snapshot, newest update first, with
   optional `state`, `kind` and `limit`; the `github.issues` source makes it a provider for a dashboard, with one level
   of structured data.

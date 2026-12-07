@@ -9,13 +9,15 @@ The plugin is one `Plugin.define` entry, one `register` call, and one provider d
 | Entry | `src/index.ts` | `Plugin.define`, `assertHost`, the options, the account wiring, one `register` call, cleanup |
 | Manifest | `src/manifest.ts` | reads `package.json` `capabilities`, checks it with the contract's manifest module |
 | Accounts | `src/accounts.ts` | the `mcp` mechanism per alias, the Enterprise integration, the sign-in methods, credential resolution, status states |
+| Actions | `src/actions.ts` | the `github.api` action: `plan_api` previews a write, `commit_api` commits the plan, and the action output is the API answer |
+| Grants | `src/grant.ts` | the host's published Ed25519 action key, and the durable `grant:jti:` single-use ledger over OpenCode storage |
 | Skills | `src/skills.ts` | reads every `skills/<name>/SKILL.md`, parses its YAML frontmatter (including `>` and `\|` block scalars), checks it and registers it through `ctx.skill.transform` |
-| Handlers | `src/handlers/` | one file per method: `status`, `probe`, `events_list`, `issues`, `api` |
+| Handlers | `src/handlers/` | one file per method: `status`, `probe`, `events_list`, `issues`, `api`; the action methods come from `src/actions.ts` |
 | Provider | `src/provider/` | GitHub's REST and GraphQL client, the activity feed algorithm, the issues table, device flow, endpoints |
 
-`register` wires doors 1 to 3: one agent tool per plugin method (`status`, `probe`, `events_list`, `issues`, `api`) in the `github`
-namespace, the same tools in Code Mode, one RPC id `github`, the bus events, and the access rules from
-`capabilities.methods` and `options.access`. The 98 pass-through `mcp:<tool>` methods are the vendor MCP server's own
+`register` wires doors 1 to 3: one agent tool per plugin method (`status`, `probe`, `events_list`, `issues`, `api`,
+`plan_api`, `commit_api`) in the `github` namespace, the same tools in Code Mode, one RPC id `github`, the bus events,
+and the access rules from `capabilities.methods` and `options.access`. The 98 pass-through `mcp:<tool>` methods are the vendor MCP server's own
 tools; the plugin classifies them for the access rules and does not register or proxy them. No handler touches
 `ctx.tool`, `ctx.rpc` or `ctx.permission` itself.
 
@@ -59,14 +61,28 @@ limit rather than cutting it.
 `src/provider/device-flow.ts` implements RFC 8628 device flow, the GitHub App token refresh, the token identity check
 and the installation count. No client secret is used.
 
+## Actions and grants
+
+`github.api` is the plugin's own write. `plan_api` checks that the call changes GitHub and writes nothing; the register
+mints a plan id and keeps the full plan. `commit_api` takes exactly `{ planId }` and runs the call under the plan. An
+app previews the action and asks the person; it then commits with the plan id and a host-signed action grant, which
+`register` verifies before the handler runs. The action's declared output accepts both the preview's `{ action, input }`
+and the API answer, so `act()` can check each phase against the same declaration.
+
+`src/grant.ts` reads the host's Ed25519 public key from `metal.action-key`, or `opencode.action-key`, and records each
+grant's `jti` in OpenCode storage under `grant:jti:`. A host with no usable key, or no storage, gets no verifier: a
+commit without a permission ask is refused. A store that throws refuses the grant; nothing is allowed by a grant the
+host did not sign.
+
 ## What is stored
 
-Nothing by the plugin. OpenCode holds the credentials, the cursors live with the consumer (an automation's state), and
-the plugin keeps only the sign-in attach bookkeeping it needs during one process. A restart re-attaches the methods and
-resolves the same credentials.
+Nothing by the plugin except the grant receipts: OpenCode holds the credentials, the cursors live with the consumer (an
+automation's state), and the plugin keeps only the sign-in attach bookkeeping it needs during one process. A restart
+re-attaches the methods and resolves the same credentials. The `grant:jti:` entries are the one durable record, so a
+grant cannot commit twice.
 
 ## OpenCode APIs used
 
-`@opencode/plugin` 2.4.1 only: `ctx.app.version`, `ctx.options`, `ctx.location.directory`, `ctx.integration`
-(`transform`, `get`, `connection.active`, `connection.resolve`), `ctx.mcp.list`, `ctx.event.subscribe`, and the
-domains `register` uses for the doors and the access rules.
+`@opencode/plugin` 2.4.1 only: `ctx.app.version`, `ctx.options`, `ctx.location.directory`, `ctx.storage` (`get`, `set`),
+`ctx.integration` (`transform`, `get`, `connection.active`, `connection.resolve`), `ctx.mcp.list`, `ctx.event.subscribe`,
+`ctx.skill.transform`, and the domains `register` uses for the doors and the access rules.

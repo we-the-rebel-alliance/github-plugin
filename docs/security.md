@@ -41,13 +41,16 @@ contract's screen and listed in `refused[]`.
 
 ## Writes
 
-`api` is the plugin's one write path. It is class `admin` with `effect: "ask"`, so OpenCode asks before every call,
+`api` is the plugin's write path. It is class `admin` with `effect: "ask"`, so OpenCode asks before every call,
 a read included, under both `all` and `ask-changes`; under `read-only` it is off. A person's rule for a narrower
 resource still applies. A write emits `changed` only after GitHub accepted it.
 
-The plugin declares no actions and no plan/commit pair: it has nothing to preview, and it wires no action-grant
-verifier. Every `api` call is therefore an agent-session operation, where OpenCode asks; an app with no session has
-no confirmation path for a write.
+The same write is the declared action `github.api`. `plan_api` previews it and writes nothing; `commit_api` runs it
+under the plan and a host-signed action grant. The plugin verifies that grant with the host's published Ed25519 public
+key (`metal.action-key`, or `opencode.action-key`), and records each `jti` in OpenCode's storage under
+`grant:jti:` so a grant commits once. A host that publishes no usable key, or whose storage cannot be read, gets no
+grant verifier: a commit without a permission ask stays refused, never allowed by a grant the host did not sign. The
+pass-through `mcp:` tools remain the vendor server's writes, not actions this plugin handles.
 
 ## Reporting a vulnerability
 
