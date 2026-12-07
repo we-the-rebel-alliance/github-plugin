@@ -452,9 +452,10 @@ test("the plugin's setup wires the grant verifier into register", async () => {
       const fake = createFakeGitHub()
       const originalFetch = globalThis.fetch
       globalThis.fetch = ((url: string | URL, init?: RequestInit) => fake.fetch(url.toString(), init ?? {})) as typeof fetch
-      const cleanup = await plugin.setup(world.context)
-      if (cleanup === undefined) throw new Error("setup returned no cleanup")
+      let cleanup: Awaited<ReturnType<typeof plugin.setup>> | undefined
       try {
+        cleanup = await plugin.setup(world.context)
+        if (cleanup === undefined) throw new Error("setup returned no cleanup")
         const host = actHostFor(world.base.handlers)
         const preview = await previewWith(host, write("A granted issue from setup"))
         const outcome = await commitWith(host, preview.planId, sign(key.privateKey, { planId: preview.planId }))
@@ -471,7 +472,7 @@ test("the plugin's setup wires the grant verifier into register", async () => {
         assert.equal(bad.ok, false)
         if (!bad.ok) assert.equal(bad.failure.code, "GRANT_INVALID")
       } finally {
-        await cleanup()
+        if (cleanup !== undefined) await cleanup()
         globalThis.fetch = originalFetch
       }
     })

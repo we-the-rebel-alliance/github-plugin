@@ -85,4 +85,4 @@ grant cannot commit twice.
 
 `@opencode/plugin` 2.4.1 only: `ctx.app.version`, `ctx.options`, `ctx.location.directory`, `ctx.storage` (`get`, `set`),
 `ctx.integration` (`transform`, `get`, `connection.active`, `connection.resolve`), `ctx.mcp.list`, `ctx.event.subscribe`,
-and the domains `register` uses for the doors and the access rules.
+`ctx.skill.transform`, and the domains `register` uses for the doors and the access rules.

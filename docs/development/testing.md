@@ -29,6 +29,7 @@ runs every test with Node 24's own test runner.
 | `test/unit/handlers.test.ts` | every handler, with the `changed`, `status` and `account` nudges |
 | `test/unit/skills.test.ts` | `readSkills` and `registerSkills`: the shipped set, a folded description, the refusals and the transform |
 | `test/unit/repository-style.test.ts` | the README's sections, the docs site, the workflows, every relative link and the standard's legacy words |
+| `test/unit/lockfile.test.ts` | every `cross-spawn` in `package-lock.json` is 7.1.2 or later, past GHSA-ghv9-86vm-4v8m |
 | `test/conformance/fixture.test.ts` | the recorded conformance answers, replayed so a changed answer fails the test |
 | `test/host/host.test.ts` | the tested range and the clean `HOST_UNTESTED` refusal |
 | `test/host/skills.test.ts` | the real 2.4.1 host registers every skill and its YAML description |

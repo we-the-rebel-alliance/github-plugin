@@ -303,6 +303,18 @@ test("the site sets code in self-hosted OpenMono, with the licence and a pin for
     assert.ok(attribution.includes(hash), `${face} does not match its SHA-256 pin`)
     assert.ok(css.includes(`url("../fonts/openmono/${face}")`), `${face} has no @font-face`)
   }
+  const inter = ["InterVariable.woff2", "InterVariable-Italic.woff2"]
+  const interAttribution = read("docs/fonts/inter/ATTRIBUTION.md")
+  assert.match(interAttribution, /rsms\/inter/)
+  assert.ok(exists("docs/fonts/inter/OFL.txt"), "docs/fonts/inter/OFL.txt")
+  for (const face of inter) {
+    const path = `docs/fonts/inter/${face}`
+    assert.ok(exists(path), path)
+    const hash = createHash("sha256").update(readFileSync(join(root, path))).digest("hex")
+    assert.ok(interAttribution.includes(`\`${face}\``), `${face} is not named in the attribution`)
+    assert.ok(interAttribution.includes(hash), `${face} does not match its SHA-256 pin`)
+    assert.ok(css.includes(`url("../fonts/inter/${face}")`), `${face} has no @font-face`)
+  }
   assert.ok(!/fonts\.googleapis\.com|fonts\.gstatic\.com|use\.typekit\.net/.test(mkdocs + css), "a font host is named")
 })
 

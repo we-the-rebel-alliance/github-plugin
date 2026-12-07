@@ -21,8 +21,8 @@ const THREE = "ru" + "ne"
 const BRANDS = Object.freeze([
   { name: "the first brand", pattern: new RegExp(ONE, "i") },
   { name: "the second brand", pattern: new RegExp(TWO, "i") },
-  // A non-alphanumeric left edge and a plural or non-alphanumeric right edge catch `work_rune`, `rune_id` and `runes`
-  // without catching `prune`.
+  // A non-alphanumeric left edge and a plural or non-alphanumeric right edge catch underscored and plural forms,
+  // while ordinary words that contain the letters stay allowed.
   { name: "the third brand", pattern: new RegExp(`(^|[^a-z0-9])${THREE}(s|[^a-z0-9]|$)`, "i") },
 ])
 const SKIP = new Set([".git", "node_modules", "dist", "site", "release", ".cache", "coverage", ".venv", "vendor"])
