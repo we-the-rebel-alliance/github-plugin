@@ -55,6 +55,7 @@ src/provider/             GitHub's endpoints, REST/GraphQL client, activity feed
 test/unit/                options, accounts, permissions, grants, provider, handlers, manifest, skills, repository style
 test/conformance/         replays fixtures/conformance.json through the handlers
 test/host/host.test.ts    the host gate: 2.4.1 starts, 2.5.0 is refused
+test/host/rpc.test.ts     the real 2.4.1 host answers a signed-in events_list page and issues table over RPC
 test/host/skills.test.ts  the real 2.4.1 host registers every skill and its YAML description
 test/support/             the deterministic fake GitHub and the handler runtime
 skills/github/            the main skill; github-pr-review, github-issue-triage, github-code-research
@@ -126,6 +127,7 @@ scripts/record-fixture.mjs rebuilds the fake provider's recorded fixture
 - `test/unit/grant.test.ts` proves the production setup wires the grant verifier, a host-signed grant previews and
   commits `github.api` through `act()`, and invalid, expired, replayed, wrong-manifest and wrong-account grants fail.
 - `test/host/host.test.ts` proves the tested range and the clean `HOST_UNTESTED` refusal.
+- `test/host/rpc.test.ts` proves a signed-in `events_list` page and issues table answer over the real 2.4.1 host RPC.
 - `test/unit/skills.test.ts` proves `readSkills`/`registerSkills`: the shipped set, a folded `>` description, the
   refusals and the transform.
 - `test/unit/repository-style.test.ts` proves the README's sections, the MkDocs site's nav and pinned requirements, the
@@ -133,6 +135,8 @@ scripts/record-fixture.mjs rebuilds the fake provider's recorded fixture
   words.
 - `test/unit/lockfile.test.ts` proves every `cross-spawn` in `package-lock.json` is 7.1.2 or later, past
   GHSA-ghv9-86vm-4v8m.
+- `test/unit/contract-pin.test.ts` proves the contract pin in `package.json` and the lockfile, the release tag and
+  commit the README and the contract page name, no `ssh://` lockfile URL, and no brand in `dist/`.
 - `test/host/skills.test.ts` loads the built plugin in the real embedded 2.4.1 host and proves every `skills/*/SKILL.md`
   id and its YAML description are registered.
 - `test/conformance/fixture.test.ts` replays `fixtures/conformance.json` through the handlers, so a changed answer fails

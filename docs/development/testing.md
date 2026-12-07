@@ -30,8 +30,10 @@ runs every test with Node 24's own test runner.
 | `test/unit/skills.test.ts` | `readSkills` and `registerSkills`: the shipped set, a folded description, the refusals and the transform |
 | `test/unit/repository-style.test.ts` | the README's sections, the docs site, the workflows, every relative link and the standard's legacy words |
 | `test/unit/lockfile.test.ts` | every `cross-spawn` in `package-lock.json` is 7.1.2 or later, past GHSA-ghv9-86vm-4v8m |
+| `test/unit/contract-pin.test.ts` | the contract pin in `package.json` and the lockfile, the tag and commit the README and contract page name, no `ssh://` lockfile URL, and no brand in `dist/` |
 | `test/conformance/fixture.test.ts` | the recorded conformance answers, replayed so a changed answer fails the test |
 | `test/host/host.test.ts` | the tested range and the clean `HOST_UNTESTED` refusal |
+| `test/host/rpc.test.ts` | a signed-in `events_list` page and issues table answer over the real 2.4.1 host RPC |
 | `test/host/skills.test.ts` | the real 2.4.1 host registers every skill and its YAML description |
 
 ## The conformance fixture

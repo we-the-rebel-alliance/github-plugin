@@ -6,12 +6,12 @@ The options and their defaults, generated from `capabilities.options`.
 | Option | Type | Default | Description |
 |---|---|---|---|
 | `access` | `all` \| `ask-changes` \| `read-only` | `"all"` | How much the plugin's methods may do: all, ask-changes or read-only. |
-| `accounts` | object | — | One profile per account alias, keyed by alias. |
+| `accounts` | object | none | One profile per account alias, keyed by alias. |
 | `allowUntestedHost` | boolean | `false` | Start on an OpenCode release outside the tested range. |
 | `toolsets` | array | `["context","repos","issues","pull_requests","users","actions","git","labels","code_quality","code_security","secret_protection","dependabot","security_advisories","discussions","orgs"]` | Which GitHub MCP toolsets every github.com alias's MCP server offers. |
 | `lockdown` | boolean | `false` | Send GitHub's X-MCP-Lockdown header to restrict untrusted issue and pull request content. |
-| `clientId` | string | — | An OAuth App or GitHub App client ID for device sign-in; without one only a fine-grained personal access token can be used. |
-| `appSlug` | string | — | The GitHub App's URL name, for the install link when a sign-in reaches no installation. |
+| `clientId` | string | none | An OAuth App or GitHub App client ID for device sign-in; without one only a fine-grained personal access token can be used. |
+| `appSlug` | string | none | The GitHub App's URL name, for the install link when a sign-in reaches no installation. |
 | `scopes` | array | `["repo","read:org"]` | OAuth scopes requested by device sign-in. |
 <!-- /generated:configuration -->
 
