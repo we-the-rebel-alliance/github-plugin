@@ -57,10 +57,10 @@ GitHub from OpenCode, and for teams whose agents read and change their repositor
 OpenCode `>=2.4.1 <2.5.0`, and a GitHub account.
 
 ```sh
-opencode plugin add github:we-the-rebel-alliance/github-plugin#v0.0.0
+opencode plugin add github:we-the-rebel-alliance/github-plugin#v0.0.6
 ```
 
-The first release is `v0.0.0`; a later release pins its own tag. Start a new session, run `/connect`, choose GitHub, and
+The release is `v0.0.6`; a later release pins its own tag. Start a new session, run `/connect`, choose GitHub, and
 ask the agent to call the plugin's `status` tool. It reports each alias, its state and one next step.
 [Quick start](docs/getting-started/quickstart.md) reads a repository and a page of activity.
 

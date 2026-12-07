@@ -29,7 +29,7 @@
     "github.activity": {
       "cases": [
         {
-          "name": "a work page",
+          "name": "<redacted:personal>",
           "input": {
             "source": "github",
             "account": "work",
@@ -140,7 +140,7 @@
           }
         },
         {
-          "name": "a personal page",
+          "name": "<redacted:personal>",
           "input": {
             "source": "github",
             "account": "personal",
@@ -224,7 +224,7 @@
           }
         },
         {
-          "name": "an empty window",
+          "name": "<redacted:personal>",
           "input": {
             "source": "github",
             "account": "work",
@@ -247,7 +247,7 @@
           }
         },
         {
-          "name": "another account's cursor is refused",
+          "name": "<redacted:personal>",
           "input": {
             "source": "github",
             "account": "personal",
@@ -257,7 +257,7 @@
           "refuses": "CURSOR_INVALID: The cursor was not issued by this plugin's events_list for this account and its signed-in user. Next step: Call events_list without a cursor, with since, to start again."
         },
         {
-          "name": "an unknown source is refused",
+          "name": "<redacted:personal>",
           "input": {
             "source": "other",
             "account": "work"
@@ -397,7 +397,7 @@
     ],
     "status": {
       "name": "github",
-      "version": "0.0.0",
+      "version": "0.0.6",
       "host": {
         "version": "2.4.1",
         "range": ">=2.4.1 <2.5.0",
