@@ -6,7 +6,7 @@ automation, not a schedule the plugin sets.
 <!-- generated:automations -->
 | Source | Method | Provider floor | Suggested | Signals |
 |---|---|---|---|---|
-| `github.activity` | `tools.github.events_list` | — | 2 min | `bus` |
+| `github.activity` | `tools.github.events_list` | none | 2 min | `bus` |
 <!-- /generated:automations -->
 
 ## Reading with a cursor

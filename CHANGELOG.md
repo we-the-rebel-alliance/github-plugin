@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+- `plugin-contract` moves to `v0.4.1` (commit `ae5b758c92cc6652d8738ce130b766026cfbbabd`). It trusts an RPC method's
+  output schema the way it already trusted the input envelope, so `events_list` answers over RPC on OpenCode 2.4.1
+  instead of failing with `rpc.invalid_output`; it removes the brand constant from the sign-in page, so `dist/` carries
+  no product brand; and it writes `none` rather than an em dash in generated tables. Nothing this plugin declares
+  changed.
+
 ## 0.0.0 (2026-12-06)
 
 - The `v0.0.0` wave: version `0.0.0`, and the plugin's own `api` write declared as an action with a titled input schema

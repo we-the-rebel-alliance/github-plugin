@@ -53,8 +53,8 @@ link and the repository style's legacy words.
 ## The contract pin
 
 `package.json` pins the contract to
-`git+https://github.com/we-the-rebel-alliance/plugin-contract.git#v0.1.1`. Move the pin to the contract's next release
-tag; never follow a branch. Never copy a contract module into this repository.
+`git+https://github.com/we-the-rebel-alliance/plugin-contract.git#v0.4.1`, and the lockfile records commit
+`ae5b758c92cc6652d8738ce130b766026cfbbabd`. Move the pin to the contract's next release tag; never follow a branch. Never copy a contract module into this repository.
 
 The committed `package-lock.json` records the contract's repository over `git+https`, so a fresh `npm ci` needs no SSH
 key; keep it that way.

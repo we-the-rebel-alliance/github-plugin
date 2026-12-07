@@ -11,7 +11,7 @@ Every method, source, action and bus event the manifest declares.
 | `events_list` | read | optional | `search.issues`, `search.commits`, `notifications.list` |
 | `issues` | read | optional | `issues.list`, `pull_requests.list` |
 | `probe` | read | optional | `users.get` |
-| `status` | read | none | — |
+| `status` | read | none | none |
 | `mcp:actions_get` | read | optional | `actions_get` |
 | `mcp:actions_list` | read | optional | `actions_list` |
 | `mcp:check_dependency_vulnerabilities` | read | optional | `check_dependency_vulnerabilities` |
