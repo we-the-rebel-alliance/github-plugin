@@ -318,9 +318,9 @@ test("the site sets code in self-hosted OpenMono, with the licence and a pin for
   assert.ok(!/fonts\.googleapis\.com|fonts\.gstatic\.com|use\.typekit\.net/.test(mkdocs + css), "a font host is named")
 })
 
-test("the package version is 0.0.0", () => {
+test("the package version is 0.0.6", () => {
   const pkg = JSON.parse(read("package.json")) as { readonly version?: string }
-  assert.equal(pkg.version, "0.0.0")
+  assert.equal(pkg.version, "0.0.6")
 })
 
 test("every relative link in the README and in docs/ resolves", () => {
