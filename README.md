@@ -88,8 +88,8 @@ python3 -m venv .cache/docs-venv
 .cache/docs-venv/bin/mkdocs build --strict
 ```
 
-`npm run check` runs what CI runs: lint, typecheck, the bundle, the tests, the pack check, `plugin-kit check` and
-`plugin-kit docs --check`. `.cache` is outside the tree `plugin-kit check` scans, and Git ignores it.
+`npm run check` runs what CI runs: lint, typecheck, the bundle, the tests, the pack check, the brand guard,
+`plugin-kit check` and `plugin-kit docs --check`. `.cache` is outside the tree `plugin-kit check` scans, and Git ignores it.
 [CONTRIBUTING.md](CONTRIBUTING.md) has the layout and the rules.
 
 ## Release

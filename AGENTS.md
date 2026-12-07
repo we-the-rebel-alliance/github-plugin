@@ -28,7 +28,7 @@ server: that alias gets an integration of its own and `api` is its tool.
 | Command | Does |
 |---|---|
 | `npm ci --ignore-scripts` | installs the dev tooling; there are no runtime dependencies |
-| `npm run check` | lint, typecheck, bundle, the tests, the pack check, `plugin-kit check` and `plugin-kit docs --check` |
+| `npm run check` | lint, typecheck, bundle, the tests, the pack check, the brand guard, `plugin-kit check` and `plugin-kit docs --check` |
 | `python3 -m venv .cache/docs-venv && .cache/docs-venv/bin/pip install -r docs/requirements.txt` | installs the docs site's pinned dependencies |
 | `.cache/docs-venv/bin/mkdocs build --strict` | builds the docs site as the `docs` job does |
 | `npm run lint` | `biome check`: the lint gate |

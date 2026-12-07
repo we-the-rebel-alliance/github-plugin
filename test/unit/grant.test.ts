@@ -13,6 +13,7 @@ import plugin from "../../src/index.ts"
 import { handlersFor } from "../../src/handlers/index.ts"
 import { GRANT_RECEIPT_PREFIX, grantStore, grantWiring, hostGrantKeys } from "../../src/grant.ts"
 import { manifest, packageName, version } from "../../src/manifest.ts"
+import { createFakeGitHub } from "../support/github-fake.ts"
 import { runtimeFor } from "../support/runtime.ts"
 
 const KEY = Symbol.for("metal.action-key")
@@ -448,6 +449,9 @@ test("the plugin's setup wires the grant verifier into register", async () => {
     await withKey(key, async () => {
       const store = storage()
       const world = setupContext(store)
+      const fake = createFakeGitHub()
+      const originalFetch = globalThis.fetch
+      globalThis.fetch = ((url: string | URL, init?: RequestInit) => fake.fetch(url.toString(), init ?? {})) as typeof fetch
       const cleanup = await plugin.setup(world.context)
       if (cleanup === undefined) throw new Error("setup returned no cleanup")
       try {
@@ -455,6 +459,12 @@ test("the plugin's setup wires the grant verifier into register", async () => {
         const preview = await previewWith(host, write("A granted issue from setup"))
         const outcome = await commitWith(host, preview.planId, sign(key.privateKey, { planId: preview.planId }))
         assert.equal(outcome.ok, true, outcome.ok ? "" : outcome.failure.message)
+        if (!outcome.ok || outcome.phase !== "commit") return
+        const output = outcome.result.output as { ok: boolean; status: number }
+        assert.equal(output.ok, true)
+        assert.equal(output.status, 201)
+        assert.ok(fake.calls.some((call) => call.startsWith("POST /repos/example/work/issues")), "the fake GitHub answered the write")
+        assert.deepEqual(world.base.emitted.map((item) => item.type), ["changed"])
         assert.ok([...store.held.keys()].some((held) => held.startsWith(GRANT_RECEIPT_PREFIX)), "the setup's verifier stored the receipt")
         const badPlan = await previewWith(host, write("An invalid grant from setup"))
         const bad = await commitWith(host, badPlan.planId, sign(other.privateKey, { planId: badPlan.planId }))
@@ -462,6 +472,7 @@ test("the plugin's setup wires the grant verifier into register", async () => {
         if (!bad.ok) assert.equal(bad.failure.code, "GRANT_INVALID")
       } finally {
         await cleanup()
+        globalThis.fetch = originalFetch
       }
     })
   } finally {
