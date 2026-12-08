@@ -45,7 +45,7 @@ opencode plugin add github:we-the-rebel-alliance/github-plugin#vX.Y.Z
 | What | Version | Pin |
 |---|---|---|
 | `@we-the-rebel-alliance/plugin-contract` | `v0.4.3` | commit `a1c2ddc6f4337d061285081cb70a884ce8891f90` in `package-lock.json` |
-| `@opencode/plugin` | `2.4.5` | `sha512-yfBFf8Gp7Q1lLdEU+75bcZ+q5/nEzqqTcZQuc68gtjDC3e9h5TIgqbqjVGXJDQH5vTimHalpk98hnCuY7Ez3OQ==` in `package-lock.json` |
+| `@opencode/plugin` | `2.4.5` | `sha512-rRScN3OJL6H8fSGXzFARnjATf4Z056kFrU/7/+HmQXquS3t1qObdB0q1HWoKQCrElfSUfVVwRqFs382y0HlIAQ==` in `package-lock.json` |
 | GitHub's hosted MCP server | `https://api.githubcopilot.com/mcp/` | the server GitHub hosts; the alias's credential selects the account |
 | GitHub's REST API | `2022-11-28` | the `X-GitHub-Api-Version` header |
 | GitHub's GraphQL API | GitHub's current schema | `https://api.github.com/graphql`, or the Enterprise host's `/api/graphql` |

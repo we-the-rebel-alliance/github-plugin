@@ -46,13 +46,6 @@ export function fakeAccounts(options: Readonly<Record<string, unknown>> = OPTION
     async read(alias: string) {
       return credentials(alias)
     },
-    async login(alias: string) {
-      try {
-        return credentials(alias).login
-      } catch {
-        return undefined
-      }
-    },
     async state(alias: string) {
       try {
         const credential = credentials(alias)
@@ -114,7 +107,7 @@ export async function run(runtime: HandlerRuntime, method: string, input: Readon
 }
 
 /** One action's recorded preview and commit, in the fixture's shape. */
-export interface ActionRecording {
+interface ActionRecording {
   readonly id: string
   readonly preview: { readonly answer: unknown }
   readonly commit: { readonly answer: unknown }

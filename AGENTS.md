@@ -52,9 +52,10 @@ src/grant.ts              the host's published action key and the durable grant:
 src/skills.ts             reads skills/<name>/SKILL.md, parses the YAML frontmatter and registers each at setup
 src/handlers/             one file per method: status, probe, events_list, issues, api
 src/provider/             GitHub's endpoints, REST/GraphQL client, activity feed, issues table, device flow
-test/unit/                options, accounts, permissions, grants, provider, handlers, manifest, skills, repository style
+test/unit/                options, accounts, permissions, grants, provider, handlers, manifest, skills, account telemetry, notice, repository style
 test/conformance/         replays fixtures/conformance.json through the handlers
 test/host/host.test.ts    the host gate: 2.4.5 starts, 2.5.0 is refused
+test/host/mcp.test.ts     the real 2.4.5 host registers one MCP server per github.com alias
 test/host/rpc.test.ts     the real 2.4.5 host answers a signed-in events_list page and issues table over RPC
 test/host/skills.test.ts  the real 2.4.5 host registers every skill and its YAML description
 test/support/             the deterministic fake GitHub and the handler runtime
@@ -127,9 +128,14 @@ scripts/record-fixture.mjs rebuilds the fake provider's recorded fixture
 - `test/unit/grant.test.ts` proves the production setup wires the grant verifier, a host-signed grant previews and
   commits `github.api` through `act()`, and invalid, expired, replayed, wrong-manifest and wrong-account grants fail.
 - `test/host/host.test.ts` proves the tested range and the clean `HOST_UNTESTED` refusal.
+- `test/host/mcp.test.ts` proves the real 2.4.5 host registers one MCP server per github.com alias, at GitHub's
+  hosted URL.
 - `test/host/rpc.test.ts` proves a signed-in `events_list` page and issues table answer over the real 2.4.5 host RPC.
 - `test/unit/skills.test.ts` proves `readSkills`/`registerSkills`: the shipped set, a folded `>` description, the
   refusals and the transform.
+- `test/unit/account-telemetry.test.ts` proves a status that changes an alias writes its one account event, and a
+  repeated status writes none.
+- `test/unit/notice.test.ts` proves every package the bundle inlines carries its verbatim licence in `NOTICE`.
 - `test/unit/repository-style.test.ts` proves the README's sections, the MkDocs site's nav and pinned requirements, the
   reusable workflow calls the required `ci` check needs, every relative link and the absence of the standard's legacy
   words.

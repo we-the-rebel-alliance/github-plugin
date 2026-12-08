@@ -16,7 +16,7 @@ export type Fetch = (url: string, init: RequestInit) => Promise<Response>
 
 const API_VERSION = "2022-11-28"
 /** Inline result cap, in bytes of JSON. */
-export const MAX_INLINE_BYTES = 100_000
+const MAX_INLINE_BYTES = 100_000
 /** Most bytes read from one response into memory; larger responses need download. */
 const MAX_READ_BYTES = 10 * 1024 * 1024
 /** Largest file upload accepts. */
@@ -27,11 +27,11 @@ const MAX_REDIRECTS = 5
 const DEFAULT_MAX_PAGES = 10
 const DEFAULT_MAX_ITEMS = 1000
 const REDIRECTS = new Set([301, 302, 303, 307, 308])
-export const TRUST = "untrusted" as const
+const TRUST = "untrusted" as const
 
 export type Accept = "json" | "diff" | "patch" | "raw" | "octet-stream"
 
-export const ACCEPT: Readonly<Record<Accept, string>> = {
+const ACCEPT: Readonly<Record<Accept, string>> = {
   json: "application/vnd.github+json",
   diff: "application/vnd.github.diff",
   patch: "application/vnd.github.patch",
@@ -43,7 +43,7 @@ export const METHODS = ["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE"] as cons
 export type HttpMethod = (typeof METHODS)[number]
 
 /** One REST call's input. Every field is already checked against the method's JSON Schema. */
-export interface RestInput {
+interface RestInput {
   readonly method: HttpMethod
   readonly path: string
   readonly query?: Readonly<Record<string, string | number | boolean | readonly (string | number | boolean)[]>>
@@ -57,7 +57,7 @@ export interface RestInput {
 }
 
 /** One GraphQL call's input. */
-export interface GraphqlInput {
+interface GraphqlInput {
   readonly graphql: { readonly query: string; readonly variables?: Readonly<Record<string, unknown>> }
 }
 
@@ -90,8 +90,6 @@ export type CallDeps = {
   readonly signal?: AbortSignal
   /** The project folder; download and upload files must be inside it. */
   readonly root: string
-  /** The download cap; MAX_DOWNLOAD_BYTES unless a test sets a smaller one. */
-  readonly maxDownloadBytes?: number
   /** GitHub Enterprise Server: no hosted MCP tools, so next steps never name one. */
   readonly enterprise?: boolean
   /** The most bytes an answer may hold, whole: MAX_READ_BYTES, or what a caller that reads a source's own answer sets. */
@@ -106,7 +104,7 @@ type Follow = "never" | "api" | "storage"
 /**
  * A REST call's target: the URL and the path sent. `path` is exactly the path sent, without the query.
  */
-export type RestTarget = { readonly url: URL; readonly path: string }
+type RestTarget = { readonly url: URL; readonly path: string }
 
 function invalid(what: string, next: string): SourceError {
   return new SourceError({ code: "INPUT_INVALID", what, next })
@@ -187,7 +185,7 @@ function apiTarget(next: URL, method: HttpMethod, endpoints: Endpoints): RestTar
 }
 
 /** Resolves a download or upload path inside the project, following symbolic links. */
-export async function projectPath(root: string, path: string): Promise<{ absolute: string; relative: string }> {
+async function projectPath(root: string, path: string): Promise<{ absolute: string; relative: string }> {
   const realRoot = await realpath(root)
   const absolute = resolve(realRoot, path)
   // The nearest folder that exists decides where the path really goes.
@@ -230,7 +228,7 @@ export async function callRest(input: RestInput, target: RestTarget, deps: CallD
     const file = await downloadTarget(deps.root, input.download.path, overwrite)
     const response = await send(target.url, { method: input.method, headers, body }, deps, { follow: "storage", what: `the request for ${target.path}` })
     if (!response.ok) return finish(response, await readBody(response, input.method, deps.maxReadBytes), deps, target.path)
-    const saved = await save(response, file, { overwrite, maxBytes: deps.maxDownloadBytes ?? MAX_DOWNLOAD_BYTES })
+    const saved = await save(response, file, { overwrite, maxBytes: MAX_DOWNLOAD_BYTES })
     return { ...base(response), download: saved, truncated: false, trust: TRUST }
   }
 
@@ -397,7 +395,7 @@ const fileExists = (file: { relative: string }) =>
   invalid(`The file ${file.relative} already exists`, "Choose another path, or pass download.overwrite: true.")
 
 /** The download file inside the project; refused when it exists and overwrite is off. */
-export async function downloadTarget(root: string, path: string, overwrite: boolean): Promise<{ absolute: string; relative: string }> {
+async function downloadTarget(root: string, path: string, overwrite: boolean): Promise<{ absolute: string; relative: string }> {
   const file = await projectPath(root, path)
   if (!overwrite && (await stat(file.absolute).then(() => true, () => false))) throw fileExists(file)
   return file

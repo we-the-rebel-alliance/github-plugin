@@ -17,14 +17,14 @@ import type { Plugin } from "@opencode/plugin"
 import { accountLabel, accountName, accountsOf, redactReason, registerAccounts, type AccountProfile, type AccountSignal, type AccountsRegistration } from "@we-the-rebel-alliance/plugin-contract/accounts"
 import { SourceError } from "@we-the-rebel-alliance/plugin-contract/events"
 import type { Manifest } from "@we-the-rebel-alliance/plugin-contract/manifest"
-import { endpointsFor, mcpServerUrl } from "./provider/client.ts"
 import type { Credential } from "./provider/client.ts"
+import { endpointsFor, MCP_URL } from "./provider/endpoints.ts"
 import { isOwnMethod, signIn, type IntegrationEditor } from "./provider/sign-in.ts"
 import { ownerOf } from "./provider/events.ts"
 
 /** The three access levels the contract defines. */
-export const ACCESS = ["all", "ask-changes", "read-only"] as const
-export type Access = (typeof ACCESS)[number]
+const ACCESS = ["all", "ask-changes", "read-only"] as const
+type Access = (typeof ACCESS)[number]
 
 /** GitHub's documented toolsets, including the ones only the remote server offers. */
 export const TOOLSETS = [
@@ -53,7 +53,7 @@ export const TOOLSETS = [
   "stargazers",
   "users",
 ] as const
-export type Toolset = (typeof TOOLSETS)[number]
+type Toolset = (typeof TOOLSETS)[number]
 
 /** Every read-only toolset the default scopes (`repo read:org`) cover. */
 export const DEFAULT_TOOLSETS: readonly Toolset[] = [
@@ -81,7 +81,7 @@ const SCOPE = /^[a-z][a-z0-9_:.-]{0,63}$/
 const HOST = /^[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?(\.[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?)+(:[0-9]{1,5})?$/
 
 /** The plugin's options, after the checks the manifest's JSON Schema also states. */
-export interface Options {
+interface Options {
   readonly access: Access
   readonly accounts: Readonly<Record<string, { readonly host?: string }>>
   readonly allowUntestedHost: boolean
@@ -173,7 +173,7 @@ export function hostOf(options: Options, alias: string): string | undefined {
 function serverConfig(options: Options): Record<string, unknown> {
   return {
     type: "remote",
-    url: mcpServerUrl(),
+    url: MCP_URL,
     oauth: {},
     headers: {
       "X-MCP-Toolsets": options.toolsets.join(","),
@@ -184,10 +184,9 @@ function serverConfig(options: Options): Record<string, unknown> {
 }
 
 /** One alias's sign-in, resolved when a handler runs; status reads `state` instead. */
-export interface AccountCredentials {
+interface AccountCredentials {
   read(alias: string, signal?: AbortSignal | undefined): Promise<Credential>
   state(alias: string): Promise<AccountSignal>
-  login(alias: string): Promise<string | undefined>
 }
 
 /** The account wiring a handler runtime holds. */
@@ -248,7 +247,7 @@ const STARTUP_POLL_MS = 250
 const STARTUP_WINDOW_MS = 10_000
 const RESUBSCRIBE_MS = 5_000
 
-export interface RegisterRequest {
+interface RegisterRequest {
   readonly manifest: Manifest
   readonly options: Options
 }
@@ -299,7 +298,6 @@ export async function registerGithubAccounts(ctx: Plugin.Context, request: Regis
         ...(options.clientId === undefined ? {} : { clientId: options.clientId }),
         scopes: options.scopes,
         endpoints: endpointsFor(hostOf(options, target.alias)),
-        ...(options.appSlug === undefined ? {} : { appSlug: options.appSlug }),
         service: serviceOf(target.alias),
       },
       stopped.signal,
@@ -427,13 +425,6 @@ export async function registerGithubAccounts(ctx: Plugin.Context, request: Regis
     accounts,
     problems: () => [...problems],
     read,
-    async login(alias) {
-      try {
-        return (await read(alias)).login
-      } catch {
-        return undefined
-      }
-    },
     async state(alias) {
       try {
         const credential = await read(alias)

@@ -20833,10 +20833,234 @@ function assertHost(context, manifest2) {
   );
 }
 
-// src/provider/api.ts
-import { createHash as createHash6 } from "node:crypto";
-import { link, mkdir, open as open2, readFile, realpath, rename, rm, stat } from "node:fs/promises";
-import { basename, dirname as dirname2, isAbsolute, join as join2, relative, resolve as resolve2, sep } from "node:path";
+// src/provider/endpoints.ts
+var GITHUB_COM = {
+  web: "https://github.com",
+  api: "https://api.github.com",
+  graphql: "https://api.github.com/graphql",
+  uploads: "https://uploads.github.com"
+};
+function endpointsFor(host2) {
+  if (host2 === void 0) return GITHUB_COM;
+  const web = `https://${host2}`;
+  return { web, api: `${web}/api/v3`, graphql: `${web}/api/graphql`, uploads: `${web}/api/uploads` };
+}
+var MCP_URL = "https://api.githubcopilot.com/mcp/";
+
+// src/provider/device-flow.ts
+var deviceCodeUrl = (endpoints) => `${endpoints.web}/login/device/code`;
+var accessTokenUrl = (endpoints) => `${endpoints.web}/login/oauth/access_token`;
+var userUrl = (endpoints) => `${endpoints.api}/user`;
+var installationsUrl = (endpoints) => `${endpoints.api}/user/installations?per_page=1`;
+var DEVICE_GRANT = "urn:ietf:params:oauth:grant-type:device_code";
+var SLOW_DOWN_SECONDS = 5;
+var LOGIN_TIMEOUT_MS = 1e4;
+var REFRESH_TIMEOUT_MS = 1e4;
+var RESTART = "Start the sign-in again.";
+var fail = (code, what, next) => {
+  throw new SourceError({ code, what, next });
+};
+var expired = () => fail("NEEDS_SIGN_IN", "The GitHub sign-in code expired before it was entered", RESTART);
+async function requestDeviceCode(input) {
+  const endpoints = input.endpoints ?? GITHUB_COM;
+  const form = input.scopes.length > 0 ? { client_id: input.clientId, scope: input.scopes.join(" ") } : { client_id: input.clientId };
+  const body = await postForm(input.fetch, deviceCodeUrl(endpoints), form, input.signal);
+  if (typeof body.error === "string") throw oauthError(body.error);
+  const deviceCode = text4(body.device_code);
+  const userCode = text4(body.user_code);
+  const verificationUri = text4(body.verification_uri);
+  if (!deviceCode || !userCode || !verificationUri || !isHttps(verificationUri)) {
+    fail("UNAVAILABLE", "GitHub returned an incomplete sign-in code", RESTART);
+  }
+  return {
+    deviceCode,
+    userCode,
+    verificationUri,
+    expiresAt: Date.now() + seconds(body.expires_in, 900) * 1e3,
+    interval: seconds(body.interval, 5)
+  };
+}
+async function pollAccessToken(input) {
+  let interval = input.interval;
+  for (; ; ) {
+    const remaining = input.expiresAt - Date.now();
+    if (remaining <= 0) throw expired();
+    await abortableSleep(Math.min(interval * 1e3, remaining), input.signal);
+    input.signal?.throwIfAborted();
+    if (Date.now() >= input.expiresAt) throw expired();
+    const body = await postForm(
+      input.fetch,
+      accessTokenUrl(input.endpoints ?? GITHUB_COM),
+      { client_id: input.clientId, device_code: input.deviceCode, grant_type: DEVICE_GRANT },
+      input.signal
+    );
+    const token = accessToken(body);
+    if (token) return token;
+    if (body.error === "authorization_pending") continue;
+    if (body.error === "slow_down") {
+      interval = Math.max(interval + SLOW_DOWN_SECONDS, seconds(body.interval, 0));
+      continue;
+    }
+    throw oauthError(typeof body.error === "string" ? body.error : void 0);
+  }
+}
+async function refreshAccessToken(input) {
+  const url2 = accessTokenUrl(input.endpoints ?? GITHUB_COM);
+  let body;
+  try {
+    const timeout = AbortSignal.timeout(REFRESH_TIMEOUT_MS);
+    const signal = input.signal ? AbortSignal.any([input.signal, timeout]) : timeout;
+    body = await postForm(input.fetch, url2, { client_id: input.clientId, grant_type: "refresh_token", refresh_token: input.refreshToken }, signal);
+  } catch (error2) {
+    if (!(error2 instanceof SourceError)) throw error2;
+    fail("UNAVAILABLE", `Could not renew the GitHub sign-in through ${new URL(url2).host}`, "Check your network, then try again.");
+  }
+  const token = accessToken(body);
+  if (token) return token;
+  fail("NEEDS_SIGN_IN", "GitHub rejected the saved sign-in", `Run /connect and choose ${input.service} to sign in again.`);
+}
+async function fetchInstallationCount(token, input) {
+  const timeout = AbortSignal.timeout(LOGIN_TIMEOUT_MS);
+  try {
+    const response = await input.fetch(installationsUrl(input.endpoints ?? GITHUB_COM), {
+      method: "GET",
+      headers: { Authorization: `Bearer ${token}`, Accept: "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28", "User-Agent": "github-plugin" },
+      redirect: "error",
+      signal: input.signal ? AbortSignal.any([input.signal, timeout]) : timeout
+    });
+    if (!response.ok) return void 0;
+    const count = (await response.json().catch(() => ({}))).total_count;
+    return typeof count === "number" && Number.isInteger(count) && count >= 0 ? count : void 0;
+  } catch {
+    input.signal?.throwIfAborted();
+    return void 0;
+  }
+}
+async function fetchLogin(token, input) {
+  const url2 = userUrl(input.endpoints ?? GITHUB_COM);
+  const timeout = AbortSignal.timeout(LOGIN_TIMEOUT_MS);
+  const signal = input.signal ? AbortSignal.any([input.signal, timeout]) : timeout;
+  let response;
+  try {
+    response = await input.fetch(url2, {
+      method: "GET",
+      headers: {
+        Authorization: `Bearer ${token}`,
+        Accept: "application/vnd.github+json",
+        "X-GitHub-Api-Version": "2022-11-28",
+        "User-Agent": "github-plugin"
+      },
+      redirect: "error",
+      signal
+    });
+  } catch (error2) {
+    input.signal?.throwIfAborted();
+    if (timeout.aborted || error2?.name === "TimeoutError") {
+      fail("UNAVAILABLE", "GitHub did not answer within 10 seconds while checking the token", "Try again.");
+    }
+    fail("UNAVAILABLE", `Could not reach ${new URL(url2).host} to check the token`, "Check your network, then try again.");
+  }
+  if (response.status === 401) fail("INPUT_INVALID", "GitHub rejected the token: it is invalid, expired or revoked", "Create a new token and try again.");
+  if (response.status === 403) fail("PERMISSION_DENIED", "GitHub refused the token (HTTP 403)", "Check that it is allowed for your account or organization, then try again.");
+  if (!response.ok) fail("UNAVAILABLE", `GitHub could not check the token (HTTP ${response.status})`, "Try again later.");
+  const login = text4((await response.json().catch(() => ({}))).login);
+  if (!login) fail("UNAVAILABLE", "GitHub accepted the token but did not return an account name", "Try again later.");
+  return login;
+}
+async function postForm(fetch2, url2, form, signal) {
+  let response;
+  try {
+    response = await fetch2(url2, {
+      method: "POST",
+      headers: { Accept: "application/json", "Content-Type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams(form).toString(),
+      redirect: "error",
+      ...signal ? { signal } : {}
+    });
+  } catch {
+    if (signal?.aborted && signal.reason?.name !== "TimeoutError") throw signal.reason;
+    fail("UNAVAILABLE", `Could not reach ${new URL(url2).host} to sign in`, "Check your network, then start the sign-in again.");
+  }
+  const body = await response.json().catch(() => void 0);
+  if (body && typeof body === "object" && !Array.isArray(body)) {
+    if (response.ok || typeof body.error === "string") return body;
+  }
+  fail("UNAVAILABLE", `GitHub returned an unexpected response (HTTP ${response.status})`, RESTART);
+}
+function accessToken(body) {
+  const token = text4(body.access_token);
+  if (!token) return void 0;
+  const refreshToken = text4(body.refresh_token);
+  const expiresIn = positive(body.expires_in);
+  const refreshTokenExpiresIn = positive(body.refresh_token_expires_in);
+  return {
+    accessToken: token,
+    scope: typeof body.scope === "string" ? body.scope : "",
+    ...refreshToken ? { refreshToken } : {},
+    ...expiresIn ? { expiresIn } : {},
+    ...refreshToken && refreshTokenExpiresIn ? { refreshTokenExpiresIn } : {}
+  };
+}
+function positive(value) {
+  return typeof value === "number" && Number.isFinite(value) && value > 0 ? value : void 0;
+}
+function oauthError(code) {
+  switch (code) {
+    case "expired_token":
+      return new SourceError({ code: "NEEDS_SIGN_IN", what: "The GitHub sign-in code expired before it was entered", next: RESTART });
+    case "access_denied":
+      return new SourceError({ code: "UNAVAILABLE", what: "Sign-in was cancelled on GitHub", next: RESTART });
+    case "incorrect_device_code":
+      return new SourceError({ code: "UNAVAILABLE", what: "GitHub did not recognise the sign-in code", next: RESTART });
+    case "device_flow_disabled":
+      return new SourceError({
+        code: "UNAVAILABLE",
+        what: "Device sign-in is turned off for this GitHub OAuth App",
+        next: "Enable Device Flow in the app settings, or use a fine-grained personal access token."
+      });
+    case "incorrect_client_credentials":
+      return new SourceError({
+        code: "UNAVAILABLE",
+        what: "GitHub does not recognise the OAuth client ID",
+        next: "Check the plugin option clientId, or use a fine-grained personal access token."
+      });
+    case "unsupported_grant_type":
+      return new SourceError({
+        code: "UNAVAILABLE",
+        what: "GitHub rejected the device sign-in request",
+        next: "Update the plugin, or use a fine-grained personal access token."
+      });
+    default:
+      return new SourceError({ code: "UNAVAILABLE", what: `GitHub sign-in failed${code && /^[a-z_]{1,64}$/.test(code) ? ` (${code})` : ""}`, next: RESTART });
+  }
+}
+function abortableSleep(ms, signal) {
+  return new Promise((resolve3, reject) => {
+    if (signal?.aborted) return reject(signal.reason);
+    const onAbort = () => {
+      clearTimeout(timer);
+      reject(signal?.reason);
+    };
+    const timer = setTimeout(() => {
+      signal?.removeEventListener("abort", onAbort);
+      resolve3();
+    }, ms);
+    signal?.addEventListener("abort", onAbort, { once: true });
+  });
+}
+function text4(value) {
+  return typeof value === "string" && value.length > 0 ? value : void 0;
+}
+function seconds(value, fallback) {
+  return typeof value === "number" && Number.isFinite(value) && value > 0 ? value : fallback;
+}
+function isHttps(value) {
+  try {
+    return new URL(value).protocol === "https:";
+  } catch {
+    return false;
+  }
+}
 
 // src/provider/github-app.ts
 function isAppToken(token, scope2) {
@@ -20872,568 +21096,132 @@ function permissionName(key) {
   return TOKEN_PERMISSIONS[key] ?? ORGANIZATION_PERMISSIONS[key] ?? key;
 }
 
-// src/provider/classify.ts
-var POST_READS = ["/markdown", "/markdown/raw"];
-function restKind(method, path) {
-  if (method === "GET" || method === "HEAD") return "read";
-  return method === "POST" && POST_READS.includes(path) ? "read" : "write";
+// src/provider/sign-in.ts
+var DEVICE_METHOD_ID = "github-device";
+var TOKEN_METHOD_ID = "github-token";
+var TOKEN_PATTERN = /^(github_pat_[A-Za-z0-9_]{20,255}|ghp_[A-Za-z0-9]{36,255})$/;
+var DEVICE_CODE_TIMEOUT_MS = 1e4;
+function isOwnMethod(id) {
+  return id === DEVICE_METHOD_ID || id === TOKEN_METHOD_ID;
 }
-function graphqlOperations(document) {
-  const tokens = tokenize(document);
-  if (!tokens) return void 0;
-  const operations = [];
-  let index = 0;
-  while (index < tokens.length) {
-    const token = tokens[index];
-    let type;
-    if (token === "{") type = "query";
-    else if (token === "query" || token === "mutation" || token === "subscription" || token === "fragment") {
-      type = token;
-      index++;
-    } else return void 0;
-    let depth = 0;
-    while (index < tokens.length && !(depth === 0 && tokens[index] === "{")) {
-      const next = tokens[index];
-      if (next === "(" || next === "[") depth++;
-      else if (next === ")" || next === "]") depth--;
-      else if (next === "{" || next === "}") {
-        if (depth === 0) return void 0;
+function signIn(input, stopped) {
+  const send2 = (url2, init) => fetch(url2, init);
+  const endpoints = input.endpoints;
+  const tokenPage = `${endpoints.web}/settings/personal-access-tokens/new?${new URLSearchParams({
+    name: "OpenCode GitHub",
+    description: "Used by the OpenCode GitHub plugin.",
+    ...Object.fromEntries(Object.keys(TOKEN_PERMISSIONS).map((key) => [key, "read"]))
+  })}`;
+  const service2 = input.service ?? "GitHub";
+  let devicePoll;
+  const appMetadata = async (token, signal) => {
+    if (!isAppToken(token.accessToken, token.scope)) return {};
+    const installations = await fetchInstallationCount(token.accessToken, { signal, fetch: send2, endpoints });
+    return {
+      githubApp: true,
+      ...installations !== void 0 ? { installations } : {},
+      ...token.refreshTokenExpiresIn ? { refreshExpires: Date.now() + token.refreshTokenExpiresIn * 1e3 } : {}
+    };
+  };
+  const deviceAuthorize = async (clientId) => {
+    const code = await requestDeviceCode({
+      clientId,
+      scopes: input.scopes,
+      signal: AbortSignal.any([stopped, AbortSignal.timeout(DEVICE_CODE_TIMEOUT_MS)]),
+      fetch: send2,
+      endpoints
+    });
+    devicePoll?.abort();
+    const poll = new AbortController();
+    devicePoll = poll;
+    const signal = AbortSignal.any([stopped, poll.signal]);
+    const callback = (async () => {
+      const token = await pollAccessToken({
+        clientId,
+        deviceCode: code.deviceCode,
+        interval: code.interval,
+        expiresAt: code.expiresAt,
+        signal,
+        fetch: send2,
+        endpoints
+      });
+      const login = await fetchLogin(token.accessToken, { signal, fetch: send2, endpoints });
+      return oauthCredential(DEVICE_METHOD_ID, token.accessToken, {
+        refresh: token.refreshToken ?? "",
+        expires: token.expiresIn ? Date.now() + token.expiresIn * 1e3 : 0,
+        metadata: { tokenType: "Bearer", scope: token.scope, login, ...await appMetadata(token, signal) }
+      });
+    })();
+    callback.catch(() => void 0);
+    return {
+      url: code.verificationUri,
+      instructions: `Enter code ${code.userCode} on GitHub to finish signing in.`,
+      expiresAt: code.expiresAt,
+      mode: "auto",
+      callback
+    };
+  };
+  const tokenAuthorize = async () => ({
+    url: tokenPage,
+    instructions: `Create a fine-grained token for the repositories you want, with read access to ${Object.values(TOKEN_PERMISSIONS).join(", ")} (the page fills these in), then paste it here.`,
+    mode: "code",
+    callback: async (code) => {
+      const token = code.trim();
+      if (!TOKEN_PATTERN.test(token)) {
+        throw new SourceError({ code: "INPUT_INVALID", what: "That does not look like a GitHub personal access token", next: "Paste a token that starts with github_pat_ or ghp_." });
       }
-      if (depth < 0) return void 0;
-      index++;
+      const login = await fetchLogin(token, { signal: stopped, fetch: send2, endpoints });
+      return oauthCredential(TOKEN_METHOD_ID, token, { refresh: "", expires: 0, metadata: { tokenType: "Bearer", login } });
     }
-    if (tokens[index] !== "{") return void 0;
-    const selection = readSelection(tokens, index);
-    if (!selection) return void 0;
-    index = selection.end;
-    if (type !== "fragment") operations.push({ type, fields: selection.fields });
-  }
-  return operations;
-}
-function graphqlKind(document) {
-  const operations = graphqlOperations(document);
-  return operations?.length === 1 && operations[0].type === "query" ? "read" : "write";
-}
-function readSelection(tokens, start) {
-  const fields = [];
-  let braces = 0;
-  let parens = 0;
-  for (let index = start; index < tokens.length; index++) {
-    const token = tokens[index];
-    if (token === "(") parens++;
-    else if (token === ")") parens--;
-    else if (token === "{") braces++;
-    else if (token === "}") {
-      braces--;
-      if (braces === 0 && parens === 0) return { end: index + 1, fields };
-    } else if (braces === 1 && parens === 0 && isRootField(tokens, index)) fields.push(token);
-    if (braces < 0 || parens < 0) return void 0;
-  }
-  return void 0;
-}
-function isRootField(tokens, index) {
-  if (!/^[_A-Za-z]/.test(tokens[index])) return false;
-  const previous = tokens[index - 1];
-  if (previous === "..." || previous === "@" || previous === "$") return false;
-  if (previous === "on" && tokens[index - 2] === "...") return false;
-  return tokens[index + 1] !== ":";
-}
-function tokenize(document) {
-  const tokens = [];
-  let index = 0;
-  while (index < document.length) {
-    const char = document[index];
-    if (char === "#") {
-      while (index < document.length && document[index] !== "\n" && document[index] !== "\r") index++;
-    } else if (/[\s,﻿]/.test(char)) {
-      index++;
-    } else if (document.startsWith('"""', index)) {
-      const end = blockStringEnd(document, index + 3);
-      if (end === -1) return void 0;
-      index = end;
-    } else if (char === '"') {
-      const end = stringEnd(document, index + 1);
-      if (end === -1) return void 0;
-      index = end;
-    } else if (document.startsWith("...", index)) {
-      tokens.push("...");
-      index += 3;
-    } else if ("{}()[]:=@!$&|".includes(char)) {
-      tokens.push(char);
-      index++;
-    } else if (/[_A-Za-z]/.test(char)) {
-      const match = /^[_A-Za-z][_0-9A-Za-z]*/.exec(document.slice(index));
-      tokens.push(match[0]);
-      index += match[0].length;
-    } else if (/[-0-9]/.test(char)) {
-      const match = /^-?[0-9]+(\.[0-9]+)?([eE][+-]?[0-9]+)?/.exec(document.slice(index));
-      if (!match) return void 0;
-      index += match[0].length;
-    } else {
-      return void 0;
-    }
-  }
-  return tokens;
-}
-function stringEnd(document, from) {
-  for (let index = from; index < document.length; index++) {
-    const char = document[index];
-    if (char === "\\") index++;
-    else if (char === '"') return index + 1;
-    else if (char === "\n" || char === "\r") return -1;
-  }
-  return -1;
-}
-function blockStringEnd(document, from) {
-  for (let index = from; index < document.length; index++) {
-    if (document.startsWith('\\"""', index)) index += 3;
-    else if (document.startsWith('"""', index)) return index + 3;
-  }
-  return -1;
-}
-
-// src/provider/api.ts
-var API_VERSION = "2022-11-28";
-var MAX_INLINE_BYTES = 1e5;
-var MAX_READ_BYTES = 10 * 1024 * 1024;
-var MAX_UPLOAD_BYTES = 100 * 1024 * 1024;
-var MAX_DOWNLOAD_BYTES = 2 * 1024 * 1024 * 1024;
-var MAX_REDIRECTS = 5;
-var DEFAULT_MAX_PAGES = 10;
-var DEFAULT_MAX_ITEMS = 1e3;
-var REDIRECTS = /* @__PURE__ */ new Set([301, 302, 303, 307, 308]);
-var TRUST2 = "untrusted";
-var ACCEPT = {
-  json: "application/vnd.github+json",
-  diff: "application/vnd.github.diff",
-  patch: "application/vnd.github.patch",
-  raw: "application/vnd.github.raw+json",
-  "octet-stream": "application/octet-stream"
-};
-var METHODS = ["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE"];
-function invalid(what, next) {
-  return new SourceError({ code: "INPUT_INVALID", what, next });
-}
-var PLAIN = /^[A-Za-z0-9\-._~!$&'()*+,;=:@]$/;
-var URL_ENCODED = /[^!-~]|["<>`{}^]/gu;
-function decodedFully(path) {
-  let current2 = path;
-  for (let round = 0; round < 8; round++) {
-    const next = current2.replace(/%[0-9A-Fa-f]{2}/g, (hex3) => String.fromCharCode(Number.parseInt(hex3.slice(1), 16)));
-    if (next === current2) return current2;
-    current2 = next;
-  }
-  return void 0;
-}
-function restTarget(input, endpoints) {
-  const split = input.path.indexOf("?");
-  const rawPath = split === -1 ? input.path : input.path.slice(0, split);
-  const rawQuery = split === -1 ? "" : input.path.slice(split + 1);
-  const wrong = (why) => invalid(`The path ${JSON.stringify(input.path.slice(0, 200))} ${why}`, "Pass a relative API path such as /repos/OWNER/REPO/pulls.");
-  if (!rawPath.startsWith("/") || rawPath.startsWith("//")) throw wrong("must start with a single /");
-  if (new RegExp("[\\s\\\\#%]|\\p{Cc}", "u").test(rawPath.replace(/%[0-9A-Fa-f]{2}/g, ""))) throw wrong("has characters a path cannot have");
-  const decoded = decodedFully(rawPath);
-  if (decoded === void 0 || decoded.split(/[/\\]/).some((segment) => segment === "." || segment === "..")) throw wrong("has a . or .. segment");
-  let path;
-  try {
-    path = rawPath.replace(/%[0-9A-Fa-f]{2}/g, (hex3) => {
-      const char = String.fromCharCode(Number.parseInt(hex3.slice(1), 16));
-      if (PLAIN.test(char)) throw wrong(`percent-encodes ${JSON.stringify(char)}; write it as itself`);
-      return hex3.toUpperCase();
-    }).replace(URL_ENCODED, (char) => encodeURIComponent(char));
-  } catch (error2) {
-    if (error2 instanceof SourceError) throw error2;
-    throw wrong("has characters a path cannot have");
-  }
-  if (/^\/graphql\/?$/i.test(path)) {
-    throw invalid("GraphQL calls do not go through method and path", "Pass { graphql: { query, variables } } instead.");
-  }
-  const base2 = new URL(input.upload ? endpoints.uploads : endpoints.api);
-  const basePath = base2.pathname.replace(/\/$/, "");
-  const url2 = new URL(`${base2.origin}${basePath}${path}`);
-  if (url2.origin !== base2.origin || url2.pathname !== `${basePath}${path}`) throw wrong("is not sent as written");
-  for (const [key, value] of new URLSearchParams(rawQuery)) url2.searchParams.append(key, value);
-  for (const [key, value] of Object.entries(input.query ?? {})) {
-    for (const item2 of Array.isArray(value) ? value : [value]) url2.searchParams.append(key, String(item2));
-  }
-  return { url: url2, path };
-}
-function onApiBase(url2, endpoints) {
-  const base2 = new URL(endpoints.api);
-  const basePath = base2.pathname.replace(/\/$/, "");
-  return url2.origin === base2.origin && (url2.pathname === basePath || url2.pathname.startsWith(`${basePath}/`));
-}
-function apiTarget(next, method, endpoints) {
-  if (!onApiBase(next, endpoints)) return void 0;
-  const basePath = new URL(endpoints.api).pathname.replace(/\/$/, "");
-  return restTarget({ method, path: `${next.pathname.slice(basePath.length) || "/"}${next.search}` }, endpoints);
-}
-async function projectPath(root, path) {
-  const realRoot = await realpath(root);
-  const absolute = resolve2(realRoot, path);
-  let existing = absolute;
-  while (!await stat(existing).then(() => true, () => false)) existing = dirname2(existing);
-  const real = join2(await realpath(existing), relative(existing, absolute));
-  const inside = relative(realRoot, real);
-  if (inside === "" || inside.startsWith(`..${sep}`) || inside === ".." || isAbsolute(inside)) {
-    throw invalid(`The file ${JSON.stringify(path)} is outside the project`, "Use a path inside the project folder.");
-  }
-  return { absolute: real, relative: inside.split(sep).join("/") };
-}
-function describeCall(input, endpoints) {
-  if ("graphql" in input) return { kind: graphqlKind(input.graphql.query) };
-  const target = restTarget(input, endpoints);
-  return { kind: input.upload ? "write" : restKind(input.method, target.path) };
-}
-async function callRest(input, target, deps) {
-  const accept = ACCEPT[input.accept ?? (input.download ? "octet-stream" : "json")];
-  let body;
-  const headers = { Accept: accept };
-  if (input.upload) {
-    const file3 = await projectPath(deps.root, input.upload.path);
-    const size = (await stat(file3.absolute)).size;
-    if (size > MAX_UPLOAD_BYTES) {
-      throw new SourceError({ code: "TOO_LARGE", what: `The file ${file3.relative} is ${size} bytes`, next: `Upload files up to ${MAX_UPLOAD_BYTES} bytes.` });
-    }
-    body = new Uint8Array(await readFile(file3.absolute));
-    headers["Content-Type"] = input.upload.contentType;
-  } else if (input.body !== void 0) {
-    body = JSON.stringify(input.body);
-    headers["Content-Type"] = "application/json";
-  }
-  if (input.download) {
-    const overwrite = input.download.overwrite === true;
-    const file3 = await downloadTarget(deps.root, input.download.path, overwrite);
-    const response2 = await send(target.url, { method: input.method, headers, body }, deps, { follow: "storage", what: `the request for ${target.path}` });
-    if (!response2.ok) return finish(response2, await readBody(response2, input.method, deps.maxReadBytes), deps, target.path);
-    const saved = await save(response2, file3, { overwrite, maxBytes: deps.maxDownloadBytes ?? MAX_DOWNLOAD_BYTES });
-    return { ...base(response2), download: saved, truncated: false, trust: TRUST2 };
-  }
-  const follow = input.method === "GET" || input.method === "HEAD" ? "api" : "never";
-  const response = await send(target.url, { method: input.method, headers, body }, deps, { follow, what: `${input.method} ${target.path}` });
-  const first = await readBody(response, input.method, deps.maxReadBytes);
-  if (!input.paginate || input.method !== "GET" || !response.ok) return finish(response, first, deps, target.path);
-  const maxPages = input.maxPages ?? DEFAULT_MAX_PAGES;
-  const maxItems = input.maxItems ?? DEFAULT_MAX_ITEMS;
-  let data = first.data;
-  let pages = 1;
-  let last = response;
-  let next = nextLink(response, deps.endpoints);
-  while (next && pages < maxPages && itemCount(data) < maxItems) {
-    const page = await send(next.url, { method: "GET", headers }, deps, { follow: "api", what: `page ${pages + 1} of ${target.path}` });
-    const read = await readBody(page, "GET", deps.maxReadBytes);
-    if (!page.ok) return finish(page, read, deps, target.path);
-    const joined = join_(data, read.data);
-    if (joined === void 0) break;
-    data = joined;
-    pages++;
-    last = page;
-    next = nextLink(page, deps.endpoints);
-  }
-  const capped = capItems(data, maxItems);
-  const output = finish(last, { ...first, data: capped.data }, deps, target.path);
-  return { ...output, pagination: { pages, items: itemCount(capped.data), more: next !== void 0 || capped.dropped } };
-}
-async function callGraphql(input, deps) {
-  const body = JSON.stringify({ query: input.graphql.query, ...input.graphql.variables ? { variables: input.graphql.variables } : {} });
-  const response = await send(new URL(deps.endpoints.graphql), { method: "POST", headers: { Accept: ACCEPT.json, "Content-Type": "application/json" }, body }, deps, {
-    follow: "never",
-    what: "the GraphQL request"
   });
-  const output = finish(response, await readBody(response, "POST", deps.maxReadBytes), deps);
-  const errors = output.data?.errors;
-  return Array.isArray(errors) && errors.length > 0 ? { ...output, ok: false } : output;
-}
-async function send(url2, init, deps, policy) {
-  const trusted = /* @__PURE__ */ new Set([new URL(deps.endpoints.api).origin, new URL(deps.endpoints.uploads).origin, new URL(deps.endpoints.graphql).origin]);
-  let current2 = url2;
-  const { method, body, headers } = init;
-  for (let hop = 0; ; hop++) {
-    const auth = trusted.has(current2.origin) ? { Authorization: `Bearer ${deps.token}`, "X-GitHub-Api-Version": API_VERSION } : {};
-    let response;
-    try {
-      response = await deps.fetch(current2.href, {
-        method,
-        headers: { "User-Agent": "github-plugin", ...headers, ...auth },
-        ...body !== void 0 ? { body } : {},
-        redirect: "manual",
-        ...deps.signal ? { signal: deps.signal } : {}
-      });
-    } catch {
-      deps.signal?.throwIfAborted();
-      throw new SourceError({ code: "UNAVAILABLE", what: `Could not reach ${current2.host}`, next: "Check your network, then try again." });
+  const deviceRefresh = async (clientId, credential) => {
+    if (!credential.refresh || !credential.expires) return credential;
+    const metadata = credential.metadata ?? {};
+    if (metadata.refreshExpires !== void 0 && metadata.refreshExpires <= Date.now()) {
+      throw new SourceError({ code: "NEEDS_SIGN_IN", what: "GitHub rejected the saved sign-in", next: `Run /connect and choose ${service2} to sign in again.` });
     }
-    const location = response.headers.get("location");
-    if (!REDIRECTS.has(response.status) || !location) return response;
-    await response.body?.cancel().catch(() => void 0);
-    const next = new URL(location, current2);
-    if (policy.follow === "never") throw redirected(policy.what, next, quietly(() => apiTarget(next, method, deps.endpoints)));
-    const onApi = next.protocol === "https:" ? apiTarget(next, method, deps.endpoints) : void 0;
-    if (hop >= MAX_REDIRECTS) throw new SourceError({ code: "UNAVAILABLE", what: `GitHub redirected more than ${MAX_REDIRECTS} times`, next: "Try again later." });
-    if (next.protocol !== "https:") throw invalid("GitHub redirected to a non-HTTPS address", "Try again later.");
-    if (onApi) current2 = onApi.url;
-    else if (policy.follow === "storage") current2 = next;
-    else {
-      throw new SourceError({
-        code: "PERMISSION_DENIED",
-        what: `GitHub redirected the request outside its API, to ${next.host}, and this call follows redirects only within the API`,
-        next: offHostStep(deps)
-      });
-    }
-  }
-}
-function offHostStep(deps) {
-  return deps.enterprise ? "Pass download: { path } to save the response; a download follows GitHub's storage redirects, without the token." : "For job logs, call the get_job_logs method with return_content: true; for other files, pass download: { path }, which follows GitHub's storage redirects without the token.";
-}
-var quietly = (make) => {
-  try {
-    return make();
-  } catch {
-    return void 0;
-  }
-};
-function redirected(what, next, onApi) {
-  if (!onApi) {
-    return invalid(`GitHub answered ${what} with a redirect outside its API, to ${next.host}, and a change never follows a redirect`, "Check the path; the api method sends changes only to GitHub's API.");
-  }
-  const path = `${onApi.path}${onApi.url.search}`;
-  return invalid(`GitHub answered ${what} with a redirect to ${path}, and a change never follows a redirect`, `Call api again with path ${path}, so the change is checked for that path.`);
-}
-async function readBody(response, method, maxBytes) {
-  const contentType = response.headers.get("content-type")?.split(";")[0]?.trim() || void 0;
-  if (method === "HEAD" || response.status === 204 || !response.body) {
-    await response.body?.cancel().catch(() => void 0);
-    return { truncated: false, ...contentType ? { contentType } : {} };
-  }
-  const { bytes, truncated } = await readCapped(response, maxBytes ?? MAX_READ_BYTES);
-  const text6 = () => new TextDecoder().decode(bytes);
-  if (contentType && /json/i.test(contentType)) {
-    try {
-      return { data: JSON.parse(text6()), contentType, truncated };
-    } catch {
-      return { data: text6(), contentType, truncated: true };
-    }
-  }
-  if (!contentType || /^text\/|diff|patch|xml|yaml/i.test(contentType)) return { data: text6(), ...contentType ? { contentType } : {}, truncated };
-  return { contentType, truncated, binary: bytes.byteLength };
-}
-async function readCapped(response, limit) {
-  const reader = response.body.getReader();
-  const chunks = [];
-  let size = 0;
-  let truncated = false;
-  while (true) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    if (size + value.byteLength > limit) {
-      chunks.push(value.subarray(0, limit - size));
-      size = limit;
-      truncated = true;
-      await reader.cancel().catch(() => void 0);
-      break;
-    }
-    chunks.push(value);
-    size += value.byteLength;
-  }
-  const bytes = new Uint8Array(size);
-  let offset = 0;
-  for (const chunk of chunks) {
-    bytes.set(chunk, offset);
-    offset += chunk.byteLength;
-  }
-  return { bytes, truncated };
-}
-var fileExists = (file3) => invalid(`The file ${file3.relative} already exists`, "Choose another path, or pass download.overwrite: true.");
-async function downloadTarget(root, path, overwrite) {
-  const file3 = await projectPath(root, path);
-  if (!overwrite && await stat(file3.absolute).then(() => true, () => false)) throw fileExists(file3);
-  return file3;
-}
-var tooLarge = (limit) => new SourceError({ code: "TOO_LARGE", what: `The download is over ${limit} bytes`, next: "Narrow the request, or download it outside OpenCode." });
-async function save(response, file3, options) {
-  const declared2 = Number(response.headers.get("content-length"));
-  if (Number.isFinite(declared2) && declared2 > options.maxBytes) {
-    await response.body?.cancel().catch(() => void 0);
-    throw tooLarge(options.maxBytes);
-  }
-  await mkdir(dirname2(file3.absolute), { recursive: true });
-  const temporary = join2(dirname2(file3.absolute), `.${basename(file3.absolute)}.${process.pid}.${Date.now()}.part`);
-  const hash2 = createHash6("sha256");
-  const handle = await open2(temporary, "wx");
-  let bytes = 0;
-  try {
-    if (response.body) {
-      for await (const chunk of response.body) {
-        bytes += chunk.byteLength;
-        if (bytes > options.maxBytes) throw tooLarge(options.maxBytes);
-        hash2.update(chunk);
-        await handle.write(chunk);
+    const token = await refreshAccessToken({ clientId, refreshToken: credential.refresh, service: service2, signal: stopped, fetch: send2, endpoints });
+    return oauthCredential(DEVICE_METHOD_ID, token.accessToken, {
+      refresh: token.refreshToken ?? "",
+      expires: token.expiresIn ? Date.now() + token.expiresIn * 1e3 : 0,
+      metadata: {
+        ...metadata,
+        scope: token.scope,
+        ...token.refreshTokenExpiresIn ? { refreshExpires: Date.now() + token.refreshTokenExpiresIn * 1e3 } : {}
       }
-    }
-    await handle.close();
-    if (options.overwrite) await rename(temporary, file3.absolute);
-    else {
-      await link(temporary, file3.absolute).catch((error2) => {
-        throw error2.code === "EEXIST" ? fileExists(file3) : error2;
-      });
-      await rm(temporary, { force: true });
-    }
-  } catch (error2) {
-    await handle.close().catch(() => void 0);
-    await rm(temporary, { force: true });
-    throw error2;
-  }
-  return { path: file3.relative, bytes, sha256: hash2.digest("hex") };
-}
-function base(response) {
-  const limit = Number(response.headers.get("x-ratelimit-limit"));
-  const remaining = Number(response.headers.get("x-ratelimit-remaining"));
-  const reset = Number(response.headers.get("x-ratelimit-reset"));
-  const rateLimit = response.headers.has("x-ratelimit-remaining") && Number.isFinite(limit) && Number.isFinite(remaining) && Number.isFinite(reset) ? { limit, remaining, resetAt: new Date(reset * 1e3).toISOString() } : void 0;
-  return { ok: response.ok, status: response.status, ...rateLimit ? { rateLimit } : {} };
-}
-function finish(response, body, deps, path) {
-  const output = { ...base(response), ...body.contentType ? { contentType: body.contentType } : {}, truncated: body.truncated, trust: TRUST2 };
-  const nextStep = failureStep(response, deps, body.data, path);
-  if (body.binary !== void 0) {
-    const save2 = "pass download: { path } to save it";
-    return { ...output, truncated: false, nextStep: nextStep ?? `The response is ${body.binary} bytes of ${body.contentType}; ${save2}.` };
-  }
-  if (body.data === void 0) return { ...output, ...nextStep ? { nextStep } : {} };
-  const inline = deps.maxInlineBytes ?? MAX_INLINE_BYTES;
-  const capped = capInline(body.data, inline);
-  const truncated = output.truncated || capped.truncated;
+    });
+  };
+  const label = (credential) => {
+    const login = credential.metadata?.login;
+    return typeof login === "string" ? login : void 0;
+  };
   return {
-    ...output,
-    data: capped.data,
-    truncated,
-    ...nextStep ? { nextStep } : truncated ? { nextStep: `The result was cut at ${inline === MAX_INLINE_BYTES ? "100,000" : inline.toLocaleString("en-US")} bytes. Narrow it with query parameters such as per_page${deps.enterprise ? "" : ", or read one file with mcp:get_file_contents"}.` } : {}
+    attach(editor, id) {
+      const clientId = input.clientId;
+      if (clientId) {
+        editor.method.update({
+          integrationID: id,
+          method: { id: DEVICE_METHOD_ID, type: "oauth", label: "Sign in with GitHub" },
+          authorize: () => deviceAuthorize(clientId),
+          refresh: (credential) => deviceRefresh(clientId, credential),
+          label
+        });
+      }
+      editor.method.update({
+        integrationID: id,
+        method: { id: TOKEN_METHOD_ID, type: "oauth", label: "Use a fine-grained personal access token" },
+        authorize: tokenAuthorize,
+        label
+      });
+    }
   };
 }
-function failureStep(response, deps, data, path) {
-  if (response.ok) return void 0;
-  if (response.status === 401) return `GitHub rejected the saved sign-in. Run /connect and choose ${deps.service} to sign in again.`;
-  if (response.headers.get("x-ratelimit-remaining") === "0") {
-    const reset = Number(response.headers.get("x-ratelimit-reset"));
-    return `The rate limit is used up. Try again after ${Number.isFinite(reset) ? new Date(reset * 1e3).toISOString() : "the reset time"}.`;
-  }
-  const message2 = data?.message;
-  const said = (pattern) => typeof message2 === "string" && pattern.test(message2);
-  if ((response.status === 403 || response.status === 429) && (response.headers.has("retry-after") || said(/secondary rate limit/i))) {
-    const wait = Number(response.headers.get("retry-after"));
-    return `GitHub's secondary rate limit stopped this call. Wait ${Number.isFinite(wait) && wait > 0 ? `${wait} seconds` : "a minute"}, then try again, and make fewer calls at once.`;
-  }
-  const sso = response.headers.get("x-github-sso");
-  if (response.status === 403 && sso) {
-    const url2 = ssoUrl(sso, deps.endpoints);
-    return `The organization requires SAML single sign-on for this sign-in. ${url2 ? `Open ${url2} to authorize it` : "Authorize it for the organization on GitHub"}, then try again.`;
-  }
-  const app = isAppToken(deps.token);
-  const owner = ownerOf(path);
-  if (response.status === 403 && (said(/not accessible by integration/i) || app && response.headers.has("x-accepted-github-permissions"))) {
-    const needed = acceptedPermissions(response.headers.get("x-accepted-github-permissions"));
-    const what = needed.length > 0 ? `the permission ${needed.join(" or ")}` : "a permission this endpoint needs";
-    return `The GitHub App you signed in with lacks ${what}, or is not installed on ${owner ?? "that account or organization"}. ${installStep(deps.endpoints, deps.appSlug)}, or ask its owner to add the permission.`;
-  }
-  const accepted = scopes(response.headers.get("x-accepted-oauth-scopes"));
-  const granted = scopes(response.headers.get("x-oauth-scopes"));
-  if (response.status === 403 && !app && accepted.length > 0 && !accepted.some((scope2) => granted.includes(scope2))) {
-    const scope2 = accepted.join(" or ");
-    return deps.deviceSignIn ? `The sign-in lacks the scope ${scope2}. Add it to the plugin option scopes, then run /connect and choose ${deps.service} to sign in again.` : `The token lacks the scope ${scope2}. Create a token with it on GitHub (Settings, Developer settings, Personal access tokens), then run /connect and choose ${deps.service} to replace it.`;
-  }
-  if (response.status === 403 && typeof message2 === "string" && /not accessible by personal access token/i.test(message2)) {
-    const needed = acceptedPermissions(response.headers.get("x-accepted-github-permissions"));
-    const what = needed.length > 0 ? `the fine-grained permission ${needed.join(" or ")}` : "a fine-grained permission this endpoint needs";
-    const instead = deps.deviceSignIn ? `, or run /connect, choose ${deps.service} and sign in with GitHub instead of a token` : "";
-    return `The token lacks ${what}. Add it to the token on GitHub (Settings, Developer settings, Personal access tokens)${instead}.`;
-  }
-  if (response.status === 404 && app) {
-    return `GitHub answers 404 for a wrong path, for one the account cannot see, and for a repository the GitHub App you signed in with is not installed on. Check the path; if it is right, the App may not be installed on ${owner ?? "that account or organization"}: ${installStep(deps.endpoints, deps.appSlug).replace(/^I/, "i")}.`;
-  }
-  if (response.status === 404) return `GitHub answers 404 for a wrong path and for one the account cannot see on ${new URL(deps.endpoints.api).host}. Check the path and the account's access.`;
-  return void 0;
-}
-function ssoUrl(header, endpoints) {
-  const url2 = URL.parse(/url=(\S+)/.exec(header)?.[1] ?? "");
-  return url2 && url2.protocol === "https:" && url2.host === new URL(endpoints.web).host ? url2.href : void 0;
-}
-function acceptedPermissions(header) {
-  return (header ?? "").split(/[;,]/).map((part) => part.trim()).filter((part) => /^[a-z_]+=[a-z]+$/.test(part)).map((part) => {
-    const [key, level] = part.split("=");
-    return `${permissionName(key)} (${level})`;
-  });
-}
-function scopes(header) {
-  return (header ?? "").split(",").map((scope2) => scope2.trim()).filter(Boolean);
-}
-function nextLink(response, endpoints) {
-  const link2 = response.headers.get("link");
-  const match = link2 && /<([^>]+)>\s*;\s*rel="next"/.exec(link2);
-  if (!match) return void 0;
-  const url2 = URL.parse(match[1]);
-  return url2 ? quietly(() => apiTarget(url2, "GET", endpoints)) : void 0;
-}
-function listOf(value) {
-  if (Array.isArray(value)) return { items: value };
-  if (value && typeof value === "object") {
-    const arrays = Object.entries(value).filter(([, item2]) => Array.isArray(item2));
-    if (arrays.length === 1) return { key: arrays[0][0], items: arrays[0][1] };
-  }
-  return void 0;
-}
-function join_(previous, page) {
-  const left = listOf(previous);
-  const right = listOf(page);
-  if (!left || !right || left.key !== right.key) return void 0;
-  const items = [...left.items, ...right.items];
-  return left.key === void 0 ? items : { ...previous, [left.key]: items };
-}
-function itemCount(value) {
-  return listOf(value)?.items.length ?? 0;
-}
-function capItems(value, max) {
-  const list3 = listOf(value);
-  if (!list3 || list3.items.length <= max) return { data: value, dropped: false };
-  const items = list3.items.slice(0, max);
-  return { data: list3.key === void 0 ? items : { ...value, [list3.key]: items }, dropped: true };
-}
-function capInline(value, max) {
-  const size = (item2) => Buffer.byteLength(typeof item2 === "string" ? item2 : JSON.stringify(item2) ?? "");
-  if (size(value) <= max) return { data: value, truncated: false };
-  if (typeof value === "string") return { data: Buffer.from(value).subarray(0, max).toString("utf8"), truncated: true };
-  const list3 = listOf(value);
-  if (list3) {
-    const kept = [];
-    let used = list3.key === void 0 ? 2 : size({ ...value, [list3.key]: [] });
-    for (const item2 of list3.items) {
-      used += size(item2) + 1;
-      if (used > max) break;
-      kept.push(item2);
-    }
-    return { data: list3.key === void 0 ? kept : { ...value, [list3.key]: kept }, truncated: true };
-  }
-  return { data: Buffer.from(JSON.stringify(value)).subarray(0, max).toString("utf8"), truncated: true };
-}
-
-// src/provider/endpoints.ts
-var GITHUB_COM = {
-  web: "https://github.com",
-  api: "https://api.github.com",
-  graphql: "https://api.github.com/graphql",
-  uploads: "https://uploads.github.com"
-};
-function endpointsFor(host2) {
-  if (host2 === void 0) return GITHUB_COM;
-  const web = `https://${host2}`;
-  return { web, api: `${web}/api/v3`, graphql: `${web}/api/graphql`, uploads: `${web}/api/uploads` };
-}
-var MCP_URL = "https://api.githubcopilot.com/mcp/";
-function mcpServerUrl() {
-  return MCP_URL;
+function oauthCredential(methodID, access, rest) {
+  return { type: "oauth", methodID, access, ...rest };
 }
 
 // src/provider/events.ts
-import { createHash as createHash7 } from "node:crypto";
+import { createHash as createHash6 } from "node:crypto";
 var SOURCE2 = "github";
 var PACKAGE = "@we-the-rebel-alliance/github-plugin";
 var PLUGIN = "github";
@@ -21463,27 +21251,27 @@ var STREAM_IDS = {
   n: "github:notifications"
 };
 var ORDER_KEY_LENGTH = 11;
-var orderKey = (id) => createHash7("sha256").update(id).digest("base64url").slice(0, ORDER_KEY_LENGTH);
+var orderKey = (id) => createHash6("sha256").update(id).digest("base64url").slice(0, ORDER_KEY_LENGTH);
 var notificationKey = (id) => /^\d{1,20}$/.test(id) ? id : orderKey(id);
 var record3 = (value) => typeof value === "object" && value !== null && !Array.isArray(value);
-var text4 = (value) => typeof value === "string" && value.trim() !== "" ? value.trim() : void 0;
+var text5 = (value) => typeof value === "string" && value.trim() !== "" ? value.trim() : void 0;
 var order = (a, b) => a < b ? -1 : a > b ? 1 : 0;
 var compare = (a, b) => a.t - b.t || order(a.i, b.i) || (a.id !== void 0 && b.id !== void 0 ? order(a.id, b.id) : 0);
 var time3 = (value) => {
-  const at = text4(value);
+  const at = text5(value);
   const parsed = at === void 0 ? Number.NaN : Date.parse(at);
   return Number.isFinite(parsed) ? parsed : void 0;
 };
 var isoSeconds = (at) => `${new Date(Math.floor(at / 1e3) * 1e3).toISOString().slice(0, 19)}Z`;
-var fail = (code, what, next) => {
+var fail2 = (code, what, next) => {
   throw new SourceError({ code, what, next });
 };
 var ownerOf2 = (login, host2) => host2 === void 0 ? { id: `github:${login}`, label: login } : { id: `github:${login}@${host2.toLowerCase()}`, label: `${login} (${host2.toLowerCase()})` };
 var loginOf = (login) => login.toLowerCase();
-var signIn = (service2) => fail("NEEDS_SIGN_IN", "GitHub rejected the saved sign-in", `Run /connect and choose ${service2} to sign in again.`);
+var signIn2 = (service2) => fail2("NEEDS_SIGN_IN", "GitHub rejected the saved sign-in", `Run /connect and choose ${service2} to sign in again.`);
 var requiresSignIn = (get, service2) => async (...args) => {
   const output = await get(...args);
-  if (output.status === 401) signIn(service2);
+  if (output.status === 401) signIn2(service2);
   return output;
 };
 function loginOfAnswer(value) {
@@ -21496,23 +21284,23 @@ function loginOfAnswer(value) {
     }
   }
   const user = record3(data) && record3(data["user"]) ? data["user"] : data;
-  const login = record3(user) ? text4(user["login"]) : void 0;
+  const login = record3(user) ? text5(user["login"]) : void 0;
   return login && LOGIN.test(login) ? login : void 0;
 }
 var actor = (role, user) => {
-  const login = record3(user) ? text4(user["login"]) : void 0;
+  const login = record3(user) ? text5(user["login"]) : void 0;
   return login ? [{ role, id: `github:${login}` }] : [];
 };
 function issueItem(raw, account) {
   if (!record3(raw)) return void 0;
   const at = time3(raw["updated_at"]);
-  const repo = text4(raw["repository_url"])?.replace(/^.*\/repos\//, "");
+  const repo = text5(raw["repository_url"])?.replace(/^.*\/repos\//, "");
   const number3 = raw["number"];
-  if (at === void 0 || !repo || typeof number3 !== "number" || !text4(raw["html_url"])) return void 0;
+  if (at === void 0 || !repo || typeof number3 !== "number" || !text5(raw["html_url"])) return void 0;
   const pr = record3(raw["pull_request"]);
-  const merged = pr && text4(raw["pull_request"]["merged_at"]) !== void 0;
+  const merged = pr && text5(raw["pull_request"]["merged_at"]) !== void 0;
   const assignees = Array.isArray(raw["assignees"]) ? raw["assignees"] : [];
-  const labels = Array.isArray(raw["labels"]) ? raw["labels"].flatMap((label) => record3(label) && text4(label["name"]) ? [text4(label["name"])] : []) : [];
+  const labels = Array.isArray(raw["labels"]) ? raw["labels"].flatMap((label) => record3(label) && text5(label["name"]) ? [text5(label["name"])] : []) : [];
   const id = `${repo}#${number3}`;
   const event = makeEvent({
     source: SOURCE2,
@@ -21523,23 +21311,23 @@ function issueItem(raw, account) {
     occurred_at: at,
     thread: `github:${id}`,
     actors: [...actor("author", raw["user"]), ...assignees.flatMap((user) => actor("assignee", user))],
-    title: `${id}: ${text4(raw["title"]) ?? ""}`,
+    title: `${id}: ${text5(raw["title"]) ?? ""}`,
     text: typeof raw["body"] === "string" ? raw["body"] : "",
-    url: text4(raw["html_url"]),
-    labels: [pr ? "pr" : "issue", merged ? "merged" : text4(raw["state"]) ?? "open", ...labels]
+    url: text5(raw["html_url"]),
+    labels: [pr ? "pr" : "issue", merged ? "merged" : text5(raw["state"]) ?? "open", ...labels]
   });
   return { s: pr ? "p" : "i", t: at, i: orderKey(id), id, event };
 }
 function commitItem(raw, account) {
   if (!record3(raw) || !record3(raw["commit"])) return void 0;
   const commit2 = raw["commit"];
-  const sha = text4(raw["sha"]);
-  const repo = record3(raw["repository"]) ? text4(raw["repository"]["full_name"]) : void 0;
+  const sha = text5(raw["sha"]);
+  const repo = record3(raw["repository"]) ? text5(raw["repository"]["full_name"]) : void 0;
   const at = time3(record3(commit2["committer"]) ? commit2["committer"]["date"] : void 0) ?? time3(record3(commit2["author"]) ? commit2["author"]["date"] : void 0);
-  if (!sha || !repo || at === void 0 || !text4(raw["html_url"])) return void 0;
+  if (!sha || !repo || at === void 0 || !text5(raw["html_url"])) return void 0;
   const message2 = typeof commit2["message"] === "string" ? commit2["message"] : "";
   const author = record3(commit2["author"]) ? commit2["author"] : {};
-  const email3 = text4(author["email"])?.toLowerCase();
+  const email3 = text5(author["email"])?.toLowerCase();
   const actors = actor("author", raw["author"]);
   return {
     s: "c",
@@ -21554,10 +21342,10 @@ function commitItem(raw, account) {
       kind: "event",
       occurred_at: at,
       thread: `github:${repo}`,
-      actors: actors.length > 0 ? actors : email3 && /^[^\s@]+@[^\s@]+$/.test(email3) ? [{ role: "author", id: `mailto:${email3}`, ...text4(author["name"]) ? { name: text4(author["name"]) } : {} }] : [],
+      actors: actors.length > 0 ? actors : email3 && /^[^\s@]+@[^\s@]+$/.test(email3) ? [{ role: "author", id: `mailto:${email3}`, ...text5(author["name"]) ? { name: text5(author["name"]) } : {} }] : [],
       title: `${repo}: ${message2.split(/\r?\n/, 1)[0] ?? ""}`,
       text: message2,
-      url: text4(raw["html_url"]),
+      url: text5(raw["html_url"]),
       labels: ["commit"]
     })
   };
@@ -21565,13 +21353,13 @@ function commitItem(raw, account) {
 function notificationItem(raw, account) {
   if (!record3(raw) || !record3(raw["subject"])) return void 0;
   const subject = raw["subject"];
-  const type = text4(subject["type"]);
-  const id = text4(raw["id"]);
+  const type = text5(subject["type"]);
+  const id = text5(raw["id"]);
   const at = time3(raw["updated_at"]);
   const repository = record3(raw["repository"]) ? raw["repository"] : {};
-  const repo = text4(repository["full_name"]);
+  const repo = text5(repository["full_name"]);
   if (!id || at === void 0 || !type || COVERED.has(type)) return void 0;
-  const reason = text4(raw["reason"]) ?? "subscribed";
+  const reason = text5(raw["reason"]) ?? "subscribed";
   return {
     s: "n",
     t: at,
@@ -21585,9 +21373,9 @@ function notificationItem(raw, account) {
       occurred_at: at,
       thread: repo ? `github:${repo}` : null,
       actors: [],
-      title: `${repo ? `${repo}: ` : ""}${text4(subject["title"]) ?? type}`,
+      title: `${repo ? `${repo}: ` : ""}${text5(subject["title"]) ?? type}`,
       text: `${type}, ${reason.replaceAll("_", " ")}.`,
-      url: text4(repository["html_url"]) ?? null,
+      url: text5(repository["html_url"]) ?? null,
       labels: [type.replace(/([a-z])([A-Z])/g, "$1-$2").toLowerCase(), reason]
     })
   };
@@ -21595,9 +21383,9 @@ function notificationItem(raw, account) {
 async function list2(get, path, query, pick3, allowed = [], maxBytes) {
   const output = await get(path, query, maxBytes);
   if (allowed.includes(output.status)) return void 0;
-  if (!output.ok) fail("UNAVAILABLE", `GitHub answered ${path} with ${output.status}`, output.nextStep ?? "Call events_list again with the same cursor; if it keeps failing, read the plugin's status.");
+  if (!output.ok) fail2("UNAVAILABLE", `GitHub answered ${path} with ${output.status}`, output.nextStep ?? "Call events_list again with the same cursor; if it keeps failing, read the plugin's status.");
   const items = pick3(output.data);
-  if (!Array.isArray(items) && !output.truncated) fail("UNAVAILABLE", `GitHub answered ${path} without a list`, "Call events_list again with the same cursor; if it keeps failing, read the plugin's status.");
+  if (!Array.isArray(items) && !output.truncated) fail2("UNAVAILABLE", `GitHub answered ${path} without a list`, "Call events_list again with the same cursor; if it keeps failing, read the plugin's status.");
   const data = record3(output.data) ? output.data : {};
   const total = typeof data["total_count"] === "number" ? data["total_count"] : void 0;
   const incomplete = data["incomplete_results"] === true;
@@ -21797,14 +21585,14 @@ async function searchSecond(get, spec, from, second, budget, first = false) {
     return { items: items.sort(compare), complete: false, last: second + 1e3, start: from, ends: true, ...lost };
   }
 }
-var seenKey = (item2) => createHash7("sha256").update(`${item2.i}@${item2.t}`).digest("hex").slice(0, 8);
+var seenKey = (item2) => createHash6("sha256").update(`${item2.i}@${item2.t}`).digest("hex").slice(0, 8);
 async function notifications(get, state, account, cut2) {
   const { position } = state;
   const base2 = startOf(position);
   const before = isoSeconds(Math.floor(cut2 / 1e3) * 1e3 + 1e3);
   const ask = async (since2, page, perPage) => {
     const read = await list2(get, "/notifications", { all: true, participating: true, since: isoSeconds(since2), before, per_page: perPage, page }, (data) => data, [401, 403, 404, 422], EVENTS_MAX_BYTES);
-    if (read?.truncated === true) fail("TOO_LARGE", `GitHub's answer to /notifications is over ${EVENTS_MAX_BYTES / (1024 * 1024)} MB, the most events_list reads whole`, "Nothing in events_list changes it: the answer is over the bytes events_list reads whole.");
+    if (read?.truncated === true) fail2("TOO_LARGE", `GitHub's answer to /notifications is over ${EVENTS_MAX_BYTES / (1024 * 1024)} MB, the most events_list reads whole`, "Nothing in events_list changes it: the answer is over the bytes events_list reads whole.");
     return read;
   };
   const has = async (since2, n) => {
@@ -21885,10 +21673,10 @@ async function truncatedRead(ask, state, since, account) {
   const next = { position: { t: oldest, i: AFTER_SECOND }, floor: oldest + 1e3, seen: /* @__PURE__ */ new Map() };
   return { items: pick2(raws, next, account), complete: true, last: Number.POSITIVE_INFINITY, readable: true, state: next, truncated: true };
 }
-var digest = (owner) => createHash7("sha256").update(owner.id).digest("hex").slice(0, 16);
+var digest = (owner) => createHash6("sha256").update(owner.id).digest("hex").slice(0, 16);
 var bindingOf = (alias) => ({ plugin: PLUGIN, source: SOURCE2, account: alias });
 var START_AGAIN = "Call events_list without a cursor, with since, to start again.";
-var refuseCursor = () => fail("CURSOR_INVALID", "The cursor was not issued by this plugin's events_list for this account and its signed-in user", START_AGAIN);
+var refuseCursor = () => fail2("CURSOR_INVALID", "The cursor was not issued by this plugin's events_list for this account and its signed-in user", START_AGAIN);
 var SEEN = /^([0-9a-f]{8})([0-9a-z]{1,11})$/;
 var CURSOR_FORMAT = 1;
 var CURSOR_MAX = 960;
@@ -22137,569 +21925,12 @@ async function probeEvents(get, input) {
   const { alias, login, host: host2, service: service2 } = input;
   const owner = ownerOf2(login, host2);
   const output = await get("/user", {});
-  if (output.status === 401) signIn(service2);
-  if (!output.ok) fail("UNAVAILABLE", `GitHub answered /user with ${output.status}`, output.nextStep ?? "Read the plugin's status, then call probe again.");
+  if (output.status === 401) signIn2(service2);
+  if (!output.ok) fail2("UNAVAILABLE", `GitHub answered /user with ${output.status}`, output.nextStep ?? "Read the plugin's status, then call probe again.");
   const confirmed = loginOfAnswer(output.data);
-  if (confirmed === void 0) fail("UNAVAILABLE", "GitHub's answer to /user named no login", "Read the plugin's status, then call probe again.");
-  if (loginOf(confirmed) !== loginOf(login)) fail("UNAVAILABLE", "The GitHub token belongs to another login than the sign-in recorded", "Run /connect and choose the account again, then call probe again.");
+  if (confirmed === void 0) fail2("UNAVAILABLE", "GitHub's answer to /user named no login", "Read the plugin's status, then call probe again.");
+  if (loginOf(confirmed) !== loginOf(login)) fail2("UNAVAILABLE", "The GitHub token belongs to another login than the sign-in recorded", "Run /connect and choose the account again, then call probe again.");
   return probeResult({ source: SOURCE2, account: alias, owner });
-}
-
-// src/provider/issues.ts
-var MAX_ROWS = 100;
-var CELL_MAX = 200;
-var COLUMNS = [
-  { key: "kind", label: "Kind" },
-  { key: "number", label: "Number" },
-  { key: "title", label: "Title" },
-  { key: "state", label: "State" },
-  { key: "labels", label: "Labels" },
-  { key: "closed_at", label: "Closed" },
-  { key: "updated_at", label: "Updated" },
-  { key: "url", label: "URL" }
-];
-var QUERY = `query Issues(
-  $owner: String!
-  $repo: String!
-  $issueStates: [IssueState!]!
-  $pullRequestStates: [PullRequestState!]!
-  $first: Int!
-  $withIssues: Boolean!
-  $withPullRequests: Boolean!
-) {
-  repository(owner: $owner, name: $repo) {
-    issues(first: $first, states: $issueStates, orderBy: { field: UPDATED_AT, direction: DESC }) @include(if: $withIssues) {
-      nodes {
-        number
-        title
-        state
-        author { login }
-        labels(first: 20) { nodes { name } }
-        assignees(first: 20) { nodes { login } }
-        comments { totalCount }
-        createdAt
-        updatedAt
-        closedAt
-        url
-      }
-    }
-    pullRequests(first: $first, states: $pullRequestStates, orderBy: { field: UPDATED_AT, direction: DESC }) @include(if: $withPullRequests) {
-      nodes {
-        number
-        title
-        state
-        isDraft
-        author { login }
-        labels(first: 20) { nodes { name } }
-        assignees(first: 20) { nodes { login } }
-        comments { totalCount }
-        createdAt
-        updatedAt
-        closedAt
-        mergedAt
-        url
-      }
-    }
-  }
-}`;
-var plain6 = (value) => typeof value === "object" && value !== null && !Array.isArray(value);
-function cell(value) {
-  if (typeof value !== "string" || value === "") return null;
-  return value.length <= CELL_MAX ? value : `${value.slice(0, CELL_MAX - 3)}...`;
-}
-function nodes(value) {
-  if (!plain6(value) || !Array.isArray(value.nodes)) return [];
-  return value.nodes.filter(plain6);
-}
-function names(value, field2) {
-  const found = nodes(value).map((node2) => node2[field2]).filter((name) => typeof name === "string" && name !== "");
-  return found.length === 0 ? null : found.join(", ");
-}
-function row(kind, node2) {
-  const author = plain6(node2.author) ? cell(node2.author.login) : null;
-  const comments = plain6(node2.comments) && typeof node2.comments.totalCount === "number" ? node2.comments.totalCount : null;
-  const closed = cell(node2.closedAt) ?? cell(node2.mergedAt);
-  return {
-    kind,
-    number: typeof node2.number === "number" ? node2.number : null,
-    title: cell(node2.title),
-    state: cell(node2.state)?.toLowerCase() ?? null,
-    labels: cell(names(node2.labels, "name")),
-    closed_at: closed,
-    updated_at: cell(node2.updatedAt),
-    url: cell(node2.url),
-    author,
-    assignees: cell(names(node2.assignees, "login")),
-    comments,
-    created_at: cell(node2.createdAt),
-    merged_at: cell(node2.mergedAt),
-    draft: typeof node2.isDraft === "boolean" ? node2.isDraft : null
-  };
-}
-function byUpdated(left, right) {
-  const a = typeof left.updated_at === "string" ? left.updated_at : "";
-  const b = typeof right.updated_at === "string" ? right.updated_at : "";
-  if (a !== b) return b.localeCompare(a);
-  const leftNumber = typeof left.number === "number" ? left.number : 0;
-  const rightNumber = typeof right.number === "number" ? right.number : 0;
-  return rightNumber - leftNumber;
-}
-function graphqlError(value) {
-  if (!plain6(value) || !Array.isArray(value.errors)) return void 0;
-  for (const error2 of value.errors) {
-    if (!plain6(error2) || typeof error2.message !== "string" || error2.message.trim() === "") continue;
-    const message2 = error2.message.replace(/\s+/g, " ").trim();
-    return message2.length <= CELL_MAX ? message2 : `${message2.slice(0, CELL_MAX - 3)}...`;
-  }
-  return void 0;
-}
-async function issuesSnapshot(call, request, now) {
-  const state = request.state ?? "open";
-  const kind = request.kind ?? "both";
-  const limit = Math.max(1, Math.min(MAX_ROWS, request.limit ?? 50));
-  const issueStates = state === "open" ? ["OPEN"] : state === "closed" ? ["CLOSED"] : ["OPEN", "CLOSED"];
-  const pullRequestStates = state === "open" ? ["OPEN"] : state === "closed" ? ["CLOSED", "MERGED"] : ["OPEN", "CLOSED", "MERGED"];
-  const output = await call(QUERY, {
-    owner: request.owner,
-    repo: request.repo,
-    issueStates,
-    pullRequestStates,
-    first: limit,
-    withIssues: kind !== "pull_requests",
-    withPullRequests: kind !== "issues"
-  });
-  if (!output.ok) {
-    const code = output.status === 401 ? "NEEDS_SIGN_IN" : output.status === 429 ? "RATE_LIMITED" : "UNAVAILABLE";
-    const error2 = graphqlError(output.data);
-    throw new SourceError({
-      code,
-      what: error2 === void 0 ? `GitHub answered the issues read for ${request.owner}/${request.repo} with ${output.status}` : `GitHub answered the issues read for ${request.owner}/${request.repo} with a GraphQL error: ${error2}`,
-      next: output.nextStep ?? "Check the owner and repository names, then try again."
-    });
-  }
-  if (output.truncated) {
-    throw new SourceError({
-      code: "TOO_LARGE",
-      what: `GitHub's answer for ${request.owner}/${request.repo} was larger than the plugin reads whole`,
-      next: "Ask for fewer rows with limit, or narrow state or kind."
-    });
-  }
-  const envelope2 = plain6(output.data) ? output.data : void 0;
-  const data = envelope2 !== void 0 && plain6(envelope2.data) ? envelope2.data : envelope2;
-  const repository = data !== void 0 && plain6(data.repository) ? data.repository : void 0;
-  if (repository === void 0) {
-    throw new SourceError({
-      code: "UNAVAILABLE",
-      what: `GitHub returned no repository ${request.owner}/${request.repo}`,
-      next: "Check the owner and repository names, and that the sign-in can read the repository."
-    });
-  }
-  const rows = [
-    ...kind === "pull_requests" ? [] : nodes(repository.issues).map((node2) => row("issue", node2)),
-    ...kind === "issues" ? [] : nodes(repository.pullRequests).map((node2) => row("pull_request", node2))
-  ];
-  rows.sort(byUpdated);
-  return { data: { columns: COLUMNS, rows: rows.slice(0, limit) }, asOf: new Date(now).toISOString(), trust: "untrusted" };
-}
-
-// src/provider/client.ts
-var serviceOf = (credential) => credential.host === void 0 ? "GitHub" : "GitHub Enterprise";
-function createProvider(options) {
-  const send2 = options.fetch ?? ((url2, init) => fetch(url2, init));
-  const depsFor = (credential, input) => ({
-    token: credential.token,
-    endpoints: endpointsFor(credential.host),
-    service: serviceOf(credential),
-    deviceSignIn: options.deviceSignIn,
-    ...options.appSlug === void 0 ? {} : { appSlug: options.appSlug },
-    fetch: send2,
-    ...input.signal === void 0 ? {} : { signal: input.signal },
-    root: input.root,
-    ...credential.host === void 0 ? {} : { enterprise: true },
-    ...input.maxReadBytes === void 0 ? {} : { maxReadBytes: input.maxReadBytes },
-    ...input.maxInlineBytes === void 0 ? {} : { maxInlineBytes: input.maxInlineBytes }
-  });
-  const get = (credential, input) => {
-    const endpoints = endpointsFor(credential.host);
-    return async (path, query, maxBytes) => {
-      const deps = depsFor(credential, {
-        ...input.signal === void 0 ? {} : { signal: input.signal },
-        root: "/",
-        maxReadBytes: maxBytes ?? EVENTS_MAX_BYTES,
-        maxInlineBytes: maxBytes ?? EVENTS_MAX_BYTES
-      });
-      return callRest({ method: "GET", path, query }, restTarget({ method: "GET", path, query }, endpoints), deps);
-    };
-  };
-  return {
-    async api(input) {
-      const endpoints = endpointsFor(input.credential.host);
-      const deps = depsFor(input.credential, { ...input.signal === void 0 ? {} : { signal: input.signal }, root: input.root });
-      const described = describeCall(input.input, endpoints);
-      const output = "graphql" in input.input ? await callGraphql(input.input, deps) : await callRest(input.input, restTarget(input.input, endpoints), deps);
-      return { output, changed: described.kind === "write" };
-    },
-    async issues(input) {
-      const deps = depsFor(input.credential, {
-        ...input.signal === void 0 ? {} : { signal: input.signal },
-        root: "/",
-        // The selected fields of 100 issues and pull requests stay well under this; a bigger answer is refused, not cut.
-        maxInlineBytes: 9e5
-      });
-      const call = (query, variables) => callGraphql({ graphql: { query, variables } }, deps);
-      return issuesSnapshot(call, input.request, input.now);
-    },
-    async page(input) {
-      return listEvents(get(input.credential, { ...input.signal === void 0 ? {} : { signal: input.signal } }), input.request);
-    },
-    async probe(input) {
-      const deps = depsFor(input.credential, { root: "/" });
-      const probeGet = async (path, query) => callRest({ method: "GET", path, query }, restTarget({ method: "GET", path, query }, deps.endpoints), deps);
-      return probeEvents(probeGet, input.request);
-    }
-  };
-}
-
-// src/provider/device-flow.ts
-var deviceCodeUrl = (endpoints) => `${endpoints.web}/login/device/code`;
-var accessTokenUrl = (endpoints) => `${endpoints.web}/login/oauth/access_token`;
-var userUrl = (endpoints) => `${endpoints.api}/user`;
-var installationsUrl = (endpoints) => `${endpoints.api}/user/installations?per_page=1`;
-var DEVICE_GRANT = "urn:ietf:params:oauth:grant-type:device_code";
-var SLOW_DOWN_SECONDS = 5;
-var LOGIN_TIMEOUT_MS = 1e4;
-var REFRESH_TIMEOUT_MS = 1e4;
-var RESTART = "Start the sign-in again.";
-var fail2 = (code, what, next) => {
-  throw new SourceError({ code, what, next });
-};
-var expired = () => fail2("NEEDS_SIGN_IN", "The GitHub sign-in code expired before it was entered", RESTART);
-async function requestDeviceCode(input) {
-  const now = input.now ?? Date.now;
-  const endpoints = input.endpoints ?? GITHUB_COM;
-  const form = input.scopes.length > 0 ? { client_id: input.clientId, scope: input.scopes.join(" ") } : { client_id: input.clientId };
-  const body = await postForm(input.fetch, deviceCodeUrl(endpoints), form, input.signal);
-  if (typeof body.error === "string") throw oauthError(body.error);
-  const deviceCode = text5(body.device_code);
-  const userCode = text5(body.user_code);
-  const verificationUri = text5(body.verification_uri);
-  if (!deviceCode || !userCode || !verificationUri || !isHttps(verificationUri)) {
-    fail2("UNAVAILABLE", "GitHub returned an incomplete sign-in code", RESTART);
-  }
-  return {
-    deviceCode,
-    userCode,
-    verificationUri,
-    expiresAt: now() + seconds(body.expires_in, 900) * 1e3,
-    interval: seconds(body.interval, 5)
-  };
-}
-async function pollAccessToken(input) {
-  const now = input.now ?? Date.now;
-  const sleep = input.sleep ?? abortableSleep;
-  let interval = input.interval;
-  for (; ; ) {
-    const remaining = input.expiresAt - now();
-    if (remaining <= 0) throw expired();
-    await sleep(Math.min(interval * 1e3, remaining), input.signal);
-    input.signal?.throwIfAborted();
-    if (now() >= input.expiresAt) throw expired();
-    const body = await postForm(
-      input.fetch,
-      accessTokenUrl(input.endpoints ?? GITHUB_COM),
-      { client_id: input.clientId, device_code: input.deviceCode, grant_type: DEVICE_GRANT },
-      input.signal
-    );
-    const token = accessToken(body);
-    if (token) return token;
-    if (body.error === "authorization_pending") continue;
-    if (body.error === "slow_down") {
-      interval = Math.max(interval + SLOW_DOWN_SECONDS, seconds(body.interval, 0));
-      continue;
-    }
-    throw oauthError(typeof body.error === "string" ? body.error : void 0);
-  }
-}
-async function refreshAccessToken(input) {
-  const url2 = accessTokenUrl(input.endpoints ?? GITHUB_COM);
-  let body;
-  try {
-    const timeout = AbortSignal.timeout(input.timeoutMs ?? REFRESH_TIMEOUT_MS);
-    const signal = input.signal ? AbortSignal.any([input.signal, timeout]) : timeout;
-    body = await postForm(input.fetch, url2, { client_id: input.clientId, grant_type: "refresh_token", refresh_token: input.refreshToken }, signal);
-  } catch (error2) {
-    if (!(error2 instanceof SourceError)) throw error2;
-    fail2("UNAVAILABLE", `Could not renew the GitHub sign-in through ${new URL(url2).host}`, "Check your network, then try again.");
-  }
-  const token = accessToken(body);
-  if (token) return token;
-  fail2("NEEDS_SIGN_IN", "GitHub rejected the saved sign-in", `Run /connect and choose ${input.service} to sign in again.`);
-}
-async function fetchInstallationCount(token, input) {
-  const timeout = AbortSignal.timeout(LOGIN_TIMEOUT_MS);
-  try {
-    const response = await input.fetch(installationsUrl(input.endpoints ?? GITHUB_COM), {
-      method: "GET",
-      headers: { Authorization: `Bearer ${token}`, Accept: "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28", "User-Agent": "github-plugin" },
-      redirect: "error",
-      signal: input.signal ? AbortSignal.any([input.signal, timeout]) : timeout
-    });
-    if (!response.ok) return void 0;
-    const count = (await response.json().catch(() => ({}))).total_count;
-    return typeof count === "number" && Number.isInteger(count) && count >= 0 ? count : void 0;
-  } catch {
-    input.signal?.throwIfAborted();
-    return void 0;
-  }
-}
-async function fetchLogin(token, input) {
-  const url2 = userUrl(input.endpoints ?? GITHUB_COM);
-  const timeout = AbortSignal.timeout(LOGIN_TIMEOUT_MS);
-  const signal = input.signal ? AbortSignal.any([input.signal, timeout]) : timeout;
-  let response;
-  try {
-    response = await input.fetch(url2, {
-      method: "GET",
-      headers: {
-        Authorization: `Bearer ${token}`,
-        Accept: "application/vnd.github+json",
-        "X-GitHub-Api-Version": "2022-11-28",
-        "User-Agent": "github-plugin"
-      },
-      redirect: "error",
-      signal
-    });
-  } catch (error2) {
-    input.signal?.throwIfAborted();
-    if (timeout.aborted || error2?.name === "TimeoutError") {
-      fail2("UNAVAILABLE", "GitHub did not answer within 10 seconds while checking the token", "Try again.");
-    }
-    fail2("UNAVAILABLE", `Could not reach ${new URL(url2).host} to check the token`, "Check your network, then try again.");
-  }
-  if (response.status === 401) fail2("INPUT_INVALID", "GitHub rejected the token: it is invalid, expired or revoked", "Create a new token and try again.");
-  if (response.status === 403) fail2("PERMISSION_DENIED", "GitHub refused the token (HTTP 403)", "Check that it is allowed for your account or organization, then try again.");
-  if (!response.ok) fail2("UNAVAILABLE", `GitHub could not check the token (HTTP ${response.status})`, "Try again later.");
-  const login = text5((await response.json().catch(() => ({}))).login);
-  if (!login) fail2("UNAVAILABLE", "GitHub accepted the token but did not return an account name", "Try again later.");
-  return login;
-}
-async function postForm(fetch2, url2, form, signal) {
-  let response;
-  try {
-    response = await fetch2(url2, {
-      method: "POST",
-      headers: { Accept: "application/json", "Content-Type": "application/x-www-form-urlencoded" },
-      body: new URLSearchParams(form).toString(),
-      redirect: "error",
-      ...signal ? { signal } : {}
-    });
-  } catch (error2) {
-    if (signal?.aborted && signal.reason?.name !== "TimeoutError") throw signal.reason;
-    fail2("UNAVAILABLE", `Could not reach ${new URL(url2).host} to sign in`, "Check your network, then start the sign-in again.");
-  }
-  const body = await response.json().catch(() => void 0);
-  if (body && typeof body === "object" && !Array.isArray(body)) {
-    if (response.ok || typeof body.error === "string") return body;
-  }
-  fail2("UNAVAILABLE", `GitHub returned an unexpected response (HTTP ${response.status})`, RESTART);
-}
-function accessToken(body) {
-  const token = text5(body.access_token);
-  if (!token) return void 0;
-  const refreshToken = text5(body.refresh_token);
-  const expiresIn = positive(body.expires_in);
-  const refreshTokenExpiresIn = positive(body.refresh_token_expires_in);
-  return {
-    accessToken: token,
-    scope: typeof body.scope === "string" ? body.scope : "",
-    ...refreshToken ? { refreshToken } : {},
-    ...expiresIn ? { expiresIn } : {},
-    ...refreshToken && refreshTokenExpiresIn ? { refreshTokenExpiresIn } : {}
-  };
-}
-function positive(value) {
-  return typeof value === "number" && Number.isFinite(value) && value > 0 ? value : void 0;
-}
-function oauthError(code) {
-  switch (code) {
-    case "expired_token":
-      return new SourceError({ code: "NEEDS_SIGN_IN", what: "The GitHub sign-in code expired before it was entered", next: RESTART });
-    case "access_denied":
-      return new SourceError({ code: "UNAVAILABLE", what: "Sign-in was cancelled on GitHub", next: RESTART });
-    case "incorrect_device_code":
-      return new SourceError({ code: "UNAVAILABLE", what: "GitHub did not recognise the sign-in code", next: RESTART });
-    case "device_flow_disabled":
-      return new SourceError({
-        code: "UNAVAILABLE",
-        what: "Device sign-in is turned off for this GitHub OAuth App",
-        next: "Enable Device Flow in the app settings, or use a fine-grained personal access token."
-      });
-    case "incorrect_client_credentials":
-      return new SourceError({
-        code: "UNAVAILABLE",
-        what: "GitHub does not recognise the OAuth client ID",
-        next: "Check the plugin option clientId, or use a fine-grained personal access token."
-      });
-    case "unsupported_grant_type":
-      return new SourceError({
-        code: "UNAVAILABLE",
-        what: "GitHub rejected the device sign-in request",
-        next: "Update the plugin, or use a fine-grained personal access token."
-      });
-    default:
-      return new SourceError({ code: "UNAVAILABLE", what: `GitHub sign-in failed${code && /^[a-z_]{1,64}$/.test(code) ? ` (${code})` : ""}`, next: RESTART });
-  }
-}
-function abortableSleep(ms, signal) {
-  return new Promise((resolve3, reject) => {
-    if (signal?.aborted) return reject(signal.reason);
-    const onAbort = () => {
-      clearTimeout(timer);
-      reject(signal?.reason);
-    };
-    const timer = setTimeout(() => {
-      signal?.removeEventListener("abort", onAbort);
-      resolve3();
-    }, ms);
-    signal?.addEventListener("abort", onAbort, { once: true });
-  });
-}
-function text5(value) {
-  return typeof value === "string" && value.length > 0 ? value : void 0;
-}
-function seconds(value, fallback) {
-  return typeof value === "number" && Number.isFinite(value) && value > 0 ? value : fallback;
-}
-function isHttps(value) {
-  try {
-    return new URL(value).protocol === "https:";
-  } catch {
-    return false;
-  }
-}
-
-// src/provider/sign-in.ts
-var DEVICE_METHOD_ID = "github-device";
-var TOKEN_METHOD_ID = "github-token";
-var TOKEN_PATTERN = /^(github_pat_[A-Za-z0-9_]{20,255}|ghp_[A-Za-z0-9]{36,255})$/;
-var DEVICE_CODE_TIMEOUT_MS = 1e4;
-function isOwnMethod(id) {
-  return id === DEVICE_METHOD_ID || id === TOKEN_METHOD_ID;
-}
-function signIn2(input, stopped) {
-  const send2 = (url2, init) => fetch(url2, init);
-  const endpoints = input.endpoints;
-  const tokenPage = `${endpoints.web}/settings/personal-access-tokens/new?${new URLSearchParams({
-    name: "OpenCode GitHub",
-    description: "Used by the OpenCode GitHub plugin.",
-    ...Object.fromEntries(Object.keys(TOKEN_PERMISSIONS).map((key) => [key, "read"]))
-  })}`;
-  const service2 = input.service ?? "GitHub";
-  let devicePoll;
-  const appMetadata = async (token, signal) => {
-    if (!isAppToken(token.accessToken, token.scope)) return {};
-    const installations = await fetchInstallationCount(token.accessToken, { signal, fetch: send2, endpoints });
-    return {
-      githubApp: true,
-      ...installations !== void 0 ? { installations } : {},
-      ...token.refreshTokenExpiresIn ? { refreshExpires: Date.now() + token.refreshTokenExpiresIn * 1e3 } : {}
-    };
-  };
-  const deviceAuthorize = async (clientId) => {
-    const code = await requestDeviceCode({
-      clientId,
-      scopes: input.scopes,
-      signal: AbortSignal.any([stopped, AbortSignal.timeout(DEVICE_CODE_TIMEOUT_MS)]),
-      fetch: send2,
-      endpoints
-    });
-    devicePoll?.abort();
-    const poll = new AbortController();
-    devicePoll = poll;
-    const signal = AbortSignal.any([stopped, poll.signal]);
-    const callback = (async () => {
-      const token = await pollAccessToken({
-        clientId,
-        deviceCode: code.deviceCode,
-        interval: code.interval,
-        expiresAt: code.expiresAt,
-        signal,
-        fetch: send2,
-        endpoints
-      });
-      const login = await fetchLogin(token.accessToken, { signal, fetch: send2, endpoints });
-      return oauthCredential(DEVICE_METHOD_ID, token.accessToken, {
-        refresh: token.refreshToken ?? "",
-        expires: token.expiresIn ? Date.now() + token.expiresIn * 1e3 : 0,
-        metadata: { tokenType: "Bearer", scope: token.scope, login, ...await appMetadata(token, signal) }
-      });
-    })();
-    callback.catch(() => void 0);
-    return {
-      url: code.verificationUri,
-      instructions: `Enter code ${code.userCode} on GitHub to finish signing in.`,
-      expiresAt: code.expiresAt,
-      mode: "auto",
-      callback
-    };
-  };
-  const tokenAuthorize = async () => ({
-    url: tokenPage,
-    instructions: `Create a fine-grained token for the repositories you want, with read access to ${Object.values(TOKEN_PERMISSIONS).join(", ")} (the page fills these in), then paste it here.`,
-    mode: "code",
-    callback: async (code) => {
-      const token = code.trim();
-      if (!TOKEN_PATTERN.test(token)) {
-        throw new SourceError({ code: "INPUT_INVALID", what: "That does not look like a GitHub personal access token", next: "Paste a token that starts with github_pat_ or ghp_." });
-      }
-      const login = await fetchLogin(token, { signal: stopped, fetch: send2, endpoints });
-      return oauthCredential(TOKEN_METHOD_ID, token, { refresh: "", expires: 0, metadata: { tokenType: "Bearer", login } });
-    }
-  });
-  const deviceRefresh = async (clientId, credential) => {
-    if (!credential.refresh || !credential.expires) return credential;
-    const metadata = credential.metadata ?? {};
-    if (metadata.refreshExpires !== void 0 && metadata.refreshExpires <= Date.now()) {
-      throw new SourceError({ code: "NEEDS_SIGN_IN", what: "GitHub rejected the saved sign-in", next: `Run /connect and choose ${service2} to sign in again.` });
-    }
-    const token = await refreshAccessToken({ clientId, refreshToken: credential.refresh, service: service2, signal: stopped, fetch: send2, endpoints });
-    return oauthCredential(DEVICE_METHOD_ID, token.accessToken, {
-      refresh: token.refreshToken ?? "",
-      expires: token.expiresIn ? Date.now() + token.expiresIn * 1e3 : 0,
-      metadata: {
-        ...metadata,
-        scope: token.scope,
-        ...token.refreshTokenExpiresIn ? { refreshExpires: Date.now() + token.refreshTokenExpiresIn * 1e3 } : {}
-      }
-    });
-  };
-  const label = (credential) => {
-    const login = credential.metadata?.login;
-    return typeof login === "string" ? login : void 0;
-  };
-  return {
-    attach(editor, id) {
-      const clientId = input.clientId;
-      if (clientId) {
-        editor.method.update({
-          integrationID: id,
-          method: { id: DEVICE_METHOD_ID, type: "oauth", label: "Sign in with GitHub" },
-          authorize: () => deviceAuthorize(clientId),
-          refresh: (credential) => deviceRefresh(clientId, credential),
-          label
-        });
-      }
-      editor.method.update({
-        integrationID: id,
-        method: { id: TOKEN_METHOD_ID, type: "oauth", label: "Use a fine-grained personal access token" },
-        authorize: tokenAuthorize,
-        label
-      });
-    }
-  };
-}
-function oauthCredential(methodID, access, rest) {
-  return { type: "oauth", methodID, access, ...rest };
 }
 
 // src/accounts.ts
@@ -22755,10 +21986,10 @@ var HOST2 = /^[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?(\.[A-Za-z0-9]([A-Za-z0-9-]*
 var optionsError = (detail2) => {
   throw new Error(`OPTIONS_INVALID: ${detail2}. Next step: fix the plugin's options in opencode.json.`);
 };
-var plain7 = (value) => typeof value === "object" && value !== null && !Array.isArray(value);
+var plain6 = (value) => typeof value === "object" && value !== null && !Array.isArray(value);
 function loadOptions(raw) {
   if (raw === void 0 || raw === null) raw = {};
-  if (!plain7(raw)) return optionsError("the plugin's options must be an object");
+  if (!plain6(raw)) return optionsError("the plugin's options must be an object");
   const known = /* @__PURE__ */ new Set(["access", "accounts", "allowUntestedHost", "toolsets", "lockdown", "clientId", "appSlug", "scopes"]);
   for (const key of Object.keys(raw)) if (!known.has(key)) optionsError(`"${key}" is not an option of this plugin`);
   const access = raw["access"] ?? "all";
@@ -22794,10 +22025,10 @@ function loadOptions(raw) {
     if (!toolsets.includes(toolset)) toolsets.push(toolset);
   }
   const rawAccounts = raw["accounts"] ?? {};
-  if (!plain7(rawAccounts)) optionsError("accounts must be a map of alias to profile");
+  if (!plain6(rawAccounts)) optionsError("accounts must be a map of alias to profile");
   const accounts = {};
   for (const [alias, profile] of Object.entries(rawAccounts)) {
-    if (!plain7(profile)) optionsError(`accounts.${alias} must be an object`);
+    if (!plain6(profile)) optionsError(`accounts.${alias} must be an object`);
     for (const key of Object.keys(profile)) if (key !== "host") optionsError(`accounts.${alias}.${key} is not a profile field`);
     const host2 = profile["host"];
     if (host2 !== void 0 && (typeof host2 !== "string" || !HOST2.test(host2))) optionsError(`accounts.${alias}.host must be a host name such as github.example.com`);
@@ -22816,7 +22047,7 @@ function hostOf(options, alias) {
 function serverConfig(options) {
   return {
     type: "remote",
-    url: mcpServerUrl(),
+    url: MCP_URL,
     oauth: {},
     headers: {
       "X-MCP-Toolsets": options.toolsets.join(","),
@@ -22888,12 +22119,11 @@ async function registerGithubAccounts(ctx, request) {
   const attached = /* @__PURE__ */ new Map();
   const serviceOf3 = (alias) => hostOf(options, alias) === void 0 ? "GitHub" : "GitHub Enterprise";
   const attach = async (target, id) => {
-    const methods = signIn2(
+    const methods = signIn(
       {
         ...options.clientId === void 0 ? {} : { clientId: options.clientId },
         scopes: options.scopes,
         endpoints: endpointsFor(hostOf(options, target.alias)),
-        ...options.appSlug === void 0 ? {} : { appSlug: options.appSlug },
         service: serviceOf3(target.alias)
       },
       stopped.signal
@@ -23009,13 +22239,6 @@ async function registerGithubAccounts(ctx, request) {
     accounts,
     problems: () => [...problems],
     read,
-    async login(alias) {
-      try {
-        return (await read(alias)).login;
-      } catch {
-        return void 0;
-      }
-    },
     async state(alias) {
       try {
         const credential = await read(alias);
@@ -23054,6 +22277,546 @@ async function registerGithubAccounts(ctx, request) {
   };
 }
 
+// src/provider/api.ts
+import { createHash as createHash7 } from "node:crypto";
+import { link, mkdir, open as open2, readFile, realpath, rename, rm, stat } from "node:fs/promises";
+import { basename, dirname as dirname2, isAbsolute, join as join2, relative, resolve as resolve2, sep } from "node:path";
+
+// src/provider/classify.ts
+var POST_READS = ["/markdown", "/markdown/raw"];
+function restKind(method, path) {
+  if (method === "GET" || method === "HEAD") return "read";
+  return method === "POST" && POST_READS.includes(path) ? "read" : "write";
+}
+function graphqlOperations(document) {
+  const tokens = tokenize(document);
+  if (!tokens) return void 0;
+  const operations = [];
+  let index = 0;
+  while (index < tokens.length) {
+    const token = tokens[index];
+    let type;
+    if (token === "{") type = "query";
+    else if (token === "query" || token === "mutation" || token === "subscription" || token === "fragment") {
+      type = token;
+      index++;
+    } else return void 0;
+    let depth = 0;
+    while (index < tokens.length && !(depth === 0 && tokens[index] === "{")) {
+      const next = tokens[index];
+      if (next === "(" || next === "[") depth++;
+      else if (next === ")" || next === "]") depth--;
+      else if (next === "{" || next === "}") {
+        if (depth === 0) return void 0;
+      }
+      if (depth < 0) return void 0;
+      index++;
+    }
+    if (tokens[index] !== "{") return void 0;
+    const selection = readSelection(tokens, index);
+    if (!selection) return void 0;
+    index = selection.end;
+    if (type !== "fragment") operations.push({ type });
+  }
+  return operations;
+}
+function graphqlKind(document) {
+  const operations = graphqlOperations(document);
+  return operations?.length === 1 && operations[0].type === "query" ? "read" : "write";
+}
+function readSelection(tokens, start) {
+  let braces = 0;
+  let parens = 0;
+  for (let index = start; index < tokens.length; index++) {
+    const token = tokens[index];
+    if (token === "(") parens++;
+    else if (token === ")") parens--;
+    else if (token === "{") braces++;
+    else if (token === "}") {
+      braces--;
+      if (braces === 0 && parens === 0) return { end: index + 1 };
+    }
+    if (braces < 0 || parens < 0) return void 0;
+  }
+  return void 0;
+}
+function tokenize(document) {
+  const tokens = [];
+  let index = 0;
+  while (index < document.length) {
+    const char = document[index];
+    if (char === "#") {
+      while (index < document.length && document[index] !== "\n" && document[index] !== "\r") index++;
+    } else if (/[\s,﻿]/.test(char)) {
+      index++;
+    } else if (document.startsWith('"""', index)) {
+      const end = blockStringEnd(document, index + 3);
+      if (end === -1) return void 0;
+      index = end;
+    } else if (char === '"') {
+      const end = stringEnd(document, index + 1);
+      if (end === -1) return void 0;
+      index = end;
+    } else if (document.startsWith("...", index)) {
+      tokens.push("...");
+      index += 3;
+    } else if ("{}()[]:=@!$&|".includes(char)) {
+      tokens.push(char);
+      index++;
+    } else if (/[_A-Za-z]/.test(char)) {
+      const match = /^[_A-Za-z][_0-9A-Za-z]*/.exec(document.slice(index));
+      tokens.push(match[0]);
+      index += match[0].length;
+    } else if (/[-0-9]/.test(char)) {
+      const match = /^-?[0-9]+(\.[0-9]+)?([eE][+-]?[0-9]+)?/.exec(document.slice(index));
+      if (!match) return void 0;
+      index += match[0].length;
+    } else {
+      return void 0;
+    }
+  }
+  return tokens;
+}
+function stringEnd(document, from) {
+  for (let index = from; index < document.length; index++) {
+    const char = document[index];
+    if (char === "\\") index++;
+    else if (char === '"') return index + 1;
+    else if (char === "\n" || char === "\r") return -1;
+  }
+  return -1;
+}
+function blockStringEnd(document, from) {
+  for (let index = from; index < document.length; index++) {
+    if (document.startsWith('\\"""', index)) index += 3;
+    else if (document.startsWith('"""', index)) return index + 3;
+  }
+  return -1;
+}
+
+// src/provider/api.ts
+var API_VERSION = "2022-11-28";
+var MAX_INLINE_BYTES = 1e5;
+var MAX_READ_BYTES = 10 * 1024 * 1024;
+var MAX_UPLOAD_BYTES = 100 * 1024 * 1024;
+var MAX_DOWNLOAD_BYTES = 2 * 1024 * 1024 * 1024;
+var MAX_REDIRECTS = 5;
+var DEFAULT_MAX_PAGES = 10;
+var DEFAULT_MAX_ITEMS = 1e3;
+var REDIRECTS = /* @__PURE__ */ new Set([301, 302, 303, 307, 308]);
+var TRUST2 = "untrusted";
+var ACCEPT = {
+  json: "application/vnd.github+json",
+  diff: "application/vnd.github.diff",
+  patch: "application/vnd.github.patch",
+  raw: "application/vnd.github.raw+json",
+  "octet-stream": "application/octet-stream"
+};
+var METHODS = ["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE"];
+function invalid(what, next) {
+  return new SourceError({ code: "INPUT_INVALID", what, next });
+}
+var PLAIN = /^[A-Za-z0-9\-._~!$&'()*+,;=:@]$/;
+var URL_ENCODED = /[^!-~]|["<>`{}^]/gu;
+function decodedFully(path) {
+  let current2 = path;
+  for (let round = 0; round < 8; round++) {
+    const next = current2.replace(/%[0-9A-Fa-f]{2}/g, (hex3) => String.fromCharCode(Number.parseInt(hex3.slice(1), 16)));
+    if (next === current2) return current2;
+    current2 = next;
+  }
+  return void 0;
+}
+function restTarget(input, endpoints) {
+  const split = input.path.indexOf("?");
+  const rawPath = split === -1 ? input.path : input.path.slice(0, split);
+  const rawQuery = split === -1 ? "" : input.path.slice(split + 1);
+  const wrong = (why) => invalid(`The path ${JSON.stringify(input.path.slice(0, 200))} ${why}`, "Pass a relative API path such as /repos/OWNER/REPO/pulls.");
+  if (!rawPath.startsWith("/") || rawPath.startsWith("//")) throw wrong("must start with a single /");
+  if (new RegExp("[\\s\\\\#%]|\\p{Cc}", "u").test(rawPath.replace(/%[0-9A-Fa-f]{2}/g, ""))) throw wrong("has characters a path cannot have");
+  const decoded = decodedFully(rawPath);
+  if (decoded === void 0 || decoded.split(/[/\\]/).some((segment) => segment === "." || segment === "..")) throw wrong("has a . or .. segment");
+  let path;
+  try {
+    path = rawPath.replace(/%[0-9A-Fa-f]{2}/g, (hex3) => {
+      const char = String.fromCharCode(Number.parseInt(hex3.slice(1), 16));
+      if (PLAIN.test(char)) throw wrong(`percent-encodes ${JSON.stringify(char)}; write it as itself`);
+      return hex3.toUpperCase();
+    }).replace(URL_ENCODED, (char) => encodeURIComponent(char));
+  } catch (error2) {
+    if (error2 instanceof SourceError) throw error2;
+    throw wrong("has characters a path cannot have");
+  }
+  if (/^\/graphql\/?$/i.test(path)) {
+    throw invalid("GraphQL calls do not go through method and path", "Pass { graphql: { query, variables } } instead.");
+  }
+  const base2 = new URL(input.upload ? endpoints.uploads : endpoints.api);
+  const basePath = base2.pathname.replace(/\/$/, "");
+  const url2 = new URL(`${base2.origin}${basePath}${path}`);
+  if (url2.origin !== base2.origin || url2.pathname !== `${basePath}${path}`) throw wrong("is not sent as written");
+  for (const [key, value] of new URLSearchParams(rawQuery)) url2.searchParams.append(key, value);
+  for (const [key, value] of Object.entries(input.query ?? {})) {
+    for (const item2 of Array.isArray(value) ? value : [value]) url2.searchParams.append(key, String(item2));
+  }
+  return { url: url2, path };
+}
+function onApiBase(url2, endpoints) {
+  const base2 = new URL(endpoints.api);
+  const basePath = base2.pathname.replace(/\/$/, "");
+  return url2.origin === base2.origin && (url2.pathname === basePath || url2.pathname.startsWith(`${basePath}/`));
+}
+function apiTarget(next, method, endpoints) {
+  if (!onApiBase(next, endpoints)) return void 0;
+  const basePath = new URL(endpoints.api).pathname.replace(/\/$/, "");
+  return restTarget({ method, path: `${next.pathname.slice(basePath.length) || "/"}${next.search}` }, endpoints);
+}
+async function projectPath(root, path) {
+  const realRoot = await realpath(root);
+  const absolute = resolve2(realRoot, path);
+  let existing = absolute;
+  while (!await stat(existing).then(() => true, () => false)) existing = dirname2(existing);
+  const real = join2(await realpath(existing), relative(existing, absolute));
+  const inside = relative(realRoot, real);
+  if (inside === "" || inside.startsWith(`..${sep}`) || inside === ".." || isAbsolute(inside)) {
+    throw invalid(`The file ${JSON.stringify(path)} is outside the project`, "Use a path inside the project folder.");
+  }
+  return { absolute: real, relative: inside.split(sep).join("/") };
+}
+function describeCall(input, endpoints) {
+  if ("graphql" in input) return { kind: graphqlKind(input.graphql.query) };
+  const target = restTarget(input, endpoints);
+  return { kind: input.upload ? "write" : restKind(input.method, target.path) };
+}
+async function callRest(input, target, deps) {
+  const accept = ACCEPT[input.accept ?? (input.download ? "octet-stream" : "json")];
+  let body;
+  const headers = { Accept: accept };
+  if (input.upload) {
+    const file3 = await projectPath(deps.root, input.upload.path);
+    const size = (await stat(file3.absolute)).size;
+    if (size > MAX_UPLOAD_BYTES) {
+      throw new SourceError({ code: "TOO_LARGE", what: `The file ${file3.relative} is ${size} bytes`, next: `Upload files up to ${MAX_UPLOAD_BYTES} bytes.` });
+    }
+    body = new Uint8Array(await readFile(file3.absolute));
+    headers["Content-Type"] = input.upload.contentType;
+  } else if (input.body !== void 0) {
+    body = JSON.stringify(input.body);
+    headers["Content-Type"] = "application/json";
+  }
+  if (input.download) {
+    const overwrite = input.download.overwrite === true;
+    const file3 = await downloadTarget(deps.root, input.download.path, overwrite);
+    const response2 = await send(target.url, { method: input.method, headers, body }, deps, { follow: "storage", what: `the request for ${target.path}` });
+    if (!response2.ok) return finish(response2, await readBody(response2, input.method, deps.maxReadBytes), deps, target.path);
+    const saved = await save(response2, file3, { overwrite, maxBytes: MAX_DOWNLOAD_BYTES });
+    return { ...base(response2), download: saved, truncated: false, trust: TRUST2 };
+  }
+  const follow = input.method === "GET" || input.method === "HEAD" ? "api" : "never";
+  const response = await send(target.url, { method: input.method, headers, body }, deps, { follow, what: `${input.method} ${target.path}` });
+  const first = await readBody(response, input.method, deps.maxReadBytes);
+  if (!input.paginate || input.method !== "GET" || !response.ok) return finish(response, first, deps, target.path);
+  const maxPages = input.maxPages ?? DEFAULT_MAX_PAGES;
+  const maxItems = input.maxItems ?? DEFAULT_MAX_ITEMS;
+  let data = first.data;
+  let pages = 1;
+  let last = response;
+  let next = nextLink(response, deps.endpoints);
+  while (next && pages < maxPages && itemCount(data) < maxItems) {
+    const page = await send(next.url, { method: "GET", headers }, deps, { follow: "api", what: `page ${pages + 1} of ${target.path}` });
+    const read = await readBody(page, "GET", deps.maxReadBytes);
+    if (!page.ok) return finish(page, read, deps, target.path);
+    const joined = join_(data, read.data);
+    if (joined === void 0) break;
+    data = joined;
+    pages++;
+    last = page;
+    next = nextLink(page, deps.endpoints);
+  }
+  const capped = capItems(data, maxItems);
+  const output = finish(last, { ...first, data: capped.data }, deps, target.path);
+  return { ...output, pagination: { pages, items: itemCount(capped.data), more: next !== void 0 || capped.dropped } };
+}
+async function callGraphql(input, deps) {
+  const body = JSON.stringify({ query: input.graphql.query, ...input.graphql.variables ? { variables: input.graphql.variables } : {} });
+  const response = await send(new URL(deps.endpoints.graphql), { method: "POST", headers: { Accept: ACCEPT.json, "Content-Type": "application/json" }, body }, deps, {
+    follow: "never",
+    what: "the GraphQL request"
+  });
+  const output = finish(response, await readBody(response, "POST", deps.maxReadBytes), deps);
+  const errors = output.data?.errors;
+  return Array.isArray(errors) && errors.length > 0 ? { ...output, ok: false } : output;
+}
+async function send(url2, init, deps, policy) {
+  const trusted = /* @__PURE__ */ new Set([new URL(deps.endpoints.api).origin, new URL(deps.endpoints.uploads).origin, new URL(deps.endpoints.graphql).origin]);
+  let current2 = url2;
+  const { method, body, headers } = init;
+  for (let hop = 0; ; hop++) {
+    const auth = trusted.has(current2.origin) ? { Authorization: `Bearer ${deps.token}`, "X-GitHub-Api-Version": API_VERSION } : {};
+    let response;
+    try {
+      response = await deps.fetch(current2.href, {
+        method,
+        headers: { "User-Agent": "github-plugin", ...headers, ...auth },
+        ...body !== void 0 ? { body } : {},
+        redirect: "manual",
+        ...deps.signal ? { signal: deps.signal } : {}
+      });
+    } catch {
+      deps.signal?.throwIfAborted();
+      throw new SourceError({ code: "UNAVAILABLE", what: `Could not reach ${current2.host}`, next: "Check your network, then try again." });
+    }
+    const location = response.headers.get("location");
+    if (!REDIRECTS.has(response.status) || !location) return response;
+    await response.body?.cancel().catch(() => void 0);
+    const next = new URL(location, current2);
+    if (policy.follow === "never") throw redirected(policy.what, next, quietly(() => apiTarget(next, method, deps.endpoints)));
+    const onApi = next.protocol === "https:" ? apiTarget(next, method, deps.endpoints) : void 0;
+    if (hop >= MAX_REDIRECTS) throw new SourceError({ code: "UNAVAILABLE", what: `GitHub redirected more than ${MAX_REDIRECTS} times`, next: "Try again later." });
+    if (next.protocol !== "https:") throw invalid("GitHub redirected to a non-HTTPS address", "Try again later.");
+    if (onApi) current2 = onApi.url;
+    else if (policy.follow === "storage") current2 = next;
+    else {
+      throw new SourceError({
+        code: "PERMISSION_DENIED",
+        what: `GitHub redirected the request outside its API, to ${next.host}, and this call follows redirects only within the API`,
+        next: offHostStep(deps)
+      });
+    }
+  }
+}
+function offHostStep(deps) {
+  return deps.enterprise ? "Pass download: { path } to save the response; a download follows GitHub's storage redirects, without the token." : "For job logs, call the get_job_logs method with return_content: true; for other files, pass download: { path }, which follows GitHub's storage redirects without the token.";
+}
+var quietly = (make) => {
+  try {
+    return make();
+  } catch {
+    return void 0;
+  }
+};
+function redirected(what, next, onApi) {
+  if (!onApi) {
+    return invalid(`GitHub answered ${what} with a redirect outside its API, to ${next.host}, and a change never follows a redirect`, "Check the path; the api method sends changes only to GitHub's API.");
+  }
+  const path = `${onApi.path}${onApi.url.search}`;
+  return invalid(`GitHub answered ${what} with a redirect to ${path}, and a change never follows a redirect`, `Call api again with path ${path}, so the change is checked for that path.`);
+}
+async function readBody(response, method, maxBytes) {
+  const contentType = response.headers.get("content-type")?.split(";")[0]?.trim() || void 0;
+  if (method === "HEAD" || response.status === 204 || !response.body) {
+    await response.body?.cancel().catch(() => void 0);
+    return { truncated: false, ...contentType ? { contentType } : {} };
+  }
+  const { bytes, truncated } = await readCapped(response, maxBytes ?? MAX_READ_BYTES);
+  const text6 = () => new TextDecoder().decode(bytes);
+  if (contentType && /json/i.test(contentType)) {
+    try {
+      return { data: JSON.parse(text6()), contentType, truncated };
+    } catch {
+      return { data: text6(), contentType, truncated: true };
+    }
+  }
+  if (!contentType || /^text\/|diff|patch|xml|yaml/i.test(contentType)) return { data: text6(), ...contentType ? { contentType } : {}, truncated };
+  return { contentType, truncated, binary: bytes.byteLength };
+}
+async function readCapped(response, limit) {
+  const reader = response.body.getReader();
+  const chunks = [];
+  let size = 0;
+  let truncated = false;
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    if (size + value.byteLength > limit) {
+      chunks.push(value.subarray(0, limit - size));
+      size = limit;
+      truncated = true;
+      await reader.cancel().catch(() => void 0);
+      break;
+    }
+    chunks.push(value);
+    size += value.byteLength;
+  }
+  const bytes = new Uint8Array(size);
+  let offset = 0;
+  for (const chunk of chunks) {
+    bytes.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return { bytes, truncated };
+}
+var fileExists = (file3) => invalid(`The file ${file3.relative} already exists`, "Choose another path, or pass download.overwrite: true.");
+async function downloadTarget(root, path, overwrite) {
+  const file3 = await projectPath(root, path);
+  if (!overwrite && await stat(file3.absolute).then(() => true, () => false)) throw fileExists(file3);
+  return file3;
+}
+var tooLarge = (limit) => new SourceError({ code: "TOO_LARGE", what: `The download is over ${limit} bytes`, next: "Narrow the request, or download it outside OpenCode." });
+async function save(response, file3, options) {
+  const declared2 = Number(response.headers.get("content-length"));
+  if (Number.isFinite(declared2) && declared2 > options.maxBytes) {
+    await response.body?.cancel().catch(() => void 0);
+    throw tooLarge(options.maxBytes);
+  }
+  await mkdir(dirname2(file3.absolute), { recursive: true });
+  const temporary = join2(dirname2(file3.absolute), `.${basename(file3.absolute)}.${process.pid}.${Date.now()}.part`);
+  const hash2 = createHash7("sha256");
+  const handle = await open2(temporary, "wx");
+  let bytes = 0;
+  try {
+    if (response.body) {
+      for await (const chunk of response.body) {
+        bytes += chunk.byteLength;
+        if (bytes > options.maxBytes) throw tooLarge(options.maxBytes);
+        hash2.update(chunk);
+        await handle.write(chunk);
+      }
+    }
+    await handle.close();
+    if (options.overwrite) await rename(temporary, file3.absolute);
+    else {
+      await link(temporary, file3.absolute).catch((error2) => {
+        throw error2.code === "EEXIST" ? fileExists(file3) : error2;
+      });
+      await rm(temporary, { force: true });
+    }
+  } catch (error2) {
+    await handle.close().catch(() => void 0);
+    await rm(temporary, { force: true });
+    throw error2;
+  }
+  return { path: file3.relative, bytes, sha256: hash2.digest("hex") };
+}
+function base(response) {
+  const limit = Number(response.headers.get("x-ratelimit-limit"));
+  const remaining = Number(response.headers.get("x-ratelimit-remaining"));
+  const reset = Number(response.headers.get("x-ratelimit-reset"));
+  const rateLimit = response.headers.has("x-ratelimit-remaining") && Number.isFinite(limit) && Number.isFinite(remaining) && Number.isFinite(reset) ? { limit, remaining, resetAt: new Date(reset * 1e3).toISOString() } : void 0;
+  return { ok: response.ok, status: response.status, ...rateLimit ? { rateLimit } : {} };
+}
+function finish(response, body, deps, path) {
+  const output = { ...base(response), ...body.contentType ? { contentType: body.contentType } : {}, truncated: body.truncated, trust: TRUST2 };
+  const nextStep = failureStep(response, deps, body.data, path);
+  if (body.binary !== void 0) {
+    const save2 = "pass download: { path } to save it";
+    return { ...output, truncated: false, nextStep: nextStep ?? `The response is ${body.binary} bytes of ${body.contentType}; ${save2}.` };
+  }
+  if (body.data === void 0) return { ...output, ...nextStep ? { nextStep } : {} };
+  const inline = deps.maxInlineBytes ?? MAX_INLINE_BYTES;
+  const capped = capInline(body.data, inline);
+  const truncated = output.truncated || capped.truncated;
+  return {
+    ...output,
+    data: capped.data,
+    truncated,
+    ...nextStep ? { nextStep } : truncated ? { nextStep: `The result was cut at ${inline === MAX_INLINE_BYTES ? "100,000" : inline.toLocaleString("en-US")} bytes. Narrow it with query parameters such as per_page${deps.enterprise ? "" : ", or read one file with mcp:get_file_contents"}.` } : {}
+  };
+}
+function failureStep(response, deps, data, path) {
+  if (response.ok) return void 0;
+  if (response.status === 401) return `GitHub rejected the saved sign-in. Run /connect and choose ${deps.service} to sign in again.`;
+  if (response.headers.get("x-ratelimit-remaining") === "0") {
+    const reset = Number(response.headers.get("x-ratelimit-reset"));
+    return `The rate limit is used up. Try again after ${Number.isFinite(reset) ? new Date(reset * 1e3).toISOString() : "the reset time"}.`;
+  }
+  const message2 = data?.message;
+  const said = (pattern) => typeof message2 === "string" && pattern.test(message2);
+  if ((response.status === 403 || response.status === 429) && (response.headers.has("retry-after") || said(/secondary rate limit/i))) {
+    const wait = Number(response.headers.get("retry-after"));
+    return `GitHub's secondary rate limit stopped this call. Wait ${Number.isFinite(wait) && wait > 0 ? `${wait} seconds` : "a minute"}, then try again, and make fewer calls at once.`;
+  }
+  const sso = response.headers.get("x-github-sso");
+  if (response.status === 403 && sso) {
+    const url2 = ssoUrl(sso, deps.endpoints);
+    return `The organization requires SAML single sign-on for this sign-in. ${url2 ? `Open ${url2} to authorize it` : "Authorize it for the organization on GitHub"}, then try again.`;
+  }
+  const app = isAppToken(deps.token);
+  const owner = ownerOf(path);
+  if (response.status === 403 && (said(/not accessible by integration/i) || app && response.headers.has("x-accepted-github-permissions"))) {
+    const needed = acceptedPermissions(response.headers.get("x-accepted-github-permissions"));
+    const what = needed.length > 0 ? `the permission ${needed.join(" or ")}` : "a permission this endpoint needs";
+    return `The GitHub App you signed in with lacks ${what}, or is not installed on ${owner ?? "that account or organization"}. ${installStep(deps.endpoints, deps.appSlug)}, or ask its owner to add the permission.`;
+  }
+  const accepted = scopes(response.headers.get("x-accepted-oauth-scopes"));
+  const granted = scopes(response.headers.get("x-oauth-scopes"));
+  if (response.status === 403 && !app && accepted.length > 0 && !accepted.some((scope2) => granted.includes(scope2))) {
+    const scope2 = accepted.join(" or ");
+    return deps.deviceSignIn ? `The sign-in lacks the scope ${scope2}. Add it to the plugin option scopes, then run /connect and choose ${deps.service} to sign in again.` : `The token lacks the scope ${scope2}. Create a token with it on GitHub (Settings, Developer settings, Personal access tokens), then run /connect and choose ${deps.service} to replace it.`;
+  }
+  if (response.status === 403 && typeof message2 === "string" && /not accessible by personal access token/i.test(message2)) {
+    const needed = acceptedPermissions(response.headers.get("x-accepted-github-permissions"));
+    const what = needed.length > 0 ? `the fine-grained permission ${needed.join(" or ")}` : "a fine-grained permission this endpoint needs";
+    const instead = deps.deviceSignIn ? `, or run /connect, choose ${deps.service} and sign in with GitHub instead of a token` : "";
+    return `The token lacks ${what}. Add it to the token on GitHub (Settings, Developer settings, Personal access tokens)${instead}.`;
+  }
+  if (response.status === 404 && app) {
+    return `GitHub answers 404 for a wrong path, for one the account cannot see, and for a repository the GitHub App you signed in with is not installed on. Check the path; if it is right, the App may not be installed on ${owner ?? "that account or organization"}: ${installStep(deps.endpoints, deps.appSlug).replace(/^I/, "i")}.`;
+  }
+  if (response.status === 404) return `GitHub answers 404 for a wrong path and for one the account cannot see on ${new URL(deps.endpoints.api).host}. Check the path and the account's access.`;
+  return void 0;
+}
+function ssoUrl(header, endpoints) {
+  const url2 = URL.parse(/url=(\S+)/.exec(header)?.[1] ?? "");
+  return url2 && url2.protocol === "https:" && url2.host === new URL(endpoints.web).host ? url2.href : void 0;
+}
+function acceptedPermissions(header) {
+  return (header ?? "").split(/[;,]/).map((part) => part.trim()).filter((part) => /^[a-z_]+=[a-z]+$/.test(part)).map((part) => {
+    const [key, level] = part.split("=");
+    return `${permissionName(key)} (${level})`;
+  });
+}
+function scopes(header) {
+  return (header ?? "").split(",").map((scope2) => scope2.trim()).filter(Boolean);
+}
+function nextLink(response, endpoints) {
+  const link2 = response.headers.get("link");
+  const match = link2 && /<([^>]+)>\s*;\s*rel="next"/.exec(link2);
+  if (!match) return void 0;
+  const url2 = URL.parse(match[1]);
+  return url2 ? quietly(() => apiTarget(url2, "GET", endpoints)) : void 0;
+}
+function listOf(value) {
+  if (Array.isArray(value)) return { items: value };
+  if (value && typeof value === "object") {
+    const arrays = Object.entries(value).filter(([, item2]) => Array.isArray(item2));
+    if (arrays.length === 1) return { key: arrays[0][0], items: arrays[0][1] };
+  }
+  return void 0;
+}
+function join_(previous, page) {
+  const left = listOf(previous);
+  const right = listOf(page);
+  if (!left || !right || left.key !== right.key) return void 0;
+  const items = [...left.items, ...right.items];
+  return left.key === void 0 ? items : { ...previous, [left.key]: items };
+}
+function itemCount(value) {
+  return listOf(value)?.items.length ?? 0;
+}
+function capItems(value, max) {
+  const list3 = listOf(value);
+  if (!list3 || list3.items.length <= max) return { data: value, dropped: false };
+  const items = list3.items.slice(0, max);
+  return { data: list3.key === void 0 ? items : { ...value, [list3.key]: items }, dropped: true };
+}
+function capInline(value, max) {
+  const size = (item2) => Buffer.byteLength(typeof item2 === "string" ? item2 : JSON.stringify(item2) ?? "");
+  if (size(value) <= max) return { data: value, truncated: false };
+  if (typeof value === "string") return { data: Buffer.from(value).subarray(0, max).toString("utf8"), truncated: true };
+  const list3 = listOf(value);
+  if (list3) {
+    const kept = [];
+    let used = list3.key === void 0 ? 2 : size({ ...value, [list3.key]: [] });
+    for (const item2 of list3.items) {
+      used += size(item2) + 1;
+      if (used > max) break;
+      kept.push(item2);
+    }
+    return { data: list3.key === void 0 ? kept : { ...value, [list3.key]: kept }, truncated: true };
+  }
+  return { data: Buffer.from(JSON.stringify(value)).subarray(0, max).toString("utf8"), truncated: true };
+}
+
 // src/handlers/shared.ts
 var EMPTY = { type: "object", properties: {}, additionalProperties: false };
 function refuseInput(problems) {
@@ -23065,7 +22828,7 @@ function refuseSource(plugin2, source2) {
 function unguardedOf(call) {
   return call.unguardedAgents();
 }
-function serviceOf2(credential) {
+function serviceOf(credential) {
   return credential.host === void 0 ? "GitHub" : "GitHub Enterprise";
 }
 async function credentialFor(runtime, call) {
@@ -23288,7 +23051,7 @@ function commitHandler(runtime, action2) {
     output: ACTION_OUTPUT,
     async run(_input, call) {
       const plan = call.plan;
-      if (!plain8(plan) || !plain8(plan["input"])) {
+      if (!plain7(plan) || !plain7(plan["input"])) {
         throw new SourceError({ code: "PLAN_INVALID", what: `${action2.id}'s plan carries no input`, next: "Plan again, then commit with the planId it answers." });
       }
       const credential = await credentialFor(runtime, call);
@@ -23300,7 +23063,7 @@ function commitHandler(runtime, action2) {
     }
   };
 }
-var plain8 = (value) => typeof value === "object" && value !== null && !Array.isArray(value);
+var plain7 = (value) => typeof value === "object" && value !== null && !Array.isArray(value);
 function actionHandlers(runtime) {
   const handlers = {};
   for (const action2 of runtime.manifest.actions) {
@@ -23331,7 +23094,7 @@ function eventsListHandler(runtime) {
             host: credential.host,
             request: parsed.value,
             now: runtime.clock(),
-            service: serviceOf2(credential)
+            service: serviceOf(credential)
           },
           signal: call.signal
         });
@@ -23442,7 +23205,7 @@ function probeHandler(runtime) {
       try {
         const answer = await runtime.provider.probe({
           credential,
-          request: { alias: call.account, login: credential.login, host: credential.host, service: serviceOf2(credential) }
+          request: { alias: call.account, login: credential.login, host: credential.host, service: serviceOf(credential) }
         });
         await runtime.accounts.clear(call.account);
         return answer;
@@ -23599,7 +23362,7 @@ var GRANT_RECEIPT_PREFIX = "grant:jti:";
 var ACTION_KEY_SYMBOLS = Object.freeze([/* @__PURE__ */ Symbol.for("metal.action-key"), /* @__PURE__ */ Symbol.for("opencode.action-key")]);
 var KID2 = /^[A-Za-z0-9._:-]{1,64}$/;
 var PRIVATE_PEM2 = /-----BEGIN (?:[A-Z0-9]+ )*PRIVATE KEY-----/;
-var plain9 = (value) => typeof value === "object" && value !== null && !Array.isArray(value);
+var plain8 = (value) => typeof value === "object" && value !== null && !Array.isArray(value);
 function publicKeyOf(value) {
   if (typeof value === "object" && value !== null) {
     const held = value;
@@ -23624,7 +23387,7 @@ function publicKeyOf(value) {
   return void 0;
 }
 function keysOf(value) {
-  if (!plain9(value) || typeof value["kid"] !== "string" || !KID2.test(value["kid"])) return void 0;
+  if (!plain8(value) || typeof value["kid"] !== "string" || !KID2.test(value["kid"])) return void 0;
   const key = publicKeyOf(value["jwk"] ?? value["publicKey"] ?? (typeof value["x"] === "string" ? value : void 0));
   if (key === void 0) return void 0;
   const revoked = Array.isArray(value["revoked"]) && value["revoked"].every((id) => typeof id === "string") ? [...value["revoked"]] : void 0;
@@ -23675,6 +23438,221 @@ function grantWiring(ctx, audience, scope2 = globalThis) {
   if (keys === void 0) return void 0;
   if (typeof ctx.storage?.get !== "function" || typeof ctx.storage?.set !== "function") return void 0;
   return { keys, audience, store: grantStore(ctx) };
+}
+
+// src/provider/issues.ts
+var MAX_ROWS = 100;
+var CELL_MAX = 200;
+var COLUMNS = [
+  { key: "kind", label: "Kind" },
+  { key: "number", label: "Number" },
+  { key: "title", label: "Title" },
+  { key: "state", label: "State" },
+  { key: "labels", label: "Labels" },
+  { key: "closed_at", label: "Closed" },
+  { key: "updated_at", label: "Updated" },
+  { key: "url", label: "URL" }
+];
+var QUERY = `query Issues(
+  $owner: String!
+  $repo: String!
+  $issueStates: [IssueState!]!
+  $pullRequestStates: [PullRequestState!]!
+  $first: Int!
+  $withIssues: Boolean!
+  $withPullRequests: Boolean!
+) {
+  repository(owner: $owner, name: $repo) {
+    issues(first: $first, states: $issueStates, orderBy: { field: UPDATED_AT, direction: DESC }) @include(if: $withIssues) {
+      nodes {
+        number
+        title
+        state
+        author { login }
+        labels(first: 20) { nodes { name } }
+        assignees(first: 20) { nodes { login } }
+        comments { totalCount }
+        createdAt
+        updatedAt
+        closedAt
+        url
+      }
+    }
+    pullRequests(first: $first, states: $pullRequestStates, orderBy: { field: UPDATED_AT, direction: DESC }) @include(if: $withPullRequests) {
+      nodes {
+        number
+        title
+        state
+        isDraft
+        author { login }
+        labels(first: 20) { nodes { name } }
+        assignees(first: 20) { nodes { login } }
+        comments { totalCount }
+        createdAt
+        updatedAt
+        closedAt
+        mergedAt
+        url
+      }
+    }
+  }
+}`;
+var plain9 = (value) => typeof value === "object" && value !== null && !Array.isArray(value);
+function cell(value) {
+  if (typeof value !== "string" || value === "") return null;
+  return value.length <= CELL_MAX ? value : `${value.slice(0, CELL_MAX - 3)}...`;
+}
+function nodes(value) {
+  if (!plain9(value) || !Array.isArray(value.nodes)) return [];
+  return value.nodes.filter(plain9);
+}
+function names(value, field2) {
+  const found = nodes(value).map((node2) => node2[field2]).filter((name) => typeof name === "string" && name !== "");
+  return found.length === 0 ? null : found.join(", ");
+}
+function row(kind, node2) {
+  const author = plain9(node2.author) ? cell(node2.author.login) : null;
+  const comments = plain9(node2.comments) && typeof node2.comments.totalCount === "number" ? node2.comments.totalCount : null;
+  const closed = cell(node2.closedAt) ?? cell(node2.mergedAt);
+  return {
+    kind,
+    number: typeof node2.number === "number" ? node2.number : null,
+    title: cell(node2.title),
+    state: cell(node2.state)?.toLowerCase() ?? null,
+    labels: cell(names(node2.labels, "name")),
+    closed_at: closed,
+    updated_at: cell(node2.updatedAt),
+    url: cell(node2.url),
+    author,
+    assignees: cell(names(node2.assignees, "login")),
+    comments,
+    created_at: cell(node2.createdAt),
+    merged_at: cell(node2.mergedAt),
+    draft: typeof node2.isDraft === "boolean" ? node2.isDraft : null
+  };
+}
+function byUpdated(left, right) {
+  const a = typeof left.updated_at === "string" ? left.updated_at : "";
+  const b = typeof right.updated_at === "string" ? right.updated_at : "";
+  if (a !== b) return b.localeCompare(a);
+  const leftNumber = typeof left.number === "number" ? left.number : 0;
+  const rightNumber = typeof right.number === "number" ? right.number : 0;
+  return rightNumber - leftNumber;
+}
+function graphqlError(value) {
+  if (!plain9(value) || !Array.isArray(value.errors)) return void 0;
+  for (const error2 of value.errors) {
+    if (!plain9(error2) || typeof error2.message !== "string" || error2.message.trim() === "") continue;
+    const message2 = error2.message.replace(/\s+/g, " ").trim();
+    return message2.length <= CELL_MAX ? message2 : `${message2.slice(0, CELL_MAX - 3)}...`;
+  }
+  return void 0;
+}
+async function issuesSnapshot(call, request, now) {
+  const state = request.state ?? "open";
+  const kind = request.kind ?? "both";
+  const limit = Math.max(1, Math.min(MAX_ROWS, request.limit ?? 50));
+  const issueStates = state === "open" ? ["OPEN"] : state === "closed" ? ["CLOSED"] : ["OPEN", "CLOSED"];
+  const pullRequestStates = state === "open" ? ["OPEN"] : state === "closed" ? ["CLOSED", "MERGED"] : ["OPEN", "CLOSED", "MERGED"];
+  const output = await call(QUERY, {
+    owner: request.owner,
+    repo: request.repo,
+    issueStates,
+    pullRequestStates,
+    first: limit,
+    withIssues: kind !== "pull_requests",
+    withPullRequests: kind !== "issues"
+  });
+  if (!output.ok) {
+    const code = output.status === 401 ? "NEEDS_SIGN_IN" : output.status === 429 ? "RATE_LIMITED" : "UNAVAILABLE";
+    const error2 = graphqlError(output.data);
+    throw new SourceError({
+      code,
+      what: error2 === void 0 ? `GitHub answered the issues read for ${request.owner}/${request.repo} with ${output.status}` : `GitHub answered the issues read for ${request.owner}/${request.repo} with a GraphQL error: ${error2}`,
+      next: output.nextStep ?? "Check the owner and repository names, then try again."
+    });
+  }
+  if (output.truncated) {
+    throw new SourceError({
+      code: "TOO_LARGE",
+      what: `GitHub's answer for ${request.owner}/${request.repo} was larger than the plugin reads whole`,
+      next: "Ask for fewer rows with limit, or narrow state or kind."
+    });
+  }
+  const envelope2 = plain9(output.data) ? output.data : void 0;
+  const data = envelope2 !== void 0 && plain9(envelope2.data) ? envelope2.data : envelope2;
+  const repository = data !== void 0 && plain9(data.repository) ? data.repository : void 0;
+  if (repository === void 0) {
+    throw new SourceError({
+      code: "UNAVAILABLE",
+      what: `GitHub returned no repository ${request.owner}/${request.repo}`,
+      next: "Check the owner and repository names, and that the sign-in can read the repository."
+    });
+  }
+  const rows = [
+    ...kind === "pull_requests" ? [] : nodes(repository.issues).map((node2) => row("issue", node2)),
+    ...kind === "issues" ? [] : nodes(repository.pullRequests).map((node2) => row("pull_request", node2))
+  ];
+  rows.sort(byUpdated);
+  return { data: { columns: COLUMNS, rows: rows.slice(0, limit) }, asOf: new Date(now).toISOString(), trust: "untrusted" };
+}
+
+// src/provider/client.ts
+var serviceOf2 = (credential) => credential.host === void 0 ? "GitHub" : "GitHub Enterprise";
+function createProvider(options) {
+  const send2 = options.fetch ?? ((url2, init) => fetch(url2, init));
+  const depsFor = (credential, input) => ({
+    token: credential.token,
+    endpoints: endpointsFor(credential.host),
+    service: serviceOf2(credential),
+    deviceSignIn: options.deviceSignIn,
+    ...options.appSlug === void 0 ? {} : { appSlug: options.appSlug },
+    fetch: send2,
+    ...input.signal === void 0 ? {} : { signal: input.signal },
+    root: input.root,
+    ...credential.host === void 0 ? {} : { enterprise: true },
+    ...input.maxReadBytes === void 0 ? {} : { maxReadBytes: input.maxReadBytes },
+    ...input.maxInlineBytes === void 0 ? {} : { maxInlineBytes: input.maxInlineBytes }
+  });
+  const get = (credential, input) => {
+    const endpoints = endpointsFor(credential.host);
+    return async (path, query, maxBytes) => {
+      const deps = depsFor(credential, {
+        ...input.signal === void 0 ? {} : { signal: input.signal },
+        root: "/",
+        maxReadBytes: maxBytes ?? EVENTS_MAX_BYTES,
+        maxInlineBytes: maxBytes ?? EVENTS_MAX_BYTES
+      });
+      return callRest({ method: "GET", path, query }, restTarget({ method: "GET", path, query }, endpoints), deps);
+    };
+  };
+  return {
+    async api(input) {
+      const endpoints = endpointsFor(input.credential.host);
+      const deps = depsFor(input.credential, { ...input.signal === void 0 ? {} : { signal: input.signal }, root: input.root });
+      const described = describeCall(input.input, endpoints);
+      const output = "graphql" in input.input ? await callGraphql(input.input, deps) : await callRest(input.input, restTarget(input.input, endpoints), deps);
+      return { output, changed: described.kind === "write" };
+    },
+    async issues(input) {
+      const deps = depsFor(input.credential, {
+        ...input.signal === void 0 ? {} : { signal: input.signal },
+        root: "/",
+        // The selected fields of 100 issues and pull requests stay well under this; a bigger answer is refused, not cut.
+        maxInlineBytes: 9e5
+      });
+      const call = (query, variables) => callGraphql({ graphql: { query, variables } }, deps);
+      return issuesSnapshot(call, input.request, input.now);
+    },
+    async page(input) {
+      return listEvents(get(input.credential, { ...input.signal === void 0 ? {} : { signal: input.signal } }), input.request);
+    },
+    async probe(input) {
+      const deps = depsFor(input.credential, { root: "/" });
+      const probeGet = async (path, query) => callRest({ method: "GET", path, query }, restTarget({ method: "GET", path, query }, deps.endpoints), deps);
+      return probeEvents(probeGet, input.request);
+    }
+  };
 }
 
 // src/index.ts

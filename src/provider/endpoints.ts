@@ -31,13 +31,9 @@ export function endpointsFor(host: string | undefined): Endpoints {
   return { web, api: `${web}/api/v3`, graphql: `${web}/api/graphql`, uploads: `${web}/api/uploads` }
 }
 
-/** GitHub's hosted MCP server. It serves github.com only; an Enterprise alias uses an integration of its own. */
-export const MCP_URL = "https://api.githubcopilot.com/mcp/"
-
 /**
- * The URL of one alias's MCP server. GitHub hosts one server for every account, and the OAuth credential selects the
- * account, so every alias uses the same URL under its own server name.
+ * GitHub's hosted MCP server. It serves github.com only; an Enterprise alias uses an integration of its own. GitHub
+ * hosts one server for every account, and the OAuth credential selects the account, so every alias uses this one URL
+ * under its own server name.
  */
-export function mcpServerUrl(): string {
-  return MCP_URL
-}
+export const MCP_URL = "https://api.githubcopilot.com/mcp/"

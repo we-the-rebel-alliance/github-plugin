@@ -16,15 +16,15 @@ export function restKind(method: string, path: string): Kind {
   return method === "POST" && POST_READS.includes(path) ? "read" : "write"
 }
 
-export type GraphqlOperation = { readonly type: "query" | "mutation" | "subscription"; readonly fields: readonly string[] }
+type GraphqlOperation = { readonly type: "query" | "mutation" | "subscription" }
 
 /**
- * The operations of an executable GraphQL document, with the root field names of each, or
- * undefined when the document cannot be read. A lexical scan, not a full parser: it skips
- * comments, strings (block strings too), commas and whitespace, and follows brackets, so
- * keywords inside strings, arguments or selections never count.
+ * The operations of an executable GraphQL document, or undefined when the document cannot be
+ * read. A lexical scan, not a full parser: it skips comments, strings (block strings too),
+ * commas and whitespace, and follows brackets, so keywords inside strings, arguments or
+ * selections never count.
  */
-export function graphqlOperations(document: string): GraphqlOperation[] | undefined {
+function graphqlOperations(document: string): GraphqlOperation[] | undefined {
   const tokens = tokenize(document)
   if (!tokens) return undefined
   const operations: GraphqlOperation[] = []
@@ -54,7 +54,7 @@ export function graphqlOperations(document: string): GraphqlOperation[] | undefi
     const selection = readSelection(tokens, index)
     if (!selection) return undefined
     index = selection.end
-    if (type !== "fragment") operations.push({ type, fields: selection.fields })
+    if (type !== "fragment") operations.push({ type })
   }
   return operations
 }
@@ -64,9 +64,8 @@ export function graphqlKind(document: string): Kind {
   return operations?.length === 1 && operations[0]!.type === "query" ? "read" : "write"
 }
 
-/** The selection set starting at `start` (a "{"): its end index and its top-level field names. */
-function readSelection(tokens: readonly string[], start: number): { end: number; fields: string[] } | undefined {
-  const fields: string[] = []
+/** The selection set starting at `start` (a "{"): the index just past its closing brace. */
+function readSelection(tokens: readonly string[], start: number): { end: number } | undefined {
   let braces = 0
   let parens = 0
   for (let index = start; index < tokens.length; index++) {
@@ -76,20 +75,11 @@ function readSelection(tokens: readonly string[], start: number): { end: number;
     else if (token === "{") braces++
     else if (token === "}") {
       braces--
-      if (braces === 0 && parens === 0) return { end: index + 1, fields }
-    } else if (braces === 1 && parens === 0 && isRootField(tokens, index)) fields.push(token)
+      if (braces === 0 && parens === 0) return { end: index + 1 }
+    }
     if (braces < 0 || parens < 0) return undefined
   }
   return undefined
-}
-
-/** A name in a top-level selection that is a field: not an alias, a fragment spread, a type condition or a directive. */
-function isRootField(tokens: readonly string[], index: number): boolean {
-  if (!/^[_A-Za-z]/.test(tokens[index]!)) return false
-  const previous = tokens[index - 1]
-  if (previous === "..." || previous === "@" || previous === "$") return false
-  if (previous === "on" && tokens[index - 2] === "...") return false
-  return tokens[index + 1] !== ":"
 }
 
 /** Punctuators and names; strings, numbers, comments and commas are dropped. Undefined on an unterminated string. */

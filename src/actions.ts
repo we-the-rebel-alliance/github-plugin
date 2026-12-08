@@ -15,7 +15,7 @@ import { checkedApiInput } from "./handlers/api.ts"
 import { credentialFor, refuseInput, type HandlerRuntime } from "./handlers/shared.ts"
 
 /** What an action's commit answers: the API answer, marked untrusted. */
-export const ACTION_OUTPUT: JsonSchema = {
+const ACTION_OUTPUT: JsonSchema = {
   type: "object",
   title: "Action result",
   properties: {
@@ -27,12 +27,12 @@ export const ACTION_OUTPUT: JsonSchema = {
 }
 
 /** The action's suffix after `github.`, which names its plan and commit methods. */
-export function actionSuffix(action: ActionItem): string {
+function actionSuffix(action: ActionItem): string {
   return action.preview.startsWith("plan_") ? action.preview.slice("plan_".length) : action.commit.slice("commit_".length)
 }
 
 /** What a person reads as the action's name. */
-export function actionTitle(action: ActionItem): string {
+function actionTitle(action: ActionItem): string {
   const suffix = actionSuffix(action)
   if (suffix === "api") return "GitHub's REST and GraphQL API"
   return suffix.replaceAll("_", " ").replace(/^./, (first) => first.toUpperCase())

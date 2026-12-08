@@ -8,7 +8,7 @@ export const NOW = Date.parse("2026-11-25T09:00:00.000Z")
 
 /** The two invented accounts. The fake accepts these values as its bearer credentials. */
 export const WORK_ACCESS = "fixture-work-access"
-export const PERSONAL_ACCESS = "fixture-personal-access"
+const PERSONAL_ACCESS = "fixture-personal-access"
 
 export const ACCOUNTS: Readonly<Record<string, Credential>> = {
   work: {
@@ -25,7 +25,7 @@ export const ACCOUNTS: Readonly<Record<string, Credential>> = {
   },
 }
 
-export interface RawIssue {
+interface RawIssue {
   readonly id: number
   readonly number: number
   readonly title: string
@@ -163,7 +163,7 @@ const PERSONAL: AccountData = {
 const DATA: Readonly<Record<string, AccountData>> = { "ana-work": WORK, "ana-personal": PERSONAL }
 
 /** A title longer than one table cell, so the 200-character cut is visible. */
-export const LONG_TITLE = `A title that is too long for one table cell ${"and keeps going ".repeat(12)}`
+const LONG_TITLE = `A title that is too long for one table cell ${"and keeps going ".repeat(12)}`
 
 /** Extra work issues for the issues source: a closed issue, a second open issue and a long open title. */
 export const EXTRA_WORK_ISSUES: readonly RawIssue[] = [
@@ -297,7 +297,7 @@ export interface FakeOptions {
   readonly failPaths?: readonly string[]
 }
 
-export interface FakeGitHub {
+interface FakeGitHub {
   readonly fetch: (url: string, init: RequestInit) => Promise<Response>
   readonly calls: readonly string[]
   /** The variables of each issues GraphQL read, so a test can check the state, kind and limit it sent. */

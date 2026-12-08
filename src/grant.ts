@@ -15,7 +15,7 @@ import type { GrantWiring } from "@we-the-rebel-alliance/plugin-contract/registe
 export const GRANT_RECEIPT_PREFIX = "grant:jti:"
 
 /** The host's published action-key accessors, metal's name first. */
-export const ACTION_KEY_SYMBOLS: readonly symbol[] = Object.freeze([Symbol.for("metal.action-key"), Symbol.for("opencode.action-key")])
+const ACTION_KEY_SYMBOLS: readonly symbol[] = Object.freeze([Symbol.for("metal.action-key"), Symbol.for("opencode.action-key")])
 
 const KID = /^[A-Za-z0-9._:-]{1,64}$/
 const PRIVATE_PEM = /-----BEGIN (?:[A-Z0-9]+ )*PRIVATE KEY-----/
@@ -23,7 +23,7 @@ const PRIVATE_PEM = /-----BEGIN (?:[A-Z0-9]+ )*PRIVATE KEY-----/
 const plain = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value)
 
 /** The part of the plugin context the grant wiring needs. */
-export interface GrantContext {
+interface GrantContext {
   readonly storage?:
     | {
         get(key: string): Promise<unknown>

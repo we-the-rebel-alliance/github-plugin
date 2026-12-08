@@ -5,12 +5,10 @@
  * GitHub Enterprise host), and every request is built from that host's endpoint set.
  */
 import { callGraphql, callRest, describeCall, restTarget, type ApiInput, type ApiOutput, type CallDeps, type Fetch } from "./api.ts"
-import { endpointsFor, mcpServerUrl, type Endpoints } from "./endpoints.ts"
+import { endpointsFor, type Endpoints } from "./endpoints.ts"
 import { EVENTS_MAX_BYTES, listEvents, probeEvents, type Get, type PageRequest, type ProbeRequest } from "./events.ts"
 import { issuesSnapshot, type GraphqlCall, type IssuesRequest, type IssuesSnapshot } from "./issues.ts"
 import type { EventsListResult, ProbeResult } from "@we-the-rebel-alliance/plugin-contract/events"
-
-export { endpointsFor, mcpServerUrl }
 
 /** One alias's GitHub sign-in, as the account wiring resolves it. */
 export interface Credential {
@@ -22,7 +20,7 @@ export interface Credential {
 }
 
 /** Which plugin options shape the provider's requests and its next steps. */
-export interface ProviderOptions {
+interface ProviderOptions {
   /** Whether device sign-in is offered (a clientId is set), so a token problem can point to it. */
   readonly deviceSignIn: boolean
   /** The GitHub App's URL name, for the link that installs it. */
@@ -32,7 +30,7 @@ export interface ProviderOptions {
 }
 
 /** What one api call answers, and whether it changed GitHub (the handler nudges apps when it did). */
-export interface ApiAnswer {
+interface ApiAnswer {
   readonly output: ApiOutput
   readonly changed: boolean
 }

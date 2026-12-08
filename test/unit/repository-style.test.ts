@@ -323,6 +323,20 @@ test("the package version is 0.0.7", () => {
   assert.equal(pkg.version, "0.0.7")
 })
 
+test("every test file is named in both the testing page and AGENTS.md, so neither can drift from the suite", () => {
+  const tests = readdirSync(join(root, "test"), { recursive: true, withFileTypes: true })
+    .filter((entry) => entry.isFile() && entry.name.endsWith(".test.ts"))
+    .map((entry) => relative(root, join(entry.parentPath, entry.name)).split("\\").join("/"))
+  assert.ok(tests.length > 0, "test/ holds no test file")
+  const prosePages = ["docs/development/testing.md", "AGENTS.md"]
+  const missing: string[] = []
+  for (const page of prosePages) {
+    const text = read(page)
+    for (const path of tests) if (!text.includes(`\`${path}\``)) missing.push(`${page} does not name ${path}`)
+  }
+  assert.deepEqual(missing, [], missing.join("; "))
+})
+
 test("every relative link in the README and in docs/ resolves", () => {
   const broken: string[] = []
   for (const path of ["README.md", ...pagesIn(docs).map((page) => relative(root, page))]) {

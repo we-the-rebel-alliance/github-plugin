@@ -28,11 +28,14 @@ runs every test with Node 24's own test runner.
 | `test/unit/provider.test.ts` | the REST and GraphQL mapping, the page and cursor, the issues table, probe and the failure codes |
 | `test/unit/handlers.test.ts` | every handler, with the `changed`, `status` and `account` nudges |
 | `test/unit/skills.test.ts` | `readSkills` and `registerSkills`: the shipped set, a folded description, the refusals and the transform |
+| `test/unit/account-telemetry.test.ts` | a status that changes an alias writes its one account event, and a repeated status writes none |
+| `test/unit/notice.test.ts` | every package the bundle inlines carries its verbatim licence in `NOTICE` |
 | `test/unit/repository-style.test.ts` | the README's sections, the docs site, the workflows, every relative link and the standard's legacy words |
 | `test/unit/lockfile.test.ts` | every `cross-spawn` in `package-lock.json` is 7.1.2 or later, past GHSA-ghv9-86vm-4v8m |
 | `test/unit/contract-pin.test.ts` | the contract pin in `package.json` and the lockfile, the tag and commit the README and contract page name, no `ssh://` lockfile URL, and no brand in `dist/` |
 | `test/conformance/fixture.test.ts` | the recorded conformance answers, replayed so a changed answer fails the test |
 | `test/host/host.test.ts` | the tested range and the clean `HOST_UNTESTED` refusal |
+| `test/host/mcp.test.ts` | the real 2.4.5 host registers one MCP server per github.com alias, with GitHub's hosted URL |
 | `test/host/rpc.test.ts` | a signed-in `events_list` page and issues table answer over the real 2.4.5 host RPC |
 | `test/host/skills.test.ts` | the real 2.4.5 host registers every skill and its YAML description |
 
