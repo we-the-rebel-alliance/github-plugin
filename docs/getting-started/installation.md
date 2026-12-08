@@ -2,7 +2,7 @@
 
 ## Requirements
 
-- OpenCode `>=2.4.1 <2.5.0`, tested on 2.4.1.
+- OpenCode `>=2.4.1 <2.5.0`, tested on 2.4.5.
 - A GitHub account, either github.com or a GitHub Enterprise Server.
 - A GitHub sign-in: GitHub device flow (an OAuth App or GitHub App client ID) or a fine-grained personal access token.
 
@@ -11,10 +11,10 @@
 Install from a release tag:
 
 ```sh
-opencode plugin add github:we-the-rebel-alliance/github-plugin#v0.0.6
+opencode plugin add github:we-the-rebel-alliance/github-plugin#v0.0.7
 ```
 
-The release is `v0.0.6`; a later release pins its own tag. A Git install does not update by itself: remove the
+The release is `v0.0.7`; a later release pins its own tag. A Git install does not update by itself: remove the
 exact tag you installed and add the next one. Start a new OpenCode session after the install.
 
 ## Sign in

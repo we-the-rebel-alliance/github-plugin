@@ -72,7 +72,7 @@ export function runtimeFor(input: { options?: Readonly<Record<string, unknown>>;
     plugin: manifest.plugin.name,
     manifest,
     version,
-    hostVersion: "2.4.1",
+    hostVersion: "2.4.5",
     accounts: fakeAccounts(input.options ?? OPTIONS, input.missing ?? []),
     accountEvents: SILENT_ACCOUNT_EVENTS,
     provider: createProvider({ deviceSignIn: true, fetch: fake.fetch }),
