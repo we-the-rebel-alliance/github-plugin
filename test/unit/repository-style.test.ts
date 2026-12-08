@@ -186,7 +186,7 @@ test("the MkDocs site is Material, with every page in the nav and every requirem
 
 // A called workflow's checks report as `<caller> / <callee>`, so the calling job is `plugin`, never `ci`, and `ci` is
 // the aggregate that needs every job. A called workflow cannot hold more permission than its caller grants.
-const REUSABLE = "494b0603415be54b4028b4c33e4f64b1a3d98266"
+const REUSABLE = "9845d9676dc7424f09171cec82ebefa97e77b88a"
 
 test("ci.yml calls the reusable plugin CI, and the required ci check needs every job", () => {
   const workflow = parseYaml(read(".github/workflows/ci.yml")) as Workflow
@@ -318,9 +318,9 @@ test("the site sets code in self-hosted OpenMono, with the licence and a pin for
   assert.ok(!/fonts\.googleapis\.com|fonts\.gstatic\.com|use\.typekit\.net/.test(mkdocs + css), "a font host is named")
 })
 
-test("the package version is 0.0.6", () => {
+test("the package version is 0.0.7", () => {
   const pkg = JSON.parse(read("package.json")) as { readonly version?: string }
-  assert.equal(pkg.version, "0.0.6")
+  assert.equal(pkg.version, "0.0.7")
 })
 
 test("every relative link in the README and in docs/ resolves", () => {

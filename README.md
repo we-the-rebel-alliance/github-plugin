@@ -31,7 +31,7 @@ GitHub from OpenCode, and for teams whose agents read and change their repositor
 - **For:** GitHub's repositories, code, issues, pull requests, Actions and security alerts in OpenCode, for people who work in GitHub from OpenCode and for teams whose agents read and change their repositories.
 - **Not for:** the plugin contract and its conformance kit, which `plugin-contract` holds; another service's tools, which that service's own `<name>-plugin` holds; or the OpenCode host and its credentials, which OpenCode owns.
 - **Publishes:** a GitHub release for each tag `vX.Y.Z` from `v0.0.0`, not an npm package: the packed plugin tarball at X.Y.Z with its `capabilities` manifest version 1, its plugin-contract v0 conformance report `conformance.json`, and `SHA256SUMS` with their SHA-256 digests.
-- **Consumes:** `plugin-contract` `v0.4.1` at commit `ae5b758c92cc6652d8738ce130b766026cfbbabd`, and OpenCode's `@opencode/plugin` 2.4.1 at its `sha512` digest, both pinned in `package-lock.json`; GitHub's hosted MCP server, its REST API version `2022-11-28` and its GraphQL API.
+- **Consumes:** `plugin-contract` `v0.4.3` at commit `a1c2ddc6f4337d061285081cb70a884ce8891f90`, and OpenCode's `@opencode/plugin` 2.4.5 at its `sha512` digest, both pinned in `package-lock.json`; GitHub's hosted MCP server, its REST API version `2022-11-28` and its GraphQL API.
 - **Run by:** the OpenCode hosts that install it, a person's OpenCode and a product host that pins a release tag. `deploy` does not run it.
 
 ## Highlights
@@ -49,7 +49,7 @@ GitHub from OpenCode, and for teams whose agents read and change their repositor
 - **Untrusted by default.** Every page, probe and `api` answer carries `trust: "untrusted"`, and GitHub's text never
   becomes an instruction or a status line.
 - **Nothing stored.** OpenCode holds the credentials; the plugin writes no token to disk and logs none.
-- **A tested host.** The plugin runs on OpenCode 2.4.1, and a release outside `>=2.4.1 <2.5.0` is refused with
+- **A tested host.** The plugin runs on OpenCode 2.4.5, and a release outside `>=2.4.1 <2.5.0` is refused with
   `HOST_UNTESTED`.
 
 ## 30-second start
@@ -57,10 +57,10 @@ GitHub from OpenCode, and for teams whose agents read and change their repositor
 OpenCode `>=2.4.1 <2.5.0`, and a GitHub account.
 
 ```sh
-opencode plugin add github:we-the-rebel-alliance/github-plugin#v0.0.6
+opencode plugin add github:we-the-rebel-alliance/github-plugin#v0.0.7
 ```
 
-The release is `v0.0.6`; a later release pins its own tag. Start a new session, run `/connect`, choose GitHub, and
+The release is `v0.0.7`; a later release pins its own tag. Start a new session, run `/connect`, choose GitHub, and
 ask the agent to call the plugin's `status` tool. It reports each alias, its state and one next step.
 [Quick start](docs/getting-started/quickstart.md) reads a repository and a page of activity.
 
@@ -257,7 +257,7 @@ The contract's codes, generated from the contract.
 | `INPUT_INVALID` | the input does not match the method's schema |
 | `SOURCE_UNKNOWN` | the plugin declares no such source |
 | `SCHEMA_VIOLATION` | an answer does not keep the contract's shape |
-| `PERMISSION_DENIED` | the person's grant does not cover the call |
+| `PERMISSION_DENIED` | the person's grant does not cover the call, or the person declined the change |
 | `PLAN_INVALID` | the plan is missing, or belongs to another method |
 | `PLAN_USED` | the plan was already used by an earlier commit |
 | `GRANT_INVALID` | the action grant did not verify, or was already spent |

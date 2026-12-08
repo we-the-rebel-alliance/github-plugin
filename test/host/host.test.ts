@@ -6,7 +6,7 @@ import { manifest } from "../../src/manifest.ts"
 const context = (version: string, options: Record<string, unknown> = {}) => ({ app: { version }, options })
 
 test("the tested host starts the plugin", () => {
-  assert.doesNotThrow(() => assertHost(context("2.4.1"), manifest))
+  assert.doesNotThrow(() => assertHost(context("2.4.5"), manifest))
 })
 
 test("an untested host is refused with HOST_UNTESTED and a next step", () => {

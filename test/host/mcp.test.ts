@@ -56,7 +56,7 @@ async function isolatedHost(input: { content: string; plugins: readonly Plugin.P
   const host = await OpenCode.create({
     plugins: input.plugins,
     config: { content: input.content, directory: config, project: false },
-    app: { name: "opencode", version: "2.4.1" },
+    app: { name: "opencode", version: "2.4.5" },
     models: { fetch: false },
     fs: { filewatcher: false },
     log: { level: "error", emit: () => undefined },
@@ -81,7 +81,7 @@ async function serversOf(host: Awaited<ReturnType<typeof isolatedHost>>["host"],
   }
 }
 
-test("the real 2.4.1 host registers the github MCP server for the default account", async () => {
+test("the real 2.4.5 host registers the github MCP server for the default account", async () => {
   const probe = configProbe()
   const edge = await isolatedHost({ content: "{}", plugins: [built, probe.plugin] })
   try {
@@ -103,7 +103,7 @@ test("the real 2.4.1 host registers the github MCP server for the default accoun
   }
 })
 
-test("the real 2.4.1 host registers one MCP server per account alias", async () => {
+test("the real 2.4.5 host registers one MCP server per account alias", async () => {
   const probe = configProbe()
   const edge = await isolatedHost({
     content: JSON.stringify({ plugins: [{ package: root, options: { accounts: { work: {}, personal: {} } } }] }),

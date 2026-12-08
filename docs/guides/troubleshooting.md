@@ -45,7 +45,7 @@ the file outside OpenCode.
 
 ## `HOST_UNTESTED`
 
-OpenCode is outside the plugin's tested range. Install OpenCode 2.4.1, or set `allowUntestedHost` only when you accept
+OpenCode is outside the plugin's tested range. Install OpenCode 2.4.5, or set `allowUntestedHost` only when you accept
 an untested host.
 
 ## Wrong repository or account data

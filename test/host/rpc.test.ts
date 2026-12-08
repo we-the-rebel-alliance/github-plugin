@@ -13,11 +13,11 @@ const root = fileURLToPath(new URL("../../", import.meta.url))
 const built = (await import(pathToFileURL(join(root, "dist", "index.js")).href)).default
 
 /**
- * The RPC door on the real OpenCode 2.4.1 host, with a signed-in account and the deterministic fake GitHub.
+ * The RPC door on the real OpenCode 2.4.5 host, with a signed-in account and the deterministic fake GitHub.
  *
  * A read's answer is encoded against its declared output schema, and `events_list` declares `PAGE_SCHEMA`, whose
  * `pattern` keywords the host disables unless the schema carries the contract's Standard Schema marker. Contract
- * `v0.4.1` attaches that marker to every RPC output schema, so the page is accepted here; before it, the same call
+ * `v0.4.3` attaches that marker to every RPC output schema, so the page is accepted here; before it, the same call
  * failed with `rpc.invalid_output` at `schema.properties.source.pattern`.
  */
 async function hostWithFakeGitHub() {
@@ -35,7 +35,7 @@ async function hostWithFakeGitHub() {
     const host = await OpenCode.create({
       plugins: [built],
       config: { content: "{}", directory: config, project: false },
-      app: { name: "opencode", version: "2.4.1" },
+      app: { name: "opencode", version: "2.4.5" },
       models: { fetch: false },
       fs: { filewatcher: false },
       log: { level: "error", emit: () => undefined },
@@ -77,7 +77,7 @@ async function signedIn(host: Awaited<ReturnType<typeof hostWithFakeGitHub>>["ho
   return { sessionID: session.id, server: server.name }
 }
 
-test("the real 2.4.1 host answers a signed-in events_list page over RPC", async () => {
+test("the real 2.4.5 host answers a signed-in events_list page over RPC", async () => {
   const world = await hostWithFakeGitHub()
   try {
     const { sessionID } = await signedIn(world.host, world.project)
@@ -97,7 +97,7 @@ test("the real 2.4.1 host answers a signed-in events_list page over RPC", async 
   }
 })
 
-test("the real 2.4.1 host answers the issues table over RPC", async () => {
+test("the real 2.4.5 host answers the issues table over RPC", async () => {
   const world = await hostWithFakeGitHub()
   try {
     const { sessionID } = await signedIn(world.host, world.project)

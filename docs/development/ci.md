@@ -27,7 +27,7 @@ The reusable `plugin / check` job:
 
 `plugin / docs` builds the site with `mkdocs build --strict` and the pinned `docs/requirements.txt`. `plugin / actionlint`
 lints every workflow against the runner labels in `.github/actionlint.yaml`, and `plugin / install` installs the pushed
-commit in OpenCode 2.4.1. The `pack` job runs `npm run pack`, the one step the reusable does not run. The `docs` job
+commit in OpenCode 2.4.5. The `pack` job runs `npm run pack`, the one step the reusable does not run. The `docs` job
 repeats the strict build and checks the faces, and `brand-check` runs the repository's own self-tested brand guard.
 
 `npm run check` runs the same steps in the same order locally, and adds the pack check and the brand guard. A pull request from a fork waits
