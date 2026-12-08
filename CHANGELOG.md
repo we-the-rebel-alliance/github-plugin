@@ -28,33 +28,7 @@ schema, source or action changes.
   font host.
 - CI, docs and release call the organisation's reusable workflows, pinned to one reviewed commit, with the merge queue
   trigger, the workflow-and-ref concurrency group and actionlint. `ci` is still the one required check, and the `pack`
-  job it needs stays here because the reusable does not run it.
-- `plugin-contract` moves to `v0.4.1` (commit `ae5b758c92cc6652d8738ce130b766026cfbbabd`). It trusts an RPC method's
-  output schema the way it already trusted the input envelope, so `events_list` answers over RPC on OpenCode 2.4.1
-  instead of failing with `rpc.invalid_output`; it removes the brand constant from the sign-in page, so `dist/` carries
-  no product brand; and it writes `none` rather than an em dash in generated tables. Nothing this plugin declares
-  changed.
-
-## 0.0.0 (2026-12-06)
-
-- The `v0.0.0` wave: version `0.0.0`, and the plugin's own `api` write declared as an action with a titled input schema
-  and preview and commit methods. The vendor's `mcp:` writes stay methods under contract decision D12: a pass-through
-  tool has no preview and commit for an action to name.
-- The docs site sets code in self-hosted OpenMono 1.001 and text in self-hosted Inter 4.1, with `font: false` and the
-  faces' licences and SHA-256 pins kept in `docs/fonts/`; the docs job proves the built site carries them and asks no
-  font host.
-- `issues` lists one repository's issues and pull requests as the contract's `table` snapshot, newest update first, with
-  optional `state`, `kind` and `limit`; the `github.issues` source makes it a provider for a dashboard, with one level
-  of structured data.
-
-## 0.0.6 (2026-12-02)
-
-- CI, docs and release call the organisation's reusable workflows, pinned to the reviewed commit: `plugin` runs the
-  plugin CI with the OpenCode install smoke test, `pages` publishes the site, and `release` makes the GitHub Release.
-  `ci` is still the one required check, and it needs the reusable call and the `pack` job, which the reusable does not
-  run.
-- The workflows gain the merge queue trigger, the workflow-and-ref concurrency group and actionlint, with the runner
-  labels in `.github/actionlint.yaml`.
+  job it needs stays here because the reusable does not run it. The runner labels are in `.github/actionlint.yaml`.
 - The copies of the organisation's defaults go: the issue forms, the pull request template and `SECURITY.md` live once
   in `we-the-rebel-alliance/.github`.
 - The contract resolves over `git+https://` in `package.json` and `package-lock.json`, so a fresh `npm ci` needs no SSH
@@ -62,6 +36,11 @@ schema, source or action changes.
 - `package.json` is private, and its description fits the standard's 120-character limit with no trailing full stop.
 - The dead `docs/plugin-standard.md` and `docs/contract.md` links point at plugin-contract's `docs/reference/`.
 - The README and the installation page pin the current release, `v0.0.6`.
+- `plugin-contract` moves to `v0.4.1` (commit `ae5b758c92cc6652d8738ce130b766026cfbbabd`). It trusts an RPC method's
+  output schema the way it already trusted the input envelope, so `events_list` answers over RPC on OpenCode 2.4.1
+  instead of failing with `rpc.invalid_output`; it removes the brand constant from the sign-in page, so `dist/` carries
+  no product brand; and it writes `none` rather than an em dash in generated tables. Nothing this plugin declares
+  changed.
 
 ## 0.0.2 (2026-12-01)
 

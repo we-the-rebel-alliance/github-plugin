@@ -20,7 +20,7 @@ export interface IssuesRequest {
 }
 
 /** The contract's `table` output. */
-export interface IssuesTable {
+interface IssuesTable {
   readonly columns: readonly { readonly key: string; readonly label: string }[]
   readonly rows: readonly Readonly<Record<string, string | number | boolean | null>>[]
 }

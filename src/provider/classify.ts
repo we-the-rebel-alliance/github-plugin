@@ -16,7 +16,7 @@ export function restKind(method: string, path: string): Kind {
   return method === "POST" && POST_READS.includes(path) ? "read" : "write"
 }
 
-export type GraphqlOperation = { readonly type: "query" | "mutation" | "subscription"; readonly fields: readonly string[] }
+type GraphqlOperation = { readonly type: "query" | "mutation" | "subscription"; readonly fields: readonly string[] }
 
 /**
  * The operations of an executable GraphQL document, with the root field names of each, or
@@ -24,7 +24,7 @@ export type GraphqlOperation = { readonly type: "query" | "mutation" | "subscrip
  * comments, strings (block strings too), commas and whitespace, and follows brackets, so
  * keywords inside strings, arguments or selections never count.
  */
-export function graphqlOperations(document: string): GraphqlOperation[] | undefined {
+function graphqlOperations(document: string): GraphqlOperation[] | undefined {
   const tokens = tokenize(document)
   if (!tokens) return undefined
   const operations: GraphqlOperation[] = []

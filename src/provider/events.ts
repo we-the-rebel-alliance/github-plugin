@@ -25,13 +25,13 @@ import type { ApiOutput } from "./api.ts"
 
 export const SOURCE = "github"
 /** The page's plugin name, as a consumer sees it. The handler also states it in the page. */
-export const PACKAGE = "@we-the-rebel-alliance/github-plugin"
+const PACKAGE = "@we-the-rebel-alliance/github-plugin"
 
 /** The plugin id a cursor is bound to. */
 const PLUGIN = "github"
 
 /** The most bytes one page's events hold; the cursor and the page's own fields take the rest of the source's 900,000. */
-export const PAGE_BYTES = 860_000
+const PAGE_BYTES = 860_000
 
 const LOGIN = /^[A-Za-z0-9-]{1,39}$/
 
@@ -39,14 +39,14 @@ const LOGIN = /^[A-Za-z0-9-]{1,39}$/
  * How old an item must be before a page lists it: GitHub's search index reaches a result within minutes, and listing a
  * second twice is worse than listing it on the next page.
  */
-export const SETTLE_MS = 5 * 60_000
+const SETTLE_MS = 5 * 60_000
 
 /** The notifications page GitHub serves. */
 const PER_PAGE = 50
 /** The most search results one search page reads. */
-export const SEARCH_PER_PAGE = 100
+const SEARCH_PER_PAGE = 100
 /** The size a search page falls back to when its answer is over the read's byte limit. */
-export const SEARCH_SMALL_PAGE = 10
+const SEARCH_SMALL_PAGE = 10
 
 /** The most bytes a source read takes from one GitHub answer whole. */
 export const EVENTS_MAX_BYTES = 32 * 1024 * 1024
@@ -54,20 +54,20 @@ export const EVENTS_MAX_BYTES = 32 * 1024 * 1024
 /** The most pages one search reads from its position in one call. */
 const SEARCH_PAGES = 6
 /** GitHub answers at most this many results for one search query, whatever its total_count says. */
-export const SEARCH_CAP = 1000
+const SEARCH_CAP = 1000
 /** The most search requests one call makes, across its three searches: GitHub allows 30 a minute for a signed-in user. */
-export const SEARCH_BUDGET = 30
+const SEARCH_BUDGET = 30
 /** The most notifications one call reads (10 pages of 50); a backlog over it is walked oldest first across calls. */
-export const NOTIFICATION_CAP = 500
+const NOTIFICATION_CAP = 500
 /** The largest backlog it counts; past it, or where GitHub will not page that far, the read answers a gap. */
-export const NOTIFICATION_COUNT_MAX = 64_000
+const NOTIFICATION_COUNT_MAX = 64_000
 const DAY_MS = 24 * 60 * 60_000
 /** GitHub keeps an inbox notification that is not saved for three months, taken as the shortest (89 days). */
-export const NOTIFICATION_RETENTION_MS = 89 * DAY_MS
+const NOTIFICATION_RETENTION_MS = 89 * DAY_MS
 /** How far behind its position each read looks again for notifications GitHub delivered late. */
-export const NOTIFICATION_LOOKBACK_MS = 6 * 60 * 60_000
+const NOTIFICATION_LOOKBACK_MS = 6 * 60 * 60_000
 /** The most notifications the cursor remembers as listed inside the lookback. */
-export const LOOKBACK_REMEMBERED = 16
+const LOOKBACK_REMEMBERED = 16
 /** A position after every item of its second: ids are digits, `owner/repo#n` or `owner/repo@sha`, all below it. */
 const AFTER_SECOND = "\uffff"
 /** Notifications about these are the issue and pull request stream's. */
@@ -112,9 +112,9 @@ interface Item extends Key {
  * share a key with odds of about one in 10^16 for a second of 1,000 results; the tie is then broken by id, except
  * against a cursor's position, which holds only the key.
  */
-export const ORDER_KEY_LENGTH = 11
+const ORDER_KEY_LENGTH = 11
 /** A search item's order key inside its second: its id, hashed. */
-export const orderKey = (id: string) => createHash("sha256").update(id).digest("base64url").slice(0, ORDER_KEY_LENGTH)
+const orderKey = (id: string) => createHash("sha256").update(id).digest("base64url").slice(0, ORDER_KEY_LENGTH)
 /** A notification's order key: its id, which GitHub gives as digits, or the hash of an id that is not. */
 const notificationKey = (id: string) => (/^\d{1,20}$/.test(id) ? id : orderKey(id))
 
@@ -153,7 +153,7 @@ const requiresSignIn = (get: Get, service: string): Get =>
   }
 
 /** The login in GET /user's answer, or a login itself. */
-export function loginOfAnswer(value: unknown): string | undefined {
+function loginOfAnswer(value: unknown): string | undefined {
   let data = value
   if (typeof data === "string") {
     try {
@@ -173,7 +173,7 @@ const actor = (role: string, user: unknown) => {
 }
 
 /** An issue or a pull request from /search/issues, as the event of its last change, in the issue or pull request stream. */
-export function issueItem(raw: unknown, account: string): Item | undefined {
+function issueItem(raw: unknown, account: string): Item | undefined {
   if (!record(raw)) return undefined
   const at = time(raw["updated_at"])
   const repo = text(raw["repository_url"])?.replace(/^.*\/repos\//, "")
@@ -202,7 +202,7 @@ export function issueItem(raw: unknown, account: string): Item | undefined {
 }
 
 /** A commit from /search/commits, at its committer date. */
-export function commitItem(raw: unknown, account: string): Item | undefined {
+function commitItem(raw: unknown, account: string): Item | undefined {
   if (!record(raw) || !record(raw["commit"])) return undefined
   const commit = raw["commit"]
   const sha = text(raw["sha"])
@@ -236,7 +236,7 @@ export function commitItem(raw: unknown, account: string): Item | undefined {
 }
 
 /** A notification thread, at its last update; undefined for one about an issue or a pull request. */
-export function notificationItem(raw: unknown, account: string): Item | undefined {
+function notificationItem(raw: unknown, account: string): Item | undefined {
   if (!record(raw) || !record(raw["subject"])) return undefined
   const subject = raw["subject"]
   const type = text(subject["type"])
@@ -710,7 +710,7 @@ const SEEN = /^([0-9a-f]{8})([0-9a-z]{1,11})$/
 /** The cursor's format, `k` in it. */
 const CURSOR_FORMAT = 1
 /** The most characters a cursor of format 1 has, well under the contract's MAX_CURSOR_LENGTH (1024). */
-export const CURSOR_MAX = 960
+const CURSOR_MAX = 960
 /** A time in a cursor: whole seconds in base 36, or `~` and milliseconds in base 36 for a time inside a second. */
 const timeText = (at: number) => (at % 1000 === 0 ? (at / 1000).toString(36) : `~${at.toString(36)}`)
 const TIME = /^(~?)([0-9a-z]{1,11})$/
@@ -801,7 +801,7 @@ function remember(position: Key, floor: number, seen: ReadonlyMap<string, number
  * and any loss the next read answers; the lookback forgets its oldest notifications until the cursor is at most
  * CURSOR_MAX characters.
  */
-export function encodeState(
+function encodeState(
   alias: string,
   login: string,
   owner: EventsOwner,

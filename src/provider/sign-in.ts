@@ -13,8 +13,8 @@ import { isAppToken } from "./github-app.ts"
 import { TOKEN_PERMISSIONS } from "./token-permissions.ts"
 import { SourceError } from "@we-the-rebel-alliance/plugin-contract/events"
 
-export const DEVICE_METHOD_ID = "github-device"
-export const TOKEN_METHOD_ID = "github-token"
+const DEVICE_METHOD_ID = "github-device"
+const TOKEN_METHOD_ID = "github-token"
 
 const TOKEN_PATTERN = /^(github_pat_[A-Za-z0-9_]{20,255}|ghp_[A-Za-z0-9]{36,255})$/
 const DEVICE_CODE_TIMEOUT_MS = 10_000
@@ -22,7 +22,7 @@ const DEVICE_CODE_TIMEOUT_MS = 10_000
 export type IntegrationEditor = Parameters<Parameters<Plugin.Context["integration"]["transform"]>[0]>[0]
 type Authorization = Awaited<ReturnType<Extract<Parameters<IntegrationEditor["method"]["update"]>[0], { authorize: unknown }>["authorize"]>>
 
-export interface SignInInput {
+interface SignInInput {
   /** The OAuth App or GitHub App for device sign-in; without it only the token method is offered. */
   readonly clientId?: string
   readonly scopes: readonly string[]

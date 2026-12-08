@@ -95,6 +95,20 @@ test("the installed contract is the pinned release", () => {
   assert.equal(installed.version, tag.slice(1), "node_modules holds another contract release than the pin")
 })
 
+test("the contract page's @opencode/plugin digest is the lockfile's, at the version it names", () => {
+  const lock = JSON.parse(read("package-lock.json")) as {
+    readonly packages?: Readonly<Record<string, { readonly version?: string; readonly integrity?: string } | undefined>>
+  }
+  const entry = lock.packages?.["node_modules/@opencode/plugin"]
+  assert.ok(entry?.version !== undefined, "the lockfile has no @opencode/plugin entry")
+  assert.ok(entry.integrity !== undefined, "the lockfile's @opencode/plugin entry states no integrity")
+  const page = read("docs/reference/contract.md")
+  const row = /\|\s*`@opencode\/plugin`\s*\|\s*`([^`]+)`\s*\|\s*`([^`]+)`/.exec(page)
+  assert.ok(row !== null, "docs/reference/contract.md has no @opencode/plugin row")
+  assert.equal(row[1], entry.version, "the contract page names another @opencode/plugin version than the lockfile")
+  assert.equal(row[2], entry.integrity, "the contract page names another @opencode/plugin digest than the lockfile")
+})
+
 test("the README and the docs pages carry no em or en dash", () => {
   const found: string[] = []
   for (const path of ["README.md", ...pagesIn(join(root, "docs"))]) {

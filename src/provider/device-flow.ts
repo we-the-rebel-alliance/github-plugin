@@ -14,13 +14,13 @@ const DEVICE_GRANT = "urn:ietf:params:oauth:grant-type:device_code"
 const SLOW_DOWN_SECONDS = 5
 const LOGIN_TIMEOUT_MS = 10_000
 /** OpenCode gives a refresh hook 30 seconds; the exchange must finish inside it. */
-export const REFRESH_TIMEOUT_MS = 10_000
+const REFRESH_TIMEOUT_MS = 10_000
 const RESTART = "Start the sign-in again."
 
 export type Fetch = (url: string, init: RequestInit) => Promise<Response>
 type Sleep = (ms: number, signal?: AbortSignal) => Promise<void>
 
-export interface DeviceCode {
+interface DeviceCode {
   readonly deviceCode: string
   readonly userCode: string
   readonly verificationUri: string
@@ -30,7 +30,7 @@ export interface DeviceCode {
   readonly interval: number
 }
 
-export interface AccessToken {
+interface AccessToken {
   readonly accessToken: string
   readonly scope: string
   readonly refreshToken?: string
@@ -209,7 +209,7 @@ async function postForm(fetch: Fetch, url: string, form: Record<string, string>,
       redirect: "error",
       ...(signal ? { signal } : {}),
     })
-  } catch (error) {
+  } catch {
     if (signal?.aborted && (signal.reason as { name?: unknown } | undefined)?.name !== "TimeoutError") throw signal.reason
     fail("UNAVAILABLE", `Could not reach ${new URL(url).host} to sign in`, "Check your network, then start the sign-in again.")
   }

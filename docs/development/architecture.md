@@ -25,8 +25,9 @@ tools; the plugin classifies them for the access rules and does not register or 
 
 `registerAccounts` from the contract registers one GitHub MCP server per github.com alias. The plugin then attaches its
 sign-in methods to each server integration: the host creates the integration after setup, so the plugin polls for it
-and re-applies the methods whenever the host re-creates its generic OAuth method. An Enterprise alias has no server; its
-integration is created directly under the same name.
+during a short startup window, subscribes to `integration.updated` and re-applies the methods whenever the host
+re-creates its generic OAuth method. An Enterprise alias has no server; its integration is created directly under the
+same name.
 
 The account record resolves the alias's credential from the integration's active connection. Status reads the same
 record, so a call and status can never disagree about which alias is signed in. Nothing is cached: the credential is
@@ -84,5 +85,5 @@ grant cannot commit twice.
 ## OpenCode APIs used
 
 `@opencode/plugin` 2.4.5 only: `ctx.app.version`, `ctx.options`, `ctx.location.directory`, `ctx.storage` (`get`, `set`),
-`ctx.integration` (`transform`, `get`, `connection.active`, `connection.resolve`), `ctx.mcp.list`, `ctx.event.subscribe`,
-`ctx.skill.transform`, and the domains `register` uses for the doors and the access rules.
+`ctx.integration` (`transform`, `get`, `connection.active`, `connection.resolve`, `connection.status`), `ctx.mcp.list`,
+`ctx.event.subscribe`, `ctx.skill.transform`, and the domains `register` uses for the doors and the access rules.
