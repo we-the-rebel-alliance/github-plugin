@@ -90,8 +90,6 @@ export type CallDeps = {
   readonly signal?: AbortSignal
   /** The project folder; download and upload files must be inside it. */
   readonly root: string
-  /** The download cap; MAX_DOWNLOAD_BYTES unless a test sets a smaller one. */
-  readonly maxDownloadBytes?: number
   /** GitHub Enterprise Server: no hosted MCP tools, so next steps never name one. */
   readonly enterprise?: boolean
   /** The most bytes an answer may hold, whole: MAX_READ_BYTES, or what a caller that reads a source's own answer sets. */
@@ -230,7 +228,7 @@ export async function callRest(input: RestInput, target: RestTarget, deps: CallD
     const file = await downloadTarget(deps.root, input.download.path, overwrite)
     const response = await send(target.url, { method: input.method, headers, body }, deps, { follow: "storage", what: `the request for ${target.path}` })
     if (!response.ok) return finish(response, await readBody(response, input.method, deps.maxReadBytes), deps, target.path)
-    const saved = await save(response, file, { overwrite, maxBytes: deps.maxDownloadBytes ?? MAX_DOWNLOAD_BYTES })
+    const saved = await save(response, file, { overwrite, maxBytes: MAX_DOWNLOAD_BYTES })
     return { ...base(response), download: saved, truncated: false, trust: TRUST }
   }
 

@@ -20862,7 +20862,6 @@ var fail = (code, what, next) => {
 };
 var expired = () => fail("NEEDS_SIGN_IN", "The GitHub sign-in code expired before it was entered", RESTART);
 async function requestDeviceCode(input) {
-  const now = input.now ?? Date.now;
   const endpoints = input.endpoints ?? GITHUB_COM;
   const form = input.scopes.length > 0 ? { client_id: input.clientId, scope: input.scopes.join(" ") } : { client_id: input.clientId };
   const body = await postForm(input.fetch, deviceCodeUrl(endpoints), form, input.signal);
@@ -20877,20 +20876,18 @@ async function requestDeviceCode(input) {
     deviceCode,
     userCode,
     verificationUri,
-    expiresAt: now() + seconds(body.expires_in, 900) * 1e3,
+    expiresAt: Date.now() + seconds(body.expires_in, 900) * 1e3,
     interval: seconds(body.interval, 5)
   };
 }
 async function pollAccessToken(input) {
-  const now = input.now ?? Date.now;
-  const sleep = input.sleep ?? abortableSleep;
   let interval = input.interval;
   for (; ; ) {
-    const remaining = input.expiresAt - now();
+    const remaining = input.expiresAt - Date.now();
     if (remaining <= 0) throw expired();
-    await sleep(Math.min(interval * 1e3, remaining), input.signal);
+    await abortableSleep(Math.min(interval * 1e3, remaining), input.signal);
     input.signal?.throwIfAborted();
-    if (now() >= input.expiresAt) throw expired();
+    if (Date.now() >= input.expiresAt) throw expired();
     const body = await postForm(
       input.fetch,
       accessTokenUrl(input.endpoints ?? GITHUB_COM),
@@ -20911,7 +20908,7 @@ async function refreshAccessToken(input) {
   const url2 = accessTokenUrl(input.endpoints ?? GITHUB_COM);
   let body;
   try {
-    const timeout = AbortSignal.timeout(input.timeoutMs ?? REFRESH_TIMEOUT_MS);
+    const timeout = AbortSignal.timeout(REFRESH_TIMEOUT_MS);
     const signal = input.signal ? AbortSignal.any([input.signal, timeout]) : timeout;
     body = await postForm(input.fetch, url2, { client_id: input.clientId, grant_type: "refresh_token", refresh_token: input.refreshToken }, signal);
   } catch (error2) {
@@ -22319,7 +22316,7 @@ function graphqlOperations(document) {
     const selection = readSelection(tokens, index);
     if (!selection) return void 0;
     index = selection.end;
-    if (type !== "fragment") operations.push({ type, fields: selection.fields });
+    if (type !== "fragment") operations.push({ type });
   }
   return operations;
 }
@@ -22328,7 +22325,6 @@ function graphqlKind(document) {
   return operations?.length === 1 && operations[0].type === "query" ? "read" : "write";
 }
 function readSelection(tokens, start) {
-  const fields = [];
   let braces = 0;
   let parens = 0;
   for (let index = start; index < tokens.length; index++) {
@@ -22338,18 +22334,11 @@ function readSelection(tokens, start) {
     else if (token === "{") braces++;
     else if (token === "}") {
       braces--;
-      if (braces === 0 && parens === 0) return { end: index + 1, fields };
-    } else if (braces === 1 && parens === 0 && isRootField(tokens, index)) fields.push(token);
+      if (braces === 0 && parens === 0) return { end: index + 1 };
+    }
     if (braces < 0 || parens < 0) return void 0;
   }
   return void 0;
-}
-function isRootField(tokens, index) {
-  if (!/^[_A-Za-z]/.test(tokens[index])) return false;
-  const previous = tokens[index - 1];
-  if (previous === "..." || previous === "@" || previous === "$") return false;
-  if (previous === "on" && tokens[index - 2] === "...") return false;
-  return tokens[index + 1] !== ":";
 }
 function tokenize(document) {
   const tokens = [];
@@ -22519,7 +22508,7 @@ async function callRest(input, target, deps) {
     const file3 = await downloadTarget(deps.root, input.download.path, overwrite);
     const response2 = await send(target.url, { method: input.method, headers, body }, deps, { follow: "storage", what: `the request for ${target.path}` });
     if (!response2.ok) return finish(response2, await readBody(response2, input.method, deps.maxReadBytes), deps, target.path);
-    const saved = await save(response2, file3, { overwrite, maxBytes: deps.maxDownloadBytes ?? MAX_DOWNLOAD_BYTES });
+    const saved = await save(response2, file3, { overwrite, maxBytes: MAX_DOWNLOAD_BYTES });
     return { ...base(response2), download: saved, truncated: false, trust: TRUST2 };
   }
   const follow = input.method === "GET" || input.method === "HEAD" ? "api" : "never";

@@ -18,7 +18,6 @@ const REFRESH_TIMEOUT_MS = 10_000
 const RESTART = "Start the sign-in again."
 
 export type Fetch = (url: string, init: RequestInit) => Promise<Response>
-type Sleep = (ms: number, signal?: AbortSignal) => Promise<void>
 
 interface DeviceCode {
   readonly deviceCode: string
@@ -52,9 +51,7 @@ export async function requestDeviceCode(input: {
   readonly fetch: Fetch
   /** Where to sign in; github.com unless set. */
   readonly endpoints?: Endpoints
-  readonly now?: () => number
 }): Promise<DeviceCode> {
-  const now = input.now ?? Date.now
   const endpoints = input.endpoints ?? GITHUB_COM
   // A GitHub App ignores every scope but offline_access, so the OAuth App's scopes do it no harm. No scopes, no scope.
   const form: Record<string, string> = input.scopes.length > 0 ? { client_id: input.clientId, scope: input.scopes.join(" ") } : { client_id: input.clientId }
@@ -70,7 +67,7 @@ export async function requestDeviceCode(input: {
     deviceCode,
     userCode,
     verificationUri,
-    expiresAt: now() + seconds(body.expires_in, 900) * 1000,
+    expiresAt: Date.now() + seconds(body.expires_in, 900) * 1000,
     interval: seconds(body.interval, 5),
   }
 }
@@ -82,19 +79,15 @@ export async function pollAccessToken(input: {
   readonly expiresAt: number
   readonly signal?: AbortSignal
   readonly fetch: Fetch
-  readonly sleep?: Sleep
   readonly endpoints?: Endpoints
-  readonly now?: () => number
 }): Promise<AccessToken> {
-  const now = input.now ?? Date.now
-  const sleep = input.sleep ?? abortableSleep
   let interval = input.interval
   for (;;) {
-    const remaining = input.expiresAt - now()
+    const remaining = input.expiresAt - Date.now()
     if (remaining <= 0) throw expired()
-    await sleep(Math.min(interval * 1000, remaining), input.signal)
+    await abortableSleep(Math.min(interval * 1000, remaining), input.signal)
     input.signal?.throwIfAborted()
-    if (now() >= input.expiresAt) throw expired()
+    if (Date.now() >= input.expiresAt) throw expired()
 
     const body = await postForm(
       input.fetch,
@@ -125,13 +118,11 @@ export async function refreshAccessToken(input: {
   readonly signal?: AbortSignal
   readonly fetch: Fetch
   readonly endpoints?: Endpoints
-  /** REFRESH_TIMEOUT_MS unless a test sets a shorter one. */
-  readonly timeoutMs?: number
 }): Promise<AccessToken> {
   const url = accessTokenUrl(input.endpoints ?? GITHUB_COM)
   let body: Record<string, unknown>
   try {
-    const timeout = AbortSignal.timeout(input.timeoutMs ?? REFRESH_TIMEOUT_MS)
+    const timeout = AbortSignal.timeout(REFRESH_TIMEOUT_MS)
     const signal = input.signal ? AbortSignal.any([input.signal, timeout]) : timeout
     body = await postForm(input.fetch, url, { client_id: input.clientId, grant_type: "refresh_token", refresh_token: input.refreshToken }, signal)
   } catch (error) {
