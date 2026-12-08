@@ -22127,7 +22127,6 @@ async function registerGithubAccounts(ctx, request) {
         ...options.clientId === void 0 ? {} : { clientId: options.clientId },
         scopes: options.scopes,
         endpoints: endpointsFor(hostOf(options, target.alias)),
-        ...options.appSlug === void 0 ? {} : { appSlug: options.appSlug },
         service: serviceOf3(target.alias)
       },
       stopped.signal
@@ -22243,13 +22242,6 @@ async function registerGithubAccounts(ctx, request) {
     accounts,
     problems: () => [...problems],
     read,
-    async login(alias) {
-      try {
-        return (await read(alias)).login;
-      } catch {
-        return void 0;
-      }
-    },
     async state(alias) {
       try {
         const credential = await read(alias);

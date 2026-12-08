@@ -27,8 +27,6 @@ interface SignInInput {
   readonly clientId?: string
   readonly scopes: readonly string[]
   readonly endpoints: Endpoints
-  /** The GitHub App's URL name, for its install link. */
-  readonly appSlug?: string
   /** The name /connect shows for the sign-in: GitHub, or GitHub Enterprise. */
   readonly service?: string
 }

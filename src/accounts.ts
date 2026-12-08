@@ -187,7 +187,6 @@ function serverConfig(options: Options): Record<string, unknown> {
 interface AccountCredentials {
   read(alias: string, signal?: AbortSignal | undefined): Promise<Credential>
   state(alias: string): Promise<AccountSignal>
-  login(alias: string): Promise<string | undefined>
 }
 
 /** The account wiring a handler runtime holds. */
@@ -299,7 +298,6 @@ export async function registerGithubAccounts(ctx: Plugin.Context, request: Regis
         ...(options.clientId === undefined ? {} : { clientId: options.clientId }),
         scopes: options.scopes,
         endpoints: endpointsFor(hostOf(options, target.alias)),
-        ...(options.appSlug === undefined ? {} : { appSlug: options.appSlug }),
         service: serviceOf(target.alias),
       },
       stopped.signal,
@@ -427,13 +425,6 @@ export async function registerGithubAccounts(ctx: Plugin.Context, request: Regis
     accounts,
     problems: () => [...problems],
     read,
-    async login(alias) {
-      try {
-        return (await read(alias)).login
-      } catch {
-        return undefined
-      }
-    },
     async state(alias) {
       try {
         const credential = await read(alias)

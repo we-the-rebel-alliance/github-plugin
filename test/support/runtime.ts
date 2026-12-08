@@ -46,13 +46,6 @@ export function fakeAccounts(options: Readonly<Record<string, unknown>> = OPTION
     async read(alias: string) {
       return credentials(alias)
     },
-    async login(alias: string) {
-      try {
-        return credentials(alias).login
-      } catch {
-        return undefined
-      }
-    },
     async state(alias: string) {
       try {
         const credential = credentials(alias)
