@@ -152,11 +152,11 @@ scripts/record-fixture.mjs rebuilds the fake provider's recorded fixture
 ## Docs
 
 The MkDocs site is `mkdocs.yml` and `docs/`: an index, getting started, guides, the reference pages (capabilities,
-configuration, accounts, automations, security) and development. Every page is in the `nav`, because
-`mkdocs build --strict` fails on one that is not, and every relative link is held by `test/unit/repository-style.test.ts`.
-CI builds the site in the reusable plugin CI's `plugin / docs` job, and `.github/workflows/docs.yml` builds and
-publishes it with pinned `actions/configure-pages`, `actions/upload-pages-artifact` and `actions/deploy-pages` on a push
-to `master`.
+configuration, accounts, automations, security) and development. Every page outside `docs/fonts/` is in the `nav`, and
+`test/unit/repository-style.test.ts` holds it there; `mkdocs build --strict` fails on a `nav` entry that names a page the
+documentation does not hold, and on a relative link that does not resolve. CI builds the site in the reusable plugin CI's
+`plugin / docs` job, and `.github/workflows/docs.yml` builds and publishes it with pinned `actions/configure-pages`,
+`actions/upload-pages-artifact` and `actions/deploy-pages` on a push to `master`.
 
 Generated sections sit between `<!-- generated:<section> -->` and `<!-- /generated:<section> -->` markers; edit the
 manifest, not the section. Hand-written text is plain English: short sentences, one term per concept.

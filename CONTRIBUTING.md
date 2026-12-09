@@ -45,10 +45,11 @@ python3 -m venv .cache/docs-venv
 .cache/docs-venv/bin/mkdocs build --strict
 ```
 
-Every page is in the `nav`: `mkdocs build --strict` fails on one that is not, and on a relative link that does not
+Every page outside `docs/fonts/` is in the `nav`, and `test/unit/repository-style.test.ts` holds it there: `mkdocs build
+--strict` fails on a `nav` entry that names a page the documentation does not hold, and on a relative link that does not
 resolve. The generated sections come from the manifest, so run `npx plugin-kit docs` after a manifest change and commit
-the result. `test/unit/repository-style.test.ts` holds the README's sections, the site, the workflows, every relative
-link and the repository style's legacy words.
+the result. `test/unit/repository-style.test.ts` also holds the README's sections, the workflows, every relative link
+and the repository style's legacy words.
 
 ## The contract pin
 

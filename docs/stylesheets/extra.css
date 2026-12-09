@@ -72,12 +72,6 @@
   border-radius: 4px;
 }
 
-/* Soft callout for tip admonitions (matches house primary) */
-.md-typeset .admonition.tip,
-.md-typeset details.tip {
-  border-color: #5b3fd6;
-}
-
 /* Better table styling */
 .md-typeset table:not([class]) {
   border: 1px solid var(--md-default-fg-color--lightest);
