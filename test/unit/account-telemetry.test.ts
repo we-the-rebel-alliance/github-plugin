@@ -27,7 +27,7 @@ function events(path: string): TelemetryEvent[] {
 }
 
 function named(event: TelemetryEvent): unknown[] {
-  return [event.type, event.data.account?.value, event.data.state?.value]
+  return [event.type, event.data["account"], event.data["state"]]
 }
 
 test("a status that changes an account writes its one event, and a repeated status writes none", async () => {
@@ -36,8 +36,8 @@ test("a status that changes an account writes its one event, and a repeated stat
 
   await run(runtime, "status", {}, "work")
   assert.deepEqual(events(path).map(named), [
-    ["account.signed_in.v1", "work", "ready"],
-    ["account.needs_sign_in.v1", "personal", "needs_sign_in"],
+    ["account.signed_in@1", "work", "ready"],
+    ["account.needs_sign_in@1", "personal", "needs_sign_in"],
   ])
 
   await run(runtime, "status", {}, "work")
@@ -64,9 +64,9 @@ test("a ready account that needs sign-in writes its sign-out event", async () =>
   await run(runtime, "status", {}, "work")
 
   assert.deepEqual(events(path).map(named), [
-    ["account.signed_in.v1", "work", "ready"],
-    ["account.signed_in.v1", "personal", "ready"],
-    ["account.signed_out.v1", "personal", "needs_sign_in"],
+    ["account.signed_in@1", "work", "ready"],
+    ["account.signed_in@1", "personal", "ready"],
+    ["account.signed_out@1", "personal", "needs_sign_in"],
   ])
 })
 
