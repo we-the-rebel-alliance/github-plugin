@@ -52,7 +52,10 @@ export default Plugin.define({
       // A host-signed grant is verified with the host's published key and a durable single-use ledger; a host that
       // publishes neither leaves every commit behind a permission ask, never behind a grant it did not sign.
       const grant = grantWiring(context, packageName)
-      const registration = await register(context, manifest, handlersFor(runtime), grant === undefined ? {} : { grant })
+      const registration = await register(context, manifest, handlersFor(runtime), {
+        ...(grant === undefined ? {} : { grant }),
+        telemetry: { version },
+      })
       const skillRegistration = await registerSkills(context, skills)
       return async () => {
         await skillRegistration.dispose()
