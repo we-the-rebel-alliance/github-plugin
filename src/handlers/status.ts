@@ -35,7 +35,10 @@ export function statusHandler(runtime: HandlerRuntime): MethodHandler {
       if (next !== null && problems.length === 0) problems.push(next)
       const unguarded = await unguardedOf(call)
       const statuses = accountStatuses(runtime.accounts.accounts, signals)
-      runtime.accountEvents.record(statuses)
+      runtime.accountEvents.record(statuses, {
+        traceparent: call.traceparent,
+        ...(call.tracestate === undefined ? {} : { tracestate: call.tracestate }),
+      })
       const answer = statusAnswer({
         manifest: runtime.manifest,
         version: runtime.version,

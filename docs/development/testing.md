@@ -35,9 +35,9 @@ runs every test with Node 24's own test runner.
 | `test/unit/contract-pin.test.ts` | the contract pin in `package.json` and the lockfile, the tag and commit the README and contract page name, no `ssh://` lockfile URL, and no brand in `dist/` |
 | `test/conformance/fixture.test.ts` | the recorded conformance answers, replayed so a changed answer fails the test |
 | `test/host/host.test.ts` | the tested range and the clean `HOST_UNTESTED` refusal |
-| `test/host/mcp.test.ts` | the real 2.4.5 host registers one MCP server per github.com alias, with GitHub's hosted URL |
-| `test/host/rpc.test.ts` | a signed-in `events_list` page and issues table answer over the real 2.4.5 host RPC |
-| `test/host/skills.test.ts` | the real 2.4.5 host registers every skill and its YAML description |
+| `test/host/mcp.test.ts` | the real 2.5.1 host registers one MCP server per github.com alias, with GitHub's hosted URL |
+| `test/host/rpc.test.ts` | a signed-in `events_list` page and issues table answer over the real 2.5.1 host RPC |
+| `test/host/skills.test.ts` | the real 2.5.1 host registers every skill and its YAML description |
 
 ## The conformance fixture
 

@@ -67,6 +67,6 @@ sign-in requests; a pasted token carries the scopes it was created with. No clie
 
 ## `allowUntestedHost`
 
-The plugin refuses a host outside `>=2.4.1 <2.5.0` with `HOST_UNTESTED` and does not load. `allowUntestedHost: true`
+The plugin refuses a host outside `>=2.4.5 <2.6.0` with `HOST_UNTESTED` and does not load. `allowUntestedHost: true`
 starts it anyway. **Leave it false**: it exists only for a person who accepts the risk of an untested host, and the
 plugin's tested range is what CI proves.

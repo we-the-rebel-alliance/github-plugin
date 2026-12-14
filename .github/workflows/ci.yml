@@ -36,10 +36,11 @@ concurrency:
 jobs:
   plugin:
     name: plugin
-    uses: we-the-rebel-alliance/.github/.github/workflows/reusable-plugin-ci.yml@9845d9676dc7424f09171cec82ebefa97e77b88a
+    uses: we-the-rebel-alliance/.github/.github/workflows/reusable-plugin-ci.yml@master
     with:
       runner: boxd-public
       install: true
+      opencode-version: "2.5.1"
 
   pack:
     name: pack
@@ -93,10 +94,19 @@ jobs:
           node scripts/check-brand.mjs --self-test
           node scripts/check-brand.mjs
 
+  # The organisation's repository standards: the managed README header, the AGENTS.md baseline, CODEOWNERS, the
+  # workflow pins and the house style.
+  repo-check:
+    name: repo-check
+    uses: we-the-rebel-alliance/.github/.github/workflows/reusable-repository-check.yml@master
+    with:
+      runner: boxd-public
+      kind: plugin
+
   ci:
     name: ci
     if: always()
-    needs: [plugin, pack, docs, brand-check]
+    needs: [plugin, pack, docs, brand-check, repo-check]
     runs-on: boxd-public
     timeout-minutes: 5
     steps:

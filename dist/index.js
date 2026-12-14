@@ -1,6 +1,6 @@
 import { createRequire } from "node:module";
 const require = createRequire(import.meta.url);
-// @we-the-rebel-alliance/github-plugin 0.0.7. Built by scripts/bundle.mjs; do not edit.
+// @we-the-rebel-alliance/github-plugin 0.0.8. Built by scripts/bundle.mjs; do not edit.
 var __create = Object.create;
 var __defProp = Object.defineProperty;
 var __getOwnPropDesc = Object.getOwnPropertyDescriptor;
@@ -7370,7 +7370,7 @@ var require_dist = __commonJS({
 // src/index.ts
 import { Plugin } from "@opencode/plugin";
 
-// node_modules/@we-the-rebel-alliance/plugin-contract/dist/chunks/chunk-JENR6R2W.js
+// node_modules/@we-the-rebel-alliance/plugin-contract/dist/chunks/chunk-M3MLTHAK.js
 import { randomBytes } from "node:crypto";
 var SUBJECT_KINDS = ["tenant", "acct", "org", "host", "agent", "session", "turn", "call", "routine", "device"];
 var PSEUDONYM_KINDS = ["tenant", "acct", "org", "host", "agent", "session", "turn", "call", "routine", "device", "ip", "ref"];
@@ -7412,15 +7412,22 @@ function continueTraceparent(parent) {
   const parsed = parseTraceparent(parent);
   return formatTraceparent(parsed.traceId, nonZeroHex(8), parsed.flags);
 }
+function traceHeaders(trace) {
+  if (!isTraceparent(trace.traceparent)) return {};
+  return {
+    traceparent: trace.traceparent,
+    ...isTracestate(trace.tracestate) ? { tracestate: trace.tracestate } : {}
+  };
+}
 
-// node_modules/@we-the-rebel-alliance/plugin-contract/dist/chunks/chunk-XHLKZLCA.js
+// node_modules/@we-the-rebel-alliance/plugin-contract/dist/chunks/chunk-FNUAQW3N.js
 var __defProp2 = Object.defineProperty;
 var __export = (target, all) => {
   for (var name in all)
     __defProp2(target, name, { get: all[name], enumerable: true });
 };
 
-// node_modules/@we-the-rebel-alliance/plugin-contract/dist/chunks/chunk-QRRIK3CO.js
+// node_modules/@we-the-rebel-alliance/plugin-contract/dist/chunks/chunk-7RS3VU57.js
 var schemas_exports2 = {};
 __export(schemas_exports2, {
   ZodAny: () => ZodAny,
@@ -11965,7 +11972,7 @@ var recursive = /* @__PURE__ */ new WeakMap();
 var NONE = 0;
 var ASSUMED = 1;
 var PROVEN = 2;
-function isRecursive(inst, stack, resolve3) {
+function isRecursive(inst, stack, resolve4) {
   const cached2 = recursive.get(inst);
   if (cached2 !== void 0)
     return cached2 ? PROVEN : NONE;
@@ -11975,7 +11982,7 @@ function isRecursive(inst, stack, resolve3) {
   let result = NONE;
   const check2 = (child) => {
     if (result !== PROVEN && child?._zod) {
-      const answer = isRecursive(child, stack, resolve3);
+      const answer = isRecursive(child, stack, resolve4);
       if (answer > result)
         result = answer;
     }
@@ -11986,7 +11993,7 @@ function isRecursive(inst, stack, resolve3) {
       const desc = Object.getOwnPropertyDescriptor(sh, key);
       if (spread && !desc.enumerable)
         continue;
-      const child = desc.get ? ASSUMED : desc.value?._zod ? isRecursive(desc.value, stack, resolve3) : NONE;
+      const child = desc.get ? ASSUMED : desc.value?._zod ? isRecursive(desc.value, stack, resolve4) : NONE;
       if (child > answer)
         answer = child;
     }
@@ -12050,7 +12057,7 @@ function isRecursive(inst, stack, resolve3) {
       break;
     // `$ZodLazy` caches its inner on the def, so a resolved edge is followed exactly
     case "lazy": {
-      const inner = def._cachedInner ?? (resolve3 ? inst._zod.innerType : void 0);
+      const inner = def._cachedInner ?? (resolve4 ? inst._zod.innerType : void 0);
       merge2(inner ? isRecursive(inner, stack, false) : ASSUMED);
       break;
     }
@@ -16799,7 +16806,7 @@ function fromJSONSchema(schema, params) {
   return convertSchema(normalized, ctx);
 }
 
-// node_modules/@we-the-rebel-alliance/plugin-contract/dist/chunks/chunk-LWGPV2QF.js
+// node_modules/@we-the-rebel-alliance/plugin-contract/dist/chunks/chunk-DRHSU3LQ.js
 function pathText(path) {
   if (path.length === 0) return "the value";
   return path.map((part, index) => typeof part === "number" ? `[${part}]` : index === 0 ? String(part) : `.${String(part)}`).join("");
@@ -16829,7 +16836,7 @@ function validator(name, schema) {
   };
 }
 
-// node_modules/@we-the-rebel-alliance/plugin-contract/dist/chunks/chunk-QGBHBWMH.js
+// node_modules/@we-the-rebel-alliance/plugin-contract/dist/chunks/chunk-4K3SASVI.js
 var PRIVATE_KEY_BLOCK = /-----BEGIN (?:[A-Z0-9]+ )*PRIVATE KEY(?: BLOCK)?-----[\s\S]*?(?:-----END (?:[A-Z0-9]+ )*PRIVATE KEY(?: BLOCK)?-----|$)/g;
 var SHAPED = Object.freeze([
   // At a word start, with a key-like tail: 20 or more key characters, letters and digits.
@@ -16946,7 +16953,7 @@ function secretKinds(text5) {
   return [...new Set(secretFindings(text5).map((finding) => finding.kind))];
 }
 
-// node_modules/@we-the-rebel-alliance/plugin-contract/dist/chunks/chunk-YSP4ZL22.js
+// node_modules/@we-the-rebel-alliance/plugin-contract/dist/chunks/chunk-ERTRCEQ5.js
 import { createHash } from "node:crypto";
 import { isIPv4, isIPv6 } from "node:net";
 import { randomUUID } from "node:crypto";
@@ -18176,10 +18183,46 @@ function createEventLog(options) {
 }
 var SUBJECT_SET = new Set(SUBJECT_KINDS);
 
-// node_modules/@we-the-rebel-alliance/plugin-contract/dist/chunks/chunk-F7CDJPSS.js
-import { hostname as hostname3, userInfo } from "node:os";
+// node_modules/@we-the-rebel-alliance/plugin-contract/dist/chunks/chunk-SCC75W7U.js
+var MANIFEST_VERSION = 1;
+var OPENCODE_RANGE = ">=2.4.5 <2.6.0";
+var TESTED_OPENCODE = "2.5.1";
+function hostInRange(version3) {
+  const match = /^(\d+)\.(\d+)\.(\d+)/.exec(String(version3));
+  if (match === null) return false;
+  const [major, minor, patch] = [Number(match[1]), Number(match[2]), Number(match[3])];
+  return major === 2 && minor === 5 && patch >= 1 || major === 2 && minor === 4 && patch >= 5;
+}
+var AUDIENCE_NAME = /^[a-z][a-z0-9._-]{0,63}$/;
+var AUDIENCES_LIMIT = 16;
+var PLUGIN_NAME = /^[a-z0-9]{1,31}$/;
+var EXTENSION_KEY = /^x-[a-z][a-z0-9-]*$/;
+var METHOD_CLASSES = ["read", "write", "send", "share", "delete", "export", "admin"];
+var METHOD_ACCOUNTS = ["optional", "none"];
+var METHOD_EFFECTS = ["ask", "deny"];
+function isSharePreview(method) {
+  const bare = method.startsWith("mcp:") ? method.slice("mcp:".length) : method;
+  return /^share_(?:[a-z0-9_]*_)?preview$/.test(bare);
+}
+var ACCOUNT_MECHANISMS = ["integration", "mcp", "local"];
+var SOURCE_SIGNALS = ["bus", "mcp-events", "webhook"];
+var COST_CLASSES = ["free", "metered", "billed"];
+var ACTION_EFFECTS = ["local", "notify", "spend", "irreversible"];
+var ERROR_SURFACES = ["status"];
+var TOOL_LIST_EVENTS = ["sign_in", "sign_out", "account_change", "credential_refresh"];
+var MAX_BYTES_LIMIT = 1048576;
+var MAX_BYTES_DEFAULT = 65536;
+var SERVICE_ID_MAX = 128;
+var SERVICE_LABEL_MAX = 64;
+var SERVICE_NAME_MAX = 64;
+var OWNER_ORGS_LIMIT = 5;
+var THUMBNAIL_URL_MAX = 2048;
+var DETAIL_FIELDS = ["external_id", "kind", "occurred_at", "url", "thread", "actors", "labels", "hash"];
+
+// node_modules/@we-the-rebel-alliance/plugin-contract/dist/chunks/chunk-R2IIDSOU.js
+import { readFileSync as readFileSync2 } from "node:fs";
 import { homedir } from "node:os";
-import { join } from "node:path";
+import { resolve as resolve2 } from "node:path";
 var DEFAULT_ALIAS = "default";
 var ALIAS_PATTERN = /^[a-z][a-z0-9]{0,31}$/;
 function isAlias(value) {
@@ -18197,7 +18240,380 @@ function accountName(plugin2, alias) {
 function accountLabel(title, alias) {
   return alias === DEFAULT_ALIAS ? title : `${title} (${alias})`;
 }
+var DEFAULT_RESOURCE_TOKEN_SYMBOL = "opencode.plugin.resourceToken";
+var LEGACY_IDENTITY_ACCESSOR_SYMBOL = "metal.identity";
+var RESOURCE_TOKEN_URL_ENV = "OPENCODE_RESOURCE_TOKEN_URL";
+var RESOURCE_TOKEN_AUTH_ENV = "OPENCODE_RESOURCE_TOKEN_AUTH";
+var DEFAULT_TIMEOUT_MS = 1e4;
+var MAX_ERROR_TEXT = 200;
 var plain = (value) => typeof value === "object" && value !== null && !Array.isArray(value);
+function fail(code, what, next) {
+  const cleanWhat = what.replace(/[.\s]+$/u, "");
+  return {
+    ok: false,
+    code,
+    what: cleanWhat,
+    next,
+    message: `${code}: ${cleanWhat}. Next step: ${next}`
+  };
+}
+function safeDetail(raw) {
+  const text5 = typeof raw === "string" ? raw : raw instanceof Error ? raw.message : "";
+  const line = text5.replace(/[\u0000-\u001f\u007f]+/gu, " ").replace(/\s+/gu, " ").trim();
+  if (line === "") return "";
+  const secrets = secretKinds(line);
+  if (secrets.length > 0) return `(redacted ${secrets.join(", ")})`;
+  return line.length <= MAX_ERROR_TEXT ? line : `${line.slice(0, MAX_ERROR_TEXT - 1)}\u2026`;
+}
+function nonEmptyString(value) {
+  if (typeof value !== "string") return void 0;
+  const trimmed = value.trim();
+  return trimmed === "" ? void 0 : trimmed;
+}
+function optionValue(options, account, key) {
+  if (options === void 0) return void 0;
+  const accounts = options["accounts"];
+  if (plain(accounts) && plain(accounts[account])) {
+    const profileValue = nonEmptyString(accounts[account][key]);
+    if (profileValue !== void 0) return profileValue;
+  }
+  return nonEmptyString(options[key]);
+}
+function parseTokenPayload(payload, audience, source2, nowMs, deprecated) {
+  if (typeof payload === "string") {
+    const token = payload.trim();
+    if (token === "") return void 0;
+    return {
+      ok: true,
+      value: {
+        accessToken: token,
+        tokenType: "Bearer",
+        audience,
+        source: source2,
+        ...deprecated === true ? { deprecated: true } : {}
+      }
+    };
+  }
+  if (!plain(payload)) return void 0;
+  const rawToken = nonEmptyString(payload["accessToken"]) ?? nonEmptyString(payload["access_token"]) ?? nonEmptyString(payload["token"]);
+  if (rawToken === void 0) return void 0;
+  let expiresAt;
+  if (typeof payload["expiresAt"] === "number" && Number.isFinite(payload["expiresAt"])) {
+    expiresAt = payload["expiresAt"];
+  } else if (typeof payload["expires_at"] === "number" && Number.isFinite(payload["expires_at"])) {
+    expiresAt = payload["expires_at"];
+  } else if (typeof payload["expires_in"] === "number" && Number.isFinite(payload["expires_in"])) {
+    expiresAt = Math.floor(nowMs / 1e3) + Math.max(0, Math.floor(payload["expires_in"]));
+  }
+  return {
+    ok: true,
+    value: {
+      accessToken: rawToken,
+      tokenType: "Bearer",
+      audience,
+      source: source2,
+      ...expiresAt === void 0 ? {} : { expiresAt },
+      ...deprecated === true ? { deprecated: true } : {}
+    }
+  };
+}
+function readSymbolBridge(name) {
+  try {
+    const found = globalThis[Symbol.for(name)];
+    if (!plain(found)) return void 0;
+    if (typeof found["resourceToken"] !== "function" && typeof found["token"] !== "function") return void 0;
+    return found;
+  } catch {
+    return void 0;
+  }
+}
+async function resolveFromEndpoint(endpoint, audience, account, options) {
+  let url2;
+  try {
+    url2 = new URL(endpoint);
+  } catch {
+    return fail("UNAVAILABLE", `the host resource token endpoint is not a valid URL`, "Configure a valid http:// or https:// resource token URL.");
+  }
+  if (url2.protocol !== "http:" && url2.protocol !== "https:") {
+    return fail("UNAVAILABLE", `the host resource token endpoint uses unsupported scheme ${url2.protocol}`, "Use http:// or https:// for the resource token endpoint.");
+  }
+  const fetchImpl = options.fetch ?? globalThis.fetch;
+  const timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
+  const timeoutController = new AbortController();
+  const timer = setTimeout(() => timeoutController.abort(new Error("timeout")), timeoutMs);
+  const signal = options.signal === void 0 ? timeoutController.signal : AbortSignal.any([options.signal, timeoutController.signal]);
+  const env = options.env ?? process.env;
+  const brokerToken = options.brokerToken ?? nonEmptyString(env[RESOURCE_TOKEN_AUTH_ENV]);
+  const headers = {
+    "content-type": "application/json",
+    accept: "application/json",
+    ...traceHeaders(options)
+  };
+  if (brokerToken !== void 0) headers["authorization"] = `Bearer ${brokerToken}`;
+  try {
+    const response = await fetchImpl(url2.toString(), {
+      method: "POST",
+      headers,
+      body: JSON.stringify({
+        audience,
+        account,
+        ...options.sessionID === void 0 ? {} : { sessionID: options.sessionID }
+      }),
+      signal
+    });
+    const text5 = await response.text().catch(() => "");
+    let body = void 0;
+    if (text5.trim() !== "") {
+      try {
+        body = JSON.parse(text5);
+      } catch {
+        body = text5;
+      }
+    }
+    if (response.status === 401) {
+      return fail("NEEDS_SIGN_IN", `the host could not authenticate the request for ${audience}`, "Sign in, then try again.");
+    }
+    if (response.status === 403) {
+      return fail("PERMISSION_DENIED", `the host denied a resource token for ${audience}`, "Ask the host owner or operator to allow this audience.");
+    }
+    if (response.status < 200 || response.status >= 300) {
+      const detail2 = safeDetail(plain(body) ? body["message"] ?? body["error"] : body);
+      return fail(
+        "UNAVAILABLE",
+        detail2 === "" ? `the host resource token endpoint answered ${response.status}` : `the host resource token endpoint answered ${response.status}: ${detail2}`,
+        "Check the host resource token service and try again."
+      );
+    }
+    const parsed = parseTokenPayload(body, audience, "host", Date.now());
+    if (parsed === void 0) {
+      return fail("UNAVAILABLE", `the host resource token endpoint returned no access token for ${audience}`, "Check the host resource token response format and try again.");
+    }
+    return parsed;
+  } catch (error2) {
+    if (options.signal?.aborted) {
+      return fail("UNAVAILABLE", `the resource token request for ${audience} was cancelled`, "Try again.");
+    }
+    const detail2 = safeDetail(error2);
+    return fail(
+      "UNAVAILABLE",
+      detail2 === "" ? `the host resource token endpoint could not be reached` : `the host resource token endpoint could not be reached: ${detail2}`,
+      "Check that the host resource token service is running, then try again."
+    );
+  } finally {
+    clearTimeout(timer);
+  }
+}
+async function resolveFromBridge(bridge, audience, account, options, source2, deprecated) {
+  try {
+    let raw;
+    if (typeof bridge.resourceToken === "function") {
+      raw = await bridge.resourceToken(audience, {
+        sessionID: options.sessionID,
+        account,
+        traceparent: options.traceparent,
+        tracestate: options.tracestate
+      });
+    } else if (typeof bridge.token === "function") {
+      raw = await bridge.token(audience, {
+        session: options.sessionID,
+        sessionID: options.sessionID,
+        account,
+        traceparent: options.traceparent,
+        tracestate: options.tracestate
+      });
+    }
+    const parsed = parseTokenPayload(raw, audience, source2, Date.now(), deprecated);
+    if (parsed !== void 0) return parsed;
+    return fail(
+      "NEEDS_SIGN_IN",
+      `the host could not issue a resource token for ${audience}`,
+      "Sign in, or ask the host to grant this session access."
+    );
+  } catch {
+    return fail(
+      "NEEDS_SIGN_IN",
+      `the host could not issue a resource token for ${audience}`,
+      "Sign in, or ask the host to grant this session access."
+    );
+  }
+}
+function readTokenFile(filePath) {
+  const expanded = filePath.startsWith("~/") ? resolve2(homedir(), filePath.slice(2)) : filePath;
+  try {
+    const raw = readFileSync2(expanded, "utf8").trim();
+    return raw === "" ? void 0 : raw;
+  } catch {
+    return void 0;
+  }
+}
+async function resolveFromIntegration(integration, pluginName, account, audience) {
+  const integrationID = accountName(pluginName, account);
+  let connection;
+  try {
+    connection = await integration.connection.active(integrationID);
+  } catch {
+    return void 0;
+  }
+  if (connection === void 0 || connection === null) return void 0;
+  let credential;
+  try {
+    credential = await integration.connection.resolve(connection);
+  } catch {
+    return void 0;
+  }
+  if (!plain(credential)) return void 0;
+  if (credential["type"] === "oauth") {
+    const access = nonEmptyString(credential["access"]);
+    if (access === void 0) return void 0;
+    const expires = typeof credential["expires"] === "number" && Number.isFinite(credential["expires"]) ? credential["expires"] : void 0;
+    return {
+      ok: true,
+      value: {
+        accessToken: access,
+        tokenType: "Bearer",
+        audience,
+        source: "opencode",
+        ...expires === void 0 ? {} : { expiresAt: expires }
+      }
+    };
+  }
+  if (credential["type"] === "key") {
+    const key = nonEmptyString(credential["key"]);
+    if (key === void 0) return void 0;
+    return {
+      ok: true,
+      value: {
+        accessToken: key,
+        tokenType: "Bearer",
+        audience,
+        source: "opencode"
+      }
+    };
+  }
+  return void 0;
+}
+async function resourceToken(audience, options = {}) {
+  if (typeof audience !== "string" || !AUDIENCE_NAME.test(audience)) {
+    return fail(
+      "INPUT_INVALID",
+      `audience ${JSON.stringify(audience)} is not a valid service audience`,
+      "Pass a lowercase service audience such as artifacts or models."
+    );
+  }
+  if (options.manifest !== void 0) {
+    const declared = options.manifest.audiences ?? [];
+    if (!declared.includes(audience)) {
+      return fail(
+        "PERMISSION_DENIED",
+        `${options.manifest.plugin.name} does not declare audience "${audience}" in capabilities.audiences`,
+        `Add "${audience}" to capabilities.audiences in package.json.`
+      );
+    }
+  }
+  const account = nonEmptyString(options.account) ?? DEFAULT_ALIAS;
+  const env = options.env ?? process.env;
+  const endpoint = nonEmptyString(options.endpoint) ?? optionValue(options.options, account, "resourceTokenEndpoint") ?? nonEmptyString(env[RESOURCE_TOKEN_URL_ENV]);
+  if (endpoint !== void 0) {
+    return resolveFromEndpoint(endpoint, audience, account, options);
+  }
+  const configuredNeutralSymbol = nonEmptyString(options.accessorSymbol) ?? optionValue(options.options, account, "resourceTokenAccessor");
+  if (configuredNeutralSymbol !== void 0 && configuredNeutralSymbol !== LEGACY_IDENTITY_ACCESSOR_SYMBOL) {
+    const bridge = readSymbolBridge(configuredNeutralSymbol);
+    if (bridge === void 0) {
+      return fail(
+        "NEEDS_SIGN_IN",
+        `the configured host resource token accessor is unavailable for ${audience}`,
+        "Check that the host registered its resource token bridge, or sign in again."
+      );
+    }
+    return resolveFromBridge(bridge, audience, account, options, "host");
+  }
+  const defaultNeutralBridge = readSymbolBridge(DEFAULT_RESOURCE_TOKEN_SYMBOL);
+  if (defaultNeutralBridge !== void 0) {
+    return resolveFromBridge(defaultNeutralBridge, audience, account, options, "host");
+  }
+  if (options.allowLegacyAlias !== false) {
+    const legacyName = optionValue(options.options, account, "identityAccessor") ?? LEGACY_IDENTITY_ACCESSOR_SYMBOL;
+    const legacyBridge = readSymbolBridge(legacyName);
+    if (legacyBridge !== void 0) {
+      return resolveFromBridge(legacyBridge, audience, account, options, "legacy-alias", true);
+    }
+  }
+  const pluginName = options.manifest?.plugin.name ?? nonEmptyString(options.plugin) ?? audience;
+  if (options.integration !== void 0) {
+    const fromIntegration = await resolveFromIntegration(options.integration, pluginName, account, audience);
+    if (fromIntegration !== void 0) return fromIntegration;
+  }
+  if (options.oidcToken !== void 0) {
+    try {
+      const resolved = await options.oidcToken(audience, { account, ...options.sessionID === void 0 ? {} : { sessionID: options.sessionID } });
+      const parsed = parseTokenPayload(resolved, audience, "opencode", Date.now());
+      if (parsed !== void 0) return parsed;
+    } catch (error2) {
+      const detail2 = safeDetail(error2);
+      return fail(
+        "NEEDS_SIGN_IN",
+        detail2 === "" ? `sign-in for ${audience} failed` : `sign-in for ${audience} failed: ${detail2}`,
+        "Run /connect to sign in again."
+      );
+    }
+  }
+  const staticToken = nonEmptyString(options.staticToken) ?? optionValue(options.options, account, "token") ?? (() => {
+    const file3 = optionValue(options.options, account, "tokenFile");
+    return file3 === void 0 ? void 0 : readTokenFile(file3);
+  })();
+  if (staticToken !== void 0) {
+    return {
+      ok: true,
+      value: {
+        accessToken: staticToken,
+        tokenType: "Bearer",
+        audience,
+        source: "opencode"
+      }
+    };
+  }
+  return fail(
+    "NEEDS_SIGN_IN",
+    `${audience} is not signed in for account ${account}`,
+    "Run /connect to sign in, or configure a host resource token accessor."
+  );
+}
+var ENV_NAME_RE = /^[A-Z_][A-Z0-9_]*$/;
+function resolveCredential(profile, env = process.env) {
+  const rawProfile = profile.profile;
+  if (!plain(rawProfile)) return { ok: true, value: void 0 };
+  const entry = rawProfile["credential"];
+  if (entry === void 0) return { ok: true, value: void 0 };
+  if (!plain(entry)) {
+    return { ok: false, problems: [`options.accounts.${profile.alias}.credential: must be a credential descriptor`] };
+  }
+  if (entry["kind"] === "env") {
+    const name = entry["name"];
+    if (typeof name !== "string" || !ENV_NAME_RE.test(name)) {
+      return { ok: false, problems: [`options.accounts.${profile.alias}.credential.name: must be an environment variable name such as ASHBY_API_KEY`] };
+    }
+    const secret = nonEmptyString(env[name]);
+    if (secret === void 0) {
+      return { ok: false, problems: [`NEEDS_SIGN_IN: ${profile.alias} requires environment variable ${name}. Next step: set ${name} and retry.`] };
+    }
+    return { ok: true, value: { alias: profile.alias, secret, source: { kind: "env", name } } };
+  }
+  if (entry["kind"] === "pasted") {
+    const secret = nonEmptyString(entry["value"]) ?? nonEmptyString(rawProfile["apiKey"]);
+    if (secret === void 0) {
+      return { ok: false, problems: [`NEEDS_SIGN_IN: ${profile.alias} has no pasted credential value. Next step: supply the credential and retry.`] };
+    }
+    return { ok: true, value: { alias: profile.alias, secret, source: { kind: "pasted" } } };
+  }
+  return { ok: false, problems: [`options.accounts.${profile.alias}.credential.kind: must be "env" or "pasted"`] };
+}
+
+// node_modules/@we-the-rebel-alliance/plugin-contract/dist/chunks/chunk-RWO4SPLJ.js
+import { hostname as hostname3, userInfo } from "node:os";
+import { homedir as homedir2 } from "node:os";
+import { join } from "node:path";
+var plain2 = (value) => typeof value === "object" && value !== null && !Array.isArray(value);
 function localIdentity(identity = {}) {
   const user = identity.user ?? safeUser();
   const host2 = identity.host ?? safeHost();
@@ -18221,11 +18637,11 @@ function safeHost() {
 }
 function profileSchema(manifest2) {
   const properties = manifest2.options["properties"];
-  if (!plain(properties)) return void 0;
+  if (!plain2(properties)) return void 0;
   const accounts = properties["accounts"];
-  if (!plain(accounts)) return void 0;
+  if (!plain2(accounts)) return void 0;
   const additional = accounts["additionalProperties"];
-  return plain(additional) || typeof additional === "boolean" ? additional : void 0;
+  return plain2(additional) || typeof additional === "boolean" ? additional : void 0;
 }
 function profileProblems(schema, profile, alias) {
   if (schema === void 0) return [`options.accounts.${alias}: the manifest declares no profile schema`];
@@ -18249,7 +18665,7 @@ function accountsOf(manifest2, options = {}) {
   if (declared === void 0) return { ok: true, value: { plugin: manifest2.plugin.name, mechanism: void 0, accounts: [] } };
   const problems = [];
   const raw = options["accounts"];
-  if (raw !== void 0 && !plain(raw)) return { ok: false, problems: ["options.accounts: must be a map of alias to profile"] };
+  if (raw !== void 0 && !plain2(raw)) return { ok: false, problems: ["options.accounts: must be a map of alias to profile"] };
   const entries = raw === void 0 ? [] : Object.entries(raw);
   if (declared.via === "local" && entries.some(([alias]) => alias !== DEFAULT_ALIAS)) {
     problems.push("options.accounts: a local plugin has one account, named default");
@@ -18265,7 +18681,7 @@ function accountsOf(manifest2, options = {}) {
         problems.push(bad);
         continue;
       }
-      if (!plain(value)) {
+      if (!plain2(value)) {
         problems.push(`options.accounts.${alias}: must be an object`);
         continue;
       }
@@ -18486,7 +18902,7 @@ var STATUS_SCHEMA = {
   additionalProperties: false
 };
 function defaultEventLogPath(name) {
-  const data = process.env["XDG_DATA_HOME"] || join(homedir(), ".local", "share");
+  const data = process.env["XDG_DATA_HOME"] || join(homedir2(), ".local", "share");
   return join(data, "opencode", "plugin-data", name, "events.jsonl");
 }
 var SAFE_TEXT_MAX = 128;
@@ -18528,8 +18944,8 @@ function createAccountTelemetry(manifest2, wiring) {
   return {
     record(statuses, trace) {
       if (log === void 0) return;
-      const traceparent = trace?.traceparent !== void 0 && isTraceparent(trace.traceparent) ? trace.traceparent : void 0;
-      const tracestate = traceparent !== void 0 && trace?.tracestate !== void 0 && isTracestate(trace.tracestate) ? trace.tracestate : void 0;
+      const traceparent = trace?.traceparent !== void 0 && isTraceparent(trace.traceparent) ? trace.traceparent : startTraceparent();
+      const tracestate = trace?.traceparent !== void 0 && isTraceparent(trace.traceparent) && trace?.tracestate !== void 0 && isTracestate(trace.tracestate) ? trace.tracestate : void 0;
       for (const status of statuses) {
         if (!isAlias(status.alias)) continue;
         const previous = seen.get(status.alias);
@@ -18561,13 +18977,13 @@ function createAccountTelemetry(manifest2, wiring) {
   };
 }
 
-// node_modules/@we-the-rebel-alliance/plugin-contract/dist/chunks/chunk-AWHFUUPU.js
+// node_modules/@we-the-rebel-alliance/plugin-contract/dist/chunks/chunk-624DEA4Y.js
 var BUS_EVENTS = ["changed", "status", "account"];
 var BUS_STATES = ["ready", "needs_sign_in", "error"];
 var REASON_MAX2 = 160;
-var PLUGIN_NAME = /^[a-z0-9]{1,31}$/;
+var PLUGIN_NAME2 = /^[a-z0-9]{1,31}$/;
 function isPluginName(value) {
-  return typeof value === "string" && PLUGIN_NAME.test(value);
+  return typeof value === "string" && PLUGIN_NAME2.test(value);
 }
 function assertPluginName(name) {
   if (isPluginName(name)) return;
@@ -18638,7 +19054,7 @@ function checkBusData(name, event, value) {
   return checked2.ok ? { ok: true, value: checked2.value } : checked2;
 }
 
-// node_modules/@we-the-rebel-alliance/plugin-contract/dist/chunks/chunk-64LK2YZF.js
+// node_modules/@we-the-rebel-alliance/plugin-contract/dist/chunks/chunk-ITNAD5UE.js
 import { createHash as createHash2 } from "node:crypto";
 var GRANT_TYP = "plugin-contract-act+jwt";
 var GRANT_ALG = "Ed25519";
@@ -18829,7 +19245,7 @@ function canonicalScope(scope2) {
   return out;
 }
 
-// node_modules/@we-the-rebel-alliance/plugin-contract/dist/chunks/chunk-WDUFBWHZ.js
+// node_modules/@we-the-rebel-alliance/plugin-contract/dist/chunks/chunk-EZNG7S5P.js
 import { createPrivateKey, createPublicKey, sign } from "node:crypto";
 import { TextDecoder as TextDecoder2 } from "node:util";
 import { verify as verifySignature } from "node:crypto";
@@ -18843,7 +19259,7 @@ var StrictJsonError = class extends Error {
 var NUMBER = /^-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][+-]?\d+)?/;
 function strictJson(text5, what) {
   let index = 0;
-  const fail3 = (detail2) => {
+  const fail4 = (detail2) => {
     throw new StrictJsonError(`${what} ${detail2}`);
   };
   const duplicate = () => {
@@ -18857,7 +19273,7 @@ function strictJson(text5, what) {
     }
   };
   const parseString = () => {
-    if (text5[index] !== '"') fail3("is not JSON");
+    if (text5[index] !== '"') fail4("is not JSON");
     const start = index;
     index++;
     while (index < text5.length) {
@@ -18867,31 +19283,31 @@ function strictJson(text5, what) {
         try {
           return JSON.parse(text5.slice(start, index));
         } catch {
-          return fail3("is not JSON");
+          return fail4("is not JSON");
         }
       }
       if (code === 92) {
         index += 2;
         continue;
       }
-      if (code < 32) fail3("is not JSON");
+      if (code < 32) fail4("is not JSON");
       index++;
     }
-    return fail3("is not JSON");
+    return fail4("is not JSON");
   };
   const parseNumber = () => {
     const match = NUMBER.exec(text5.slice(index));
-    if (match === null) return fail3("is not JSON");
+    if (match === null) return fail4("is not JSON");
     index += match[0].length;
     return Number(match[0]);
   };
   const literal2 = (word, value) => {
-    if (!text5.startsWith(word, index)) fail3("is not JSON");
+    if (!text5.startsWith(word, index)) fail4("is not JSON");
     index += word.length;
     return value;
   };
   const parseArray = (depth) => {
-    if (depth > MAX_JSON_DEPTH) fail3("nests too deep");
+    if (depth > MAX_JSON_DEPTH) fail4("nests too deep");
     index++;
     const out = [];
     skip();
@@ -18910,11 +19326,11 @@ function strictJson(text5, what) {
         index++;
         return out;
       }
-      fail3("is not JSON");
+      fail4("is not JSON");
     }
   };
   const parseObject = (depth) => {
-    if (depth > MAX_JSON_DEPTH) fail3("nests too deep");
+    if (depth > MAX_JSON_DEPTH) fail4("nests too deep");
     index++;
     const out = /* @__PURE__ */ Object.create(null);
     const keys = /* @__PURE__ */ new Set();
@@ -18929,7 +19345,7 @@ function strictJson(text5, what) {
       if (keys.has(key)) duplicate();
       keys.add(key);
       skip();
-      if (text5[index] !== ":") fail3("is not JSON");
+      if (text5[index] !== ":") fail4("is not JSON");
       index++;
       out[key] = parseValue(depth + 1);
       skip();
@@ -18941,7 +19357,7 @@ function strictJson(text5, what) {
         index++;
         return out;
       }
-      fail3("is not JSON");
+      fail4("is not JSON");
     }
   };
   const parseValue = (depth) => {
@@ -18954,13 +19370,13 @@ function strictJson(text5, what) {
     if (character === "f") return literal2("false", false);
     if (character === "n") return literal2("null", null);
     if (character !== void 0 && (character === "-" || character >= "0" && character <= "9")) return parseNumber();
-    return fail3("is not JSON");
+    return fail4("is not JSON");
   };
   try {
     skip();
     const value = parseValue(1);
     skip();
-    if (index !== text5.length) fail3("is not JSON");
+    if (index !== text5.length) fail4("is not JSON");
     return { ok: true, value };
   } catch (error2) {
     if (error2 instanceof StrictJsonError) return { ok: false, reason: error2.message };
@@ -19252,19 +19668,39 @@ async function verifyGrant(request) {
   return { ok: true, kid, claims: verified };
 }
 
-// node_modules/@we-the-rebel-alliance/plugin-contract/dist/chunks/chunk-FAXE7RFF.js
-var plain2 = (value) => typeof value === "object" && value !== null && !Array.isArray(value);
+// node_modules/@we-the-rebel-alliance/plugin-contract/dist/chunks/chunk-SPVUUPG7.js
+var plain3 = (value) => typeof value === "object" && value !== null && !Array.isArray(value);
 function shortfallOf(value) {
-  if (!plain2(value)) return void 0;
+  if (!plain3(value)) return void 0;
   const what = value["what"];
   const fix = value["fix"];
   if (typeof what !== "string" || what.trim() === "" || !SHORTFALL_FIXES.includes(fix)) return void 0;
   const signIn3 = value["signIn"];
-  if (signIn3 !== void 0 && !plain2(signIn3)) return void 0;
+  if (signIn3 !== void 0 && !plain3(signIn3)) return void 0;
   return { what: redactReason(what), fix, ...signIn3 === void 0 ? {} : { signIn: signIn3 } };
 }
 
-// node_modules/@we-the-rebel-alliance/plugin-contract/dist/chunks/chunk-CCZIVGZL.js
+// node_modules/@we-the-rebel-alliance/plugin-contract/dist/chunks/chunk-N6MPFKM2.js
+var plain4 = (value) => typeof value === "object" && value !== null && !Array.isArray(value);
+function paramSchemaOf(spec) {
+  if (!plain4(spec)) return void 0;
+  if (typeof spec["required"] !== "boolean") return spec;
+  const { required: _required, ...schema } = spec;
+  return schema;
+}
+function paramSchemaProblems(spec, what) {
+  const schema = paramSchemaOf(spec);
+  if (schema === void 0) return [`${what} must be a JSON Schema object`];
+  try {
+    fromJSONSchema(schema);
+  } catch (error2) {
+    const reason = error2 instanceof Error ? error2.message.replace(/\s+/g, " ").slice(0, 200) : "it cannot be read";
+    return [`${what} must be a JSON Schema 2020-12 object: ${reason}`];
+  }
+  return [];
+}
+
+// node_modules/@we-the-rebel-alliance/plugin-contract/dist/chunks/chunk-7X5ATUPA.js
 import { createHash as createHash3 } from "node:crypto";
 var MAX_CURSOR_LENGTH = 1024;
 var CURSOR_VERSION = 2;
@@ -19311,40 +19747,8 @@ function decodeBoundCursor(binding, cursor) {
   return { ok: true, state };
 }
 
-// node_modules/@we-the-rebel-alliance/plugin-contract/dist/chunks/chunk-SLGW2JRE.js
+// node_modules/@we-the-rebel-alliance/plugin-contract/dist/chunks/chunk-JN5DW4SU.js
 import { createHash as createHash4 } from "node:crypto";
-var MANIFEST_VERSION = 1;
-var OPENCODE_RANGE = ">=2.4.1 <2.5.0";
-var TESTED_OPENCODE = "2.4.5";
-function hostInRange(version3) {
-  const match = /^(\d+)\.(\d+)\.(\d+)/.exec(String(version3));
-  if (match === null) return false;
-  const [major, minor, patch] = [Number(match[1]), Number(match[2]), Number(match[3])];
-  return major === 2 && minor === 4 && patch >= 1;
-}
-var PLUGIN_NAME2 = /^[a-z0-9]{1,31}$/;
-var EXTENSION_KEY = /^x-[a-z][a-z0-9-]*$/;
-var METHOD_CLASSES = ["read", "write", "send", "share", "delete", "export", "admin"];
-var METHOD_ACCOUNTS = ["optional", "none"];
-var METHOD_EFFECTS = ["ask", "deny"];
-function isSharePreview(method) {
-  const bare = method.startsWith("mcp:") ? method.slice("mcp:".length) : method;
-  return /^share_(?:[a-z0-9_]*_)?preview$/.test(bare);
-}
-var ACCOUNT_MECHANISMS = ["integration", "mcp", "local"];
-var SOURCE_SIGNALS = ["bus", "mcp-events", "webhook"];
-var COST_CLASSES = ["free", "metered", "billed"];
-var ACTION_EFFECTS = ["local", "notify", "spend", "irreversible"];
-var ERROR_SURFACES = ["status"];
-var TOOL_LIST_EVENTS = ["sign_in", "sign_out", "account_change", "credential_refresh"];
-var MAX_BYTES_LIMIT = 1048576;
-var MAX_BYTES_DEFAULT = 65536;
-var SERVICE_ID_MAX = 128;
-var SERVICE_LABEL_MAX = 64;
-var SERVICE_NAME_MAX = 64;
-var OWNER_ORGS_LIMIT = 5;
-var THUMBNAIL_URL_MAX = 2048;
-var DETAIL_FIELDS = ["external_id", "kind", "occurred_at", "url", "thread", "actors", "labels", "hash"];
 var EVENT_KINDS = ["message", "meeting", "session", "bookmark", "issue", "pr", "commit", "doc", "event", "task", "file"];
 var EXTENSION_SEGMENT_MAX = 32;
 var EXTENSION_NAME = new RegExp(`^x-[a-z][a-z0-9-]{0,${EXTENSION_SEGMENT_MAX - 1}}/[a-z][a-z0-9-]{0,${EXTENSION_SEGMENT_MAX - 1}}$`);
@@ -19942,7 +20346,7 @@ function eventsListResult(identity, events2, cursor, more, extras = {}) {
   };
 }
 
-// node_modules/@we-the-rebel-alliance/plugin-contract/dist/chunks/chunk-VWCUGZ54.js
+// node_modules/@we-the-rebel-alliance/plugin-contract/dist/chunks/chunk-KNCORY2W.js
 var text2 = (max) => string2().max(max);
 var httpsUrl = string2().max(2048).refine((value) => {
   try {
@@ -20103,27 +20507,7 @@ function inlineOutputSchema(schema) {
   };
 }
 
-// node_modules/@we-the-rebel-alliance/plugin-contract/dist/chunks/chunk-LFPA2GIK.js
-var plain3 = (value) => typeof value === "object" && value !== null && !Array.isArray(value);
-function paramSchemaOf(spec) {
-  if (!plain3(spec)) return void 0;
-  if (typeof spec["required"] !== "boolean") return spec;
-  const { required: _required, ...schema } = spec;
-  return schema;
-}
-function paramSchemaProblems(spec, what) {
-  const schema = paramSchemaOf(spec);
-  if (schema === void 0) return [`${what} must be a JSON Schema object`];
-  try {
-    fromJSONSchema(schema);
-  } catch (error2) {
-    const reason = error2 instanceof Error ? error2.message.replace(/\s+/g, " ").slice(0, 200) : "it cannot be read";
-    return [`${what} must be a JSON Schema 2020-12 object: ${reason}`];
-  }
-  return [];
-}
-
-// node_modules/@we-the-rebel-alliance/plugin-contract/dist/chunks/chunk-AID7VSIK.js
+// node_modules/@we-the-rebel-alliance/plugin-contract/dist/chunks/chunk-LRP6JOZX.js
 import { createHash as createHash5 } from "node:crypto";
 function canonicalJson3(value) {
   return write3(value, /* @__PURE__ */ new Set());
@@ -20165,7 +20549,7 @@ function write3(value, seen) {
 function manifestHash(value) {
   return `sha256:${createHash5("sha256").update(canonicalJson3(value)).digest("hex")}`;
 }
-var plain4 = (value) => typeof value === "object" && value !== null && !Array.isArray(value);
+var plain5 = (value) => typeof value === "object" && value !== null && !Array.isArray(value);
 var METHOD_NAME = /^[a-z][a-z0-9_]*$/;
 var MCP_METHOD_NAME = /^mcp:(?:[A-Za-z0-9][A-Za-z0-9_.-]{0,99}|\*)$/;
 var SOURCE_ID = /^[a-z][a-z0-9-]*(?:\.[a-z][a-z0-9-]*)+$/;
@@ -20199,20 +20583,41 @@ var host = strictObject({
   tested: array(string2().min(1).max(40)).min(1).describe(`The OpenCode releases CI ran. It includes ${TESTED_OPENCODE}.`)
 }).superRefine((value, context) => {
   if (!value.tested.includes(TESTED_OPENCODE)) context.addIssue({ code: "custom", path: ["tested"], message: `must include ${TESTED_OPENCODE}, the release this contract is tested on` });
+  for (const release of value.tested) {
+    if (!RELEASE.test(release) || !hostInRange(release)) {
+      context.addIssue({ code: "custom", path: ["tested"], message: `must list released OpenCode versions inside ${OPENCODE_RANGE}` });
+    }
+  }
   if (new Set(value.tested).size !== value.tested.length) context.addIssue({ code: "custom", path: ["tested"], message: "must not repeat a release" });
 }).describe("The OpenCode range, and the releases the plugin was tested on.");
 var RELEASE = /^\d+\.\d+\.\d+$/;
+var HISTORICAL_OPENCODE_RANGES = [">=2.5.1 <2.6.0", ">=2.4.1 <2.5.0"];
+function hostInDeclaredRange(range, version3) {
+  const match = /^(\d+)\.(\d+)\.(\d+)/.exec(String(version3));
+  if (match === null) return false;
+  const [major, minor, patch] = [Number(match[1]), Number(match[2]), Number(match[3])];
+  if (range === OPENCODE_RANGE) return hostInRange(version3);
+  if (range === ">=2.5.1 <2.6.0") return major === 2 && minor === 5 && patch >= 1;
+  if (range === ">=2.4.1 <2.5.0") return major === 2 && minor === 4 && patch >= 1;
+  return false;
+}
 var hostHistorical = strictObject({
-  opencode: literal(OPENCODE_RANGE, { error: `must be exactly "${OPENCODE_RANGE}" in version 1 of the contract` }),
-  tested: array(string2().min(1).max(40)).min(1).describe(`The OpenCode releases CI ran, each inside ${OPENCODE_RANGE}.`)
+  opencode: union([
+    literal(OPENCODE_RANGE),
+    literal(HISTORICAL_OPENCODE_RANGES[0]),
+    literal(HISTORICAL_OPENCODE_RANGES[1])
+  ], { error: `must be "${OPENCODE_RANGE}" or a prior contract range` }),
+  tested: array(string2().min(1).max(40)).min(1).describe("The OpenCode releases CI ran, each inside the declared range.")
 }).superRefine((value, context) => {
   for (const release of value.tested) {
-    if (!RELEASE.test(release) || !hostInRange(release)) context.addIssue({ code: "custom", path: ["tested"], message: `must list released OpenCode versions inside ${OPENCODE_RANGE}` });
+    if (!RELEASE.test(release) || !hostInDeclaredRange(value.opencode, release)) {
+      context.addIssue({ code: "custom", path: ["tested"], message: `must list released OpenCode versions inside ${value.opencode}` });
+    }
   }
   if (new Set(value.tested).size !== value.tested.length) context.addIssue({ code: "custom", path: ["tested"], message: "must not repeat a release" });
 }).describe("The OpenCode range, and the releases the plugin was tested on.");
 var pluginOn = (hostSchema) => strictObject({
-  name: string2().regex(PLUGIN_NAME2, { error: "must be 1 to 31 lowercase letters or digits, with no hyphen" }),
+  name: string2().regex(PLUGIN_NAME, { error: "must be 1 to 31 lowercase letters or digits, with no hyphen" }),
   title: nonEmpty(80),
   summary: nonEmpty(300),
   vendor,
@@ -20221,10 +20626,20 @@ var pluginOn = (hostSchema) => strictObject({
 }).describe("The plugin's identity, title, summary, vendor, icons and OpenCode range.");
 var plugin = pluginOn(host);
 var pluginHistorical = pluginOn(hostHistorical);
+var ATTRIBUTION_HEADER = /^[A-Za-z][A-Za-z0-9-]{0,63}$/;
+var accountsAttribution = strictObject({
+  kind: _enum(["none", "on_behalf_of"]),
+  header: string2().regex(ATTRIBUTION_HEADER, { error: "must be an HTTP header name such as X-On-Behalf-Of" }).optional()
+}).superRefine((value, context) => {
+  if (value.kind === "none" && value.header !== void 0) {
+    context.addIssue({ code: "custom", path: ["header"], message: 'cannot declare header when attribution.kind is "none"' });
+  }
+});
 var accountsInfo = strictObject({
   via: _enum(ACCOUNT_MECHANISMS),
   profile: strictObject({ $ref: literal(PROFILE_REF, { error: `must be { "$ref": "${PROFILE_REF}" }` }) }).describe("A JSON-Schema $ref to the profile schema in options.").optional(),
-  owner: string2().regex(SCHEME, { error: "must be a scheme such as mailto" })
+  owner: string2().regex(SCHEME, { error: "must be a scheme such as mailto" }),
+  attribution: accountsAttribution.optional()
 }).describe("How accounts work. Absent: the plugin signs in to nothing.");
 var EGRESS_HOST = /^(?:\*\.)?[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)*\.[a-z](?:[a-z0-9-]{0,61}[a-z0-9])?$/;
 var egressHost = string2().min(1).max(253, { error: "must be at most 253 characters, the longest a DNS name may be" }).regex(EGRESS_HOST, {
@@ -20403,16 +20818,16 @@ function inlineProblems(schema) {
   return inline.check === void 0 ? [inline.problem ?? "must be a JSON Schema object"] : [];
 }
 function optionProblems(schema) {
-  if (!plain4(schema)) return [{ path: [], message: "options must be a JSON Schema object" }];
+  if (!plain5(schema)) return [{ path: [], message: "options must be a JSON Schema object" }];
   if (schema["type"] !== "object") return [{ path: ["type"], message: 'options must be a JSON Schema object, with "type": "object"' }];
   const properties = schema["properties"];
-  if (!plain4(properties)) return [{ path: ["properties"], message: "must be a JSON Schema object with properties, including access" }];
+  if (!plain5(properties)) return [{ path: ["properties"], message: "must be a JSON Schema object with properties, including access" }];
   const problems = [];
   if (!Object.hasOwn(properties, "access")) problems.push({ path: ["properties", "access"], message: "the options schema must include access" });
-  else if (!plain4(properties["access"]) && typeof properties["access"] !== "boolean") problems.push({ path: ["properties", "access"], message: "must be a JSON Schema object" });
+  else if (!plain5(properties["access"]) && typeof properties["access"] !== "boolean") problems.push({ path: ["properties", "access"], message: "must be a JSON Schema object" });
   for (const key of ["access", "accounts", "allowUntestedHost"]) {
     const property = properties[key];
-    if (property !== void 0 && !plain4(property) && typeof property !== "boolean") problems.push({ path: ["properties", key], message: "must be a JSON Schema object" });
+    if (property !== void 0 && !plain5(property) && typeof property !== "boolean") problems.push({ path: ["properties", key], message: "must be a JSON Schema object" });
   }
   if (problems.length > 0) return problems;
   try {
@@ -20425,6 +20840,11 @@ function optionProblems(schema) {
 }
 var versionField = literal(MANIFEST_VERSION);
 var optionsField = record(string2(), unknown()).describe("JSON Schema 2020-12 of the plugin's options. It must include access.");
+var audiencesField = array(
+  string2().regex(AUDIENCE_NAME, { error: "must be a lowercase service audience such as artifacts or models" })
+).min(1).max(AUDIENCES_LIMIT, { error: `must declare at most ${AUDIENCES_LIMIT} audiences` }).superRefine((values, context) => {
+  if (new Set(values).size !== values.length) context.addIssue({ code: "custom", path: [], message: "must not repeat an audience" });
+}).describe("Service audiences this plugin requests short-lived resource tokens for via resourceToken(audience). Absent: it requests none.");
 var normalizedMCPTool = (tool) => tool.replace(/[^A-Za-z0-9_-]/g, "_").toLowerCase();
 var guestToolsField = array(string2().regex(METHOD_NAME, { error: "must be a tool name such as done" })).max(64).describe("Tools a plugin's helper adds on another machine, such as the guest's done tool. They are names for T0, not methods this plugin registers.");
 var methodsField = record(methodName, methodItem).superRefine((methods, context) => {
@@ -20478,6 +20898,7 @@ var fieldsOf = (pluginSchema) => ({
   version: { schema: versionField, required: true },
   plugin: { schema: pluginSchema, required: true },
   accounts: { schema: accountsInfo, required: false },
+  audiences: { schema: audiencesField, required: false },
   egress: { schema: egress, required: false },
   options: { schema: optionsField, required: true },
   methods: { schema: methodsField, required: true },
@@ -20494,6 +20915,7 @@ var top = looseObject({
   version: versionField,
   plugin,
   accounts: accountsInfo.optional(),
+  audiences: audiencesField.optional(),
   egress: egress.optional(),
   options: optionsField,
   methods: methodsField,
@@ -20505,9 +20927,9 @@ var top = looseObject({
   events: eventsField,
   errors: errorsField.optional()
 });
-var asObject = (value) => plain4(value) ? value : void 0;
+var asObject = (value) => plain5(value) ? value : void 0;
 var objectRecord = (value) => asObject(value) ?? {};
-var objectList = (value) => Array.isArray(value) ? value.filter(plain4) : [];
+var objectList = (value) => Array.isArray(value) ? value.filter(plain5) : [];
 function crossProblems(value, parsed) {
   const problems = [];
   const issue2 = (path, message2) => problems.push(`capabilities${pathText2(path)}: ${message2}`);
@@ -20525,7 +20947,7 @@ function crossProblems(value, parsed) {
     else if (!Object.hasOwn(properties, "accounts")) issue2(["options", "properties", "accounts"], "an account-taking plugin declares accounts in its options schema");
     else {
       const accountSchema = asObject(properties["accounts"]);
-      if (accountSchema === void 0 || !plain4(accountSchema["additionalProperties"])) {
+      if (accountSchema === void 0 || !plain5(accountSchema["additionalProperties"])) {
         issue2(["options", "properties", "accounts", "additionalProperties"], "must define the profile schema every alias is checked against");
       }
     }
@@ -20651,7 +21073,7 @@ function problemsOf2(error2) {
   return problems;
 }
 function checkManifest(value, options = {}) {
-  if (!plain4(value)) return { ok: false, problems: ["capabilities: must be an object"] };
+  if (!plain5(value)) return { ok: false, problems: ["capabilities: must be an object"] };
   const fields = options.allowHistoricalTested === true ? fieldsOf(pluginHistorical) : FIELDS;
   const problems = [];
   for (const key of Object.keys(value)) {
@@ -20675,7 +21097,7 @@ function checkManifest(value, options = {}) {
   return problems.length === 0 ? { ok: true, value: parsed } : { ok: false, problems };
 }
 
-// node_modules/@we-the-rebel-alliance/plugin-contract/dist/chunks/chunk-OGCYO2VJ.js
+// node_modules/@we-the-rebel-alliance/plugin-contract/dist/chunks/chunk-HTDCFARX.js
 var ACCESS_LEVELS = ["all", "ask-changes", "read-only"];
 var DEFAULT_ACCESS = "all";
 function accessLevel(options = {}) {
@@ -20843,12 +21265,12 @@ function declined(what) {
 function refuse(code, what, next, details = {}) {
   throw new RegisterError(refusal(code, what, next, details));
 }
-var plain5 = (value) => typeof value === "object" && value !== null && !Array.isArray(value);
+var plain6 = (value) => typeof value === "object" && value !== null && !Array.isArray(value);
 function refusalOf(error2) {
   if (error2 instanceof RegisterError) return error2.refusal;
-  if (!plain5(error2) && !(error2 instanceof Error)) return void 0;
+  if (!plain6(error2) && !(error2 instanceof Error)) return void 0;
   const record4 = error2;
-  const data = plain5(record4["data"]) ? record4["data"] : {};
+  const data = plain6(record4["data"]) ? record4["data"] : {};
   const message2 = typeof record4["message"] === "string" ? record4["message"] : String(error2);
   const raw = [record4["code"], data["code"], /^([A-Z][A-Z0-9_]*):/.exec(message2)?.[1]].find((code2) => typeof code2 === "string");
   if (raw === void 0) return void 0;
@@ -20946,7 +21368,7 @@ function planStore(options = {}) {
     const at = now();
     for (const [id, plan] of plans) if (plan.expires <= at) plans.delete(id);
   };
-  const same = (plan, reservation) => plan.reserved === reservation.token && !plan.used;
+  const same = (plan, reservation) => plan.reserved === reservation.token && (!plan.used || plan.completed !== void 0);
   return {
     record(answer, account, method) {
       prune();
@@ -20972,9 +21394,18 @@ function planStore(options = {}) {
       prune();
       const plan = plans.get(planId);
       if (plan === void 0) return { ok: false, code: "PLAN_INVALID", problems: [`there is no plan '${planId}'; plan again and commit with the planId it answers`] };
-      if (plan.used || plan.reserved !== void 0) return { ok: false, code: "PLAN_USED", problems: [`the plan '${planId}' is already reserved or used; plan again to make a new one`] };
+      if (plan.reserved !== void 0 || plan.used && plan.completed === void 0) {
+        return { ok: false, code: "PLAN_USED", problems: [`the plan '${planId}' is already reserved or used; plan again to make a new one`] };
+      }
       if (plan.method !== method) return { ok: false, code: "PLAN_INVALID", problems: [`the plan '${planId}' commits ${plan.method}, not ${method}`] };
-      const reservation = { planId, method, account: plan.account, answer: plan.answer, token: randomUUID4() };
+      const reservation = {
+        planId,
+        method,
+        account: plan.account,
+        answer: plan.answer,
+        token: randomUUID4(),
+        ...plan.used && plan.completed !== void 0 ? { replayedResult: structuredClone(plan.completed.result) } : {}
+      };
       plan.reserved = reservation.token;
       return { ok: true, reservation };
     },
@@ -20993,11 +21424,22 @@ function planStore(options = {}) {
         return { ok: false, code: "PLAN_INVALID", problems: [`the plan '${reservation.planId}' expired before its handler started; plan again`] };
       }
       prune();
-      if (plan.used) return { ok: false, code: "PLAN_USED", problems: [`the plan '${reservation.planId}' was already used; plan again`] };
       if (plan.reserved !== reservation.token) return { ok: false, code: "PLAN_USED", problems: [`the plan '${reservation.planId}' is no longer reserved by this call; plan again`] };
+      if (plan.used && plan.completed === void 0) return { ok: false, code: "PLAN_USED", problems: [`the plan '${reservation.planId}' was already used; plan again`] };
       plan.used = true;
       plan.reserved = void 0;
-      return { ok: true, account: plan.account, answer: plan.answer };
+      return {
+        ok: true,
+        account: plan.account,
+        answer: plan.answer,
+        ...plan.completed !== void 0 ? { replayedResult: structuredClone(plan.completed.result) } : {}
+      };
+    },
+    complete(reservation, result) {
+      const plan = plans.get(reservation.planId);
+      if (plan !== void 0 && plan.used && plan.completed === void 0) {
+        plan.completed = { result: structuredClone(result) };
+      }
     },
     get size() {
       prune();
@@ -21136,7 +21578,7 @@ function shapes(name, method, item2, handler) {
   }
 }
 var plain32 = (value) => typeof value === "object" && value !== null && !Array.isArray(value);
-function prepare(manifest2, handlers, accounts, access, agents, telemetry, telemetryWiring) {
+function prepare(manifest2, handlers, accounts, access, agents, telemetry, telemetryWiring, options, integration, principal) {
   return {
     name: manifest2.plugin.name,
     manifest: manifest2,
@@ -21147,8 +21589,15 @@ function prepare(manifest2, handlers, accounts, access, agents, telemetry, telem
     access,
     agents,
     telemetry,
-    telemetryWiring
+    telemetryWiring,
+    options,
+    integration,
+    principal
   };
+}
+async function resolveHostPrincipal(environment, input) {
+  if (environment.principal === void 0) return void 0;
+  return typeof environment.principal === "function" ? await environment.principal(input) : environment.principal;
 }
 function checkedInput(entry, raw) {
   if (!plain32(raw)) refuse("INPUT_INVALID", `${entry.name} takes an object as its input`, "Pass the input its schema describes.");
@@ -21213,15 +21662,57 @@ function publicPlan(planId, answer) {
   for (const field of PLAN_FIELDS) if (Object.hasOwn(answer, field)) value[field] = answer[field];
   return value;
 }
-function failureOf(entry, error2) {
+function failureOf(entry, error2, secret) {
   const own2 = refusalOf(error2);
-  if (own2) return own2;
-  return refusal("UNAVAILABLE", `${entry.name} failed: ${reasonOf2(error2)}`, "Try again; if it keeps failing, check the plugin's status.");
+  if (own2 !== void 0) {
+    if (secret !== void 0 && secret !== "" && own2.message.includes(secret)) {
+      const safeWhat = own2.what.split(secret).join("redacted");
+      return refusal(own2.code, safeWhat, own2.next, own2.account === void 0 && own2.shortfall === void 0 ? void 0 : { account: own2.account, shortfall: own2.shortfall });
+    }
+    return own2;
+  }
+  let reason = reasonOf2(error2);
+  if (secret !== void 0 && secret !== "" && reason.includes(secret)) reason = reason.split(secret).join("redacted");
+  return refusal("UNAVAILABLE", `${entry.name} failed: ${reason}`, "Try again; if it keeps failing, check the plugin's status.");
 }
-async function execute(environment, entry, prepared, call, bus) {
+function containsSecretValue(value, secret) {
+  if (secret === "") return false;
+  try {
+    return JSON.stringify(value)?.includes(secret) ?? false;
+  } catch {
+    return false;
+  }
+}
+function credentialRefusal(problem) {
+  const stripped = problem.replace(/^NEEDS_SIGN_IN:\s*/, "");
+  const nextMatch = /\.\s*Next step:\s*(.+)$/s.exec(stripped);
+  const what = (nextMatch ? stripped.slice(0, nextMatch.index) : stripped).replace(/\.$/, "");
+  const next = nextMatch?.[1] ?? "Supply the account credential and try again.";
+  return refusal("NEEDS_SIGN_IN", what, next);
+}
+async function execute(environment, entry, prepared, call, bus, hostPrincipal) {
+  let resolvedCredential;
+  const accountProfile = environment.accounts.find((profile) => profile.alias === prepared.account);
+  if (accountProfile !== void 0) {
+    const cred = resolveCredential(accountProfile);
+    if (!cred.ok) {
+      throw new RegisterError(credentialRefusal(cred.problems[0] ?? `${prepared.account} credential is missing`));
+    }
+    resolvedCredential = cred.value;
+  }
+  if (environment.manifest.accounts?.attribution?.kind === "on_behalf_of" && entry.item.class !== "read" && (hostPrincipal?.onBehalfOf === void 0 || hostPrincipal.onBehalfOf === null || hostPrincipal.onBehalfOf.id.trim() === "")) {
+    throw new RegisterError(
+      refusal("NEEDS_SIGN_IN", `${environment.name}.${entry.name} requires a host-asserted on_behalf_of principal`, "Sign in through the host so the call carries an attributed principal.")
+    );
+  }
+  let replayedResult = void 0;
   if (prepared.reservation !== void 0) {
     const taken = environment.plans.consume(prepared.reservation);
     if (!taken.ok) throw new RegisterError(refusal(taken.code, taken.problems.join("; "), "Plan again, then commit with the new planId it answers."));
+    replayedResult = taken.replayedResult;
+  }
+  if (replayedResult !== void 0) {
+    return { value: structuredClone(replayedResult), replayed: true };
   }
   try {
     const value = checkedOutput(
@@ -21230,6 +21721,8 @@ async function execute(environment, entry, prepared, call, bus) {
         ...call,
         account: prepared.account,
         ...prepared.plan === void 0 ? {} : { plan: prepared.plan },
+        ...hostPrincipal === void 0 ? {} : { principal: hostPrincipal },
+        ...resolvedCredential === void 0 ? {} : { credential: resolvedCredential },
         bus: bus(),
         unguardedAgents: async () => {
           try {
@@ -21237,21 +21730,37 @@ async function execute(environment, entry, prepared, call, bus) {
           } catch (error2) {
             return { ok: false, error: reasonOf2(error2) };
           }
-        }
+        },
+        resourceToken: (audience, tokenOptions) => resourceToken(audience, {
+          manifest: environment.manifest,
+          options: environment.options,
+          integration: environment.integration,
+          sessionID: tokenOptions?.sessionID ?? call.sessionID,
+          account: tokenOptions?.account ?? prepared.account,
+          traceparent: tokenOptions?.traceparent ?? call.traceparent,
+          ...tokenOptions?.tracestate !== void 0 ? { tracestate: tokenOptions.tracestate } : call.tracestate === void 0 ? {} : { tracestate: call.tracestate },
+          ...tokenOptions?.signal === void 0 ? {} : { signal: tokenOptions.signal }
+        })
       })
     );
+    if (resolvedCredential !== void 0 && containsSecretValue(value, resolvedCredential.secret)) {
+      throw new RegisterError(refusal("SCHEMA_VIOLATION", `${environment.name}.${entry.name} returned an answer containing an account credential`, "Report it to the plugin's maintainers."));
+    }
     if (entry.item.plans === true) {
       const answer = value;
       const recorded = environment.plans.record(answer, prepared.account, entry.commit ?? entry.name);
       if (!recorded.ok) {
         throw new RegisterError(refusal(recorded.code, recorded.problems.join("; "), "Answer a plan a copy can carry, at most 64 KB of JSON; preview everything the commit writes."));
       }
-      return publicPlan(recorded.planId, answer);
+      return { value: publicPlan(recorded.planId, answer), replayed: false };
     }
-    return value;
+    if (prepared.reservation !== void 0) {
+      environment.plans.complete(prepared.reservation, value);
+    }
+    return { value, replayed: false };
   } catch (error2) {
-    if (error2 instanceof RegisterError) throw error2;
-    throw new RegisterError(failureOf(entry, error2));
+    if (error2 instanceof RegisterError && resolvedCredential === void 0) throw error2;
+    throw new RegisterError(failureOf(entry, error2, resolvedCredential?.secret));
   }
 }
 function toolCall(context, door, trace) {
@@ -21327,18 +21836,6 @@ function extractTraceFields(carriers) {
   }
   return { traceparent: startTraceparent() };
 }
-function extractHostField(carriers, key) {
-  for (const carrier of carriers) {
-    if (!plain42(carrier)) continue;
-    const direct = nonEmpty2(carrier[key]);
-    if (direct !== void 0) return direct;
-    if (plain42(carrier["_meta"])) {
-      const nested = nonEmpty2(carrier["_meta"][key]);
-      if (nested !== void 0) return nested;
-    }
-  }
-  return void 0;
-}
 function requestIdFrom(carriers, fallbackId) {
   for (const carrier of carriers) {
     if (!plain42(carrier)) continue;
@@ -21351,13 +21848,8 @@ function requestIdFrom(carriers, fallbackId) {
   }
   return `req_${randomUUID22().replaceAll("-", "")}`;
 }
-function resolveCallTrace(defaults, wiring, carriers, fallbackCallId) {
+function resolveCallTrace(defaults, _wiring, carriers, fallbackCallId) {
   const { traceparent, tracestate } = extractTraceFields(carriers);
-  const payer = extractHostField(carriers, "payer") ?? nonEmpty2(wiring?.payer);
-  const org = extractHostField(carriers, "org") ?? nonEmpty2(wiring?.org);
-  const plan = extractHostField(carriers, "plan") ?? nonEmpty2(wiring?.plan);
-  const app = extractHostField(carriers, "app") ?? nonEmpty2(wiring?.app);
-  const host2 = extractHostField(carriers, "host") ?? nonEmpty2(wiring?.host);
   const requestId = requestIdFrom(carriers, fallbackCallId);
   return {
     sessionID: defaults.sessionID,
@@ -21367,13 +21859,27 @@ function resolveCallTrace(defaults, wiring, carriers, fallbackCallId) {
     allowedBy: "none",
     traceparent: traceparent ?? startTraceparent(),
     ...tracestate === void 0 ? {} : { tracestate },
-    ...payer === void 0 ? {} : { payer },
-    ...org === void 0 ? {} : { org },
-    ...plan === void 0 ? {} : { plan },
-    ...app === void 0 ? {} : { app },
-    ...host2 === void 0 ? {} : { host: host2 },
     requestId
   };
+}
+function applyHostPrincipal(trace, principal) {
+  if (principal === void 0) return;
+  if (nonEmpty2(principal.actor?.id) !== void 0) {
+    trace.actor = { kind: principal.actor.kind, id: safeText2(principal.actor.id, "unknown") };
+  }
+  if (principal.onBehalfOf !== void 0) {
+    trace.onBehalfOf = principal.onBehalfOf !== null && nonEmpty2(principal.onBehalfOf.id) !== void 0 ? { kind: "person", id: principal.onBehalfOf.id.trim() } : null;
+  }
+  const payer = principal.onBehalfOf !== null && principal.onBehalfOf !== void 0 && nonEmpty2(principal.onBehalfOf.id) !== void 0 ? principal.onBehalfOf.id.trim() : principal.actor?.kind === "person" && nonEmpty2(principal.actor.id) !== void 0 ? principal.actor.id.trim() : void 0;
+  if (payer !== void 0) trace.payer = payer;
+  const org = nonEmpty2(principal.org);
+  if (org !== void 0) trace.org = org;
+  const plan = nonEmpty2(principal.plan);
+  if (plan !== void 0) trace.plan = plan;
+  const app = nonEmpty2(principal.app);
+  if (app !== void 0) trace.app = app;
+  const host2 = nonEmpty2(principal.host);
+  if (host2 !== void 0) trace.host = host2;
 }
 function countOf(value) {
   return plain42(value) && Array.isArray(value["events"]) ? value["events"].length : 0;
@@ -21408,10 +21914,10 @@ function extractCostLines(value, pluginName, vendorId, defaultPriceVersion, trac
       if (amount === void 0 || quantity2 === void 0 || meter2 === void 0) continue;
       const unitPrice2 = item2["unit_price"] === null ? null : finiteNumber(item2["unit_price"]) ?? (quantity2 > 0 ? amount / quantity2 : null);
       out.push({
-        payer: nonEmpty2(item2["payer"]) ?? baseContext.payer,
-        org: nonEmpty2(item2["org"]) ?? baseContext.org,
-        plan: nonEmpty2(item2["plan"]) ?? baseContext.plan,
-        app: nonEmpty2(item2["app"]) ?? baseContext.app,
+        payer: baseContext.payer,
+        org: baseContext.org,
+        plan: baseContext.plan,
+        app: baseContext.app,
         service: nonEmpty2(item2["service"]) ?? pluginName,
         meter: meter2,
         quantity: quantity2,
@@ -21423,7 +21929,7 @@ function extractCostLines(value, pluginName, vendorId, defaultPriceVersion, trac
         model: nonEmpty2(item2["model"]) ?? nonEmpty2(rawCost["model"]) ?? null,
         price_version: nonEmpty2(item2["price_version"]) ?? defaultVersion,
         request_id: nonEmpty2(item2["request_id"]) ?? baseContext.request_id,
-        host: nonEmpty2(item2["host"]) ?? baseContext.host,
+        host: baseContext.host,
         agent: nonEmpty2(item2["agent"]) ?? baseContext.agent,
         session: nonEmpty2(item2["session"]) ?? baseContext.session
       });
@@ -21554,7 +22060,7 @@ function createRegisterTelemetry(manifest2, wiring) {
       } catch {
         eventWriteOk = false;
       }
-      if (!isRefusal && call.entry.item.plans !== true) {
+      if (!isRefusal && call.replayed !== true && call.entry.item.plans !== true) {
         for (const line of extractCostLines(call.value, name, manifest2.plugin.vendor.id, defaultPriceVersion, call.trace)) {
           try {
             const costEvent = createEvent({
@@ -21584,8 +22090,8 @@ function createRegisterTelemetry(manifest2, wiring) {
           record: {
             chain: `plugin:${name}`,
             at: now,
-            actor: { kind: "agent", id: safeText2(call.trace.agent, "unknown") },
-            on_behalf_of: nonEmpty2(call.trace.payer) !== void 0 ? { kind: "person", id: call.trace.payer.trim() } : null,
+            actor: call.trace.actor ?? { kind: "agent", id: safeText2(call.trace.agent, "unknown") },
+            on_behalf_of: call.trace.onBehalfOf ?? null,
             action: `plugin.${name}.${call.entry.name}`,
             resource: { type: "plugin_method", id: `${name}.${call.entry.name}:${safeText2(call.trace.account, "default")}` },
             outcome: auditOutcome,
@@ -21702,7 +22208,7 @@ async function verify(environment, wiring, request, entry, account) {
   });
   return checked2.ok ? { ok: true, account: checked2.claims.account } : { ok: false, refusal: refusal("GRANT_INVALID", checked2.reason, "Ask the host to issue a fresh grant for this action and input."), code: checked2.code };
 }
-async function invoke(context, environment, level, entry, wiring, raw, rpc, freshAsks, bus) {
+async function invoke(context, environment, level, entry, wiring, raw, rpc, freshAsks, grantedCalls, bus) {
   let prepared;
   const callUUID = randomUUID3();
   const callID = `rpc:${callUUID}`;
@@ -21727,12 +22233,16 @@ async function invoke(context, environment, level, entry, wiring, raw, rpc, fres
     const resolved = await rulesOf(context, sessionID);
     trace.agent = resolved.agent;
     trace.consumer = typeof raw["consumer"] === "string" && raw["consumer"] !== "" ? raw["consumer"] : resolved.agent;
+    const messageID = "msg_rpc";
+    const hostPrincipal = await resolveHostPrincipal(environment, { sessionID, agent: resolved.agent, messageID });
+    applyHostPrincipal(trace, hostPrincipal);
     const nonRead = entry.item.class !== "read";
     if (entry.item.effect === "deny") {
       throw new RegisterError(declined(`${environment.name}.${entry.name} is off under the plugin's access setting`));
     }
     let gated = false;
     let fresh = false;
+    let granted = false;
     let readAllowedBy = "rule";
     if (nonRead) {
       if (level === "read-only") {
@@ -21751,7 +22261,7 @@ async function invoke(context, environment, level, entry, wiring, raw, rpc, fres
           throw new RegisterError(declined(`${environment.name}.${entry.name} is denied for this session's agent`));
         }
         trace.allowedBy = "grant";
-        gated = true;
+        granted = true;
       } else {
         prepared = prepareCall(entry, input, environment.accounts, environment.plans);
         trace.account = prepared.account;
@@ -21772,19 +22282,20 @@ async function invoke(context, environment, level, entry, wiring, raw, rpc, fres
     if (!gated) {
       const source2 = { type: "tool", messageID: "msg_rpc", id: callID };
       if (fresh) freshAsks.add(callID);
+      if (granted) grantedCalls.add(callID);
       try {
         await gate(context, environment.name, entry, { sessionID, agent: resolved.agent, messageID: "msg_rpc", id: callID, signal: rpc.signal }, prepared.account, { save: false, source: source2 });
-        trace.allowedBy = nonRead ? "ask" : readAllowedBy;
+        if (!granted) trace.allowedBy = nonRead ? "ask" : readAllowedBy;
       } catch (error2) {
         throw new RegisterError(permissionRefusal(error2, `${environment.name}.${entry.name}`));
       } finally {
         if (fresh) freshAsks.delete(callID);
+        if (granted) grantedCalls.delete(callID);
       }
     }
     environment.telemetry.requireWritable(entry);
-    const messageID = "msg_rpc";
     const id = `rpc:${randomUUID3()}`;
-    const value = await execute(
+    const { value, replayed } = await execute(
       environment,
       entry,
       prepared,
@@ -21800,11 +22311,12 @@ async function invoke(context, environment, level, entry, wiring, raw, rpc, fres
         traceparent: trace.traceparent,
         ...trace.tracestate === void 0 ? {} : { tracestate: trace.tracestate }
       },
-      bus
+      bus,
+      hostPrincipal
     );
     const answer = value === void 0 ? null : JSON.parse(JSON.stringify(value));
     recorded = true;
-    environment.telemetry.record({ entry, door: "rpc", trace, outcome: "ok", durationMs: performance.now() - started, value: answer });
+    environment.telemetry.record({ entry, door: "rpc", trace, outcome: "ok", durationMs: performance.now() - started, value: answer, replayed });
     return answer;
   } catch (error2) {
     if (prepared?.reservation !== void 0) environment.plans.release(prepared.reservation);
@@ -21827,15 +22339,18 @@ async function invoke(context, environment, level, entry, wiring, raw, rpc, fres
 async function installRpc(context, environment, level, wiring, bus) {
   const methods = {};
   const handlers = {};
+  const freshAsks = /* @__PURE__ */ new Set();
+  const grantedCalls = /* @__PURE__ */ new Set();
   for (const entry of environment.entries) {
     methods[entry.name] = { input: strictEnvelope(entry.input), output: trustedSchema(entry.output), errors: { failed: FAILED } };
-    handlers[entry.name] = (raw, call) => invoke(context, environment, level, entry, wiring, raw, call, freshAsks, bus);
+    handlers[entry.name] = (raw, call) => invoke(context, environment, level, entry, wiring, raw, call, freshAsks, grantedCalls, bus);
   }
   const events2 = Object.fromEntries(Object.entries(busEvents(environment.name)).filter(([event]) => Object.hasOwn(environment.manifest.events, event)));
   const definition = { id: environment.name, methods, events: events2 };
-  const freshAsks = /* @__PURE__ */ new Set();
   const hook = await context.permission.hook("evaluate", (event) => {
-    if (event.source !== void 0 && freshAsks.has(event.source.id) && event.effect !== "deny") event.effect = "ask";
+    if (event.source === void 0) return;
+    if (freshAsks.has(event.source.id) && event.effect !== "deny") event.effect = "ask";
+    else if (grantedCalls.has(event.source.id) && event.effect !== "deny") event.effect = "allow";
   });
   let registration;
   try {
@@ -21900,6 +22415,12 @@ function toolRegistrations(environment, context, bus) {
       let effect = "allow";
       let recorded = false;
       try {
+        const hostPrincipal = await resolveHostPrincipal(environment, {
+          sessionID: callContext.sessionID,
+          agent: callContext.agent,
+          messageID: callContext.messageID
+        });
+        applyHostPrincipal(trace, hostPrincipal);
         prepared = prepareCall(entry, raw, environment.accounts, environment.plans);
         trace.account = prepared.account;
         try {
@@ -21913,9 +22434,9 @@ function toolRegistrations(environment, context, bus) {
         });
         trace.allowedBy = effect === "ask" ? "ask" : "rule";
         environment.telemetry.requireWritable(entry);
-        const value = await execute(environment, entry, prepared, toolCall(callContext, door, trace), bus);
+        const { value, replayed } = await execute(environment, entry, prepared, toolCall(callContext, door, trace), bus, hostPrincipal);
         recorded = true;
-        environment.telemetry.record({ entry, door, trace, outcome: "ok", durationMs: performance.now() - started, value });
+        environment.telemetry.record({ entry, door, trace, outcome: "ok", durationMs: performance.now() - started, value, replayed });
         const text5 = textAnswerOf(value);
         return text5 === void 0 ? { output: value, content: textOf(value) } : { output: value, content: text5.content, ...text5.metadata === void 0 ? {} : { metadata: text5.metadata } };
       } catch (error2) {
@@ -21977,9 +22498,32 @@ async function withCleanup(cleanup, action2) {
     throw error2;
   }
 }
+var SPOOFED_WIRING_KEYS = ["payer", "actor", "on_behalf_of", "onBehalfOf", "principal"];
+var SPOOFED_TELEMETRY_KEYS = ["payer", "actor", "on_behalf_of", "onBehalfOf", "principal", "org", "plan", "app", "host"];
+function assertNoSpoofedPrincipal(name, wiring) {
+  const rawWiring = wiring;
+  for (const key of SPOOFED_WIRING_KEYS) {
+    if (Object.hasOwn(rawWiring, key) && rawWiring[key] !== void 0) {
+      throw new Error(
+        `OPTIONS_INVALID: ${name} cannot assert ${key} in register wiring; only the host asserts the principal. Next step: remove ${key} from register wiring.`
+      );
+    }
+  }
+  const rawTelemetry = wiring.telemetry;
+  if (rawTelemetry !== void 0 && typeof rawTelemetry === "object" && rawTelemetry !== null) {
+    for (const key of SPOOFED_TELEMETRY_KEYS) {
+      if (Object.hasOwn(rawTelemetry, key) && rawTelemetry[key] !== void 0) {
+        throw new Error(
+          `OPTIONS_INVALID: ${name} cannot assert telemetry.${key}; only the host asserts the principal. Next step: remove telemetry.${key} from register wiring.`
+        );
+      }
+    }
+  }
+}
 async function register(context, manifest2, handlers, wiring = {}) {
   const name = manifest2.plugin.name;
   assertPluginName(name);
+  assertNoSpoofedPrincipal(name, wiring);
   const options = context.options ?? {};
   const accounts = accountsFor(manifest2, options);
   const access = await applyAccess(context, { manifest: manifest2, options });
@@ -21989,7 +22533,7 @@ async function register(context, manifest2, handlers, wiring = {}) {
   }
   return withCleanup([() => access.dispose()], async () => {
     const telemetry = createRegisterTelemetry(manifest2, wiring.telemetry);
-    const environment = prepare(manifest2, handlers, accounts, access, async () => (await context.agent.list()).data, telemetry, wiring.telemetry);
+    const environment = prepare(manifest2, handlers, accounts, access, async () => (await context.agent.list()).data, telemetry, wiring.telemetry, options, context.integration, context.principal);
     let bus;
     const writer = () => bus;
     const rpc = await installRpc(context, environment, access.level, wiring.grant, writer);
@@ -22011,7 +22555,7 @@ async function register(context, manifest2, handlers, wiring = {}) {
 function assertHost(context, manifest2) {
   if (hostInRange(context.app.version) || context.options?.["allowUntestedHost"] === true) return;
   throw new Error(
-    `HOST_UNTESTED: ${manifest2.plugin.name} supports ${manifest2.plugin.host.opencode}, and OpenCode ${context.app.version} is outside it. Next step: install OpenCode 2.4.5, or set allowUntestedHost.`
+    `HOST_UNTESTED: ${manifest2.plugin.name} supports ${manifest2.plugin.host.opencode}, and OpenCode ${context.app.version} is outside it. Next step: install OpenCode 2.5.1, or set allowUntestedHost.`
   );
 }
 
@@ -22039,10 +22583,10 @@ var SLOW_DOWN_SECONDS = 5;
 var LOGIN_TIMEOUT_MS = 1e4;
 var REFRESH_TIMEOUT_MS = 1e4;
 var RESTART = "Start the sign-in again.";
-var fail = (code, what, next) => {
+var fail2 = (code, what, next) => {
   throw new SourceError({ code, what, next });
 };
-var expired = () => fail("NEEDS_SIGN_IN", "The GitHub sign-in code expired before it was entered", RESTART);
+var expired = () => fail2("NEEDS_SIGN_IN", "The GitHub sign-in code expired before it was entered", RESTART);
 async function requestDeviceCode(input) {
   const endpoints = input.endpoints ?? GITHUB_COM;
   const form = input.scopes.length > 0 ? { client_id: input.clientId, scope: input.scopes.join(" ") } : { client_id: input.clientId };
@@ -22052,7 +22596,7 @@ async function requestDeviceCode(input) {
   const userCode = text3(body.user_code);
   const verificationUri = text3(body.verification_uri);
   if (!deviceCode || !userCode || !verificationUri || !isHttps(verificationUri)) {
-    fail("UNAVAILABLE", "GitHub returned an incomplete sign-in code", RESTART);
+    fail2("UNAVAILABLE", "GitHub returned an incomplete sign-in code", RESTART);
   }
   return {
     deviceCode,
@@ -22095,11 +22639,11 @@ async function refreshAccessToken(input) {
     body = await postForm(input.fetch, url2, { client_id: input.clientId, grant_type: "refresh_token", refresh_token: input.refreshToken }, signal);
   } catch (error2) {
     if (!(error2 instanceof SourceError)) throw error2;
-    fail("UNAVAILABLE", `Could not renew the GitHub sign-in through ${new URL(url2).host}`, "Check your network, then try again.");
+    fail2("UNAVAILABLE", `Could not renew the GitHub sign-in through ${new URL(url2).host}`, "Check your network, then try again.");
   }
   const token = accessToken(body);
   if (token) return token;
-  fail("NEEDS_SIGN_IN", "GitHub rejected the saved sign-in", `Run /connect and choose ${input.service} to sign in again.`);
+  fail2("NEEDS_SIGN_IN", "GitHub rejected the saved sign-in", `Run /connect and choose ${input.service} to sign in again.`);
 }
 async function fetchInstallationCount(token, input) {
   const timeout = AbortSignal.timeout(LOGIN_TIMEOUT_MS);
@@ -22138,15 +22682,15 @@ async function fetchLogin(token, input) {
   } catch (error2) {
     input.signal?.throwIfAborted();
     if (timeout.aborted || error2?.name === "TimeoutError") {
-      fail("UNAVAILABLE", "GitHub did not answer within 10 seconds while checking the token", "Try again.");
+      fail2("UNAVAILABLE", "GitHub did not answer within 10 seconds while checking the token", "Try again.");
     }
-    fail("UNAVAILABLE", `Could not reach ${new URL(url2).host} to check the token`, "Check your network, then try again.");
+    fail2("UNAVAILABLE", `Could not reach ${new URL(url2).host} to check the token`, "Check your network, then try again.");
   }
-  if (response.status === 401) fail("INPUT_INVALID", "GitHub rejected the token: it is invalid, expired or revoked", "Create a new token and try again.");
-  if (response.status === 403) fail("PERMISSION_DENIED", "GitHub refused the token (HTTP 403)", "Check that it is allowed for your account or organization, then try again.");
-  if (!response.ok) fail("UNAVAILABLE", `GitHub could not check the token (HTTP ${response.status})`, "Try again later.");
+  if (response.status === 401) fail2("INPUT_INVALID", "GitHub rejected the token: it is invalid, expired or revoked", "Create a new token and try again.");
+  if (response.status === 403) fail2("PERMISSION_DENIED", "GitHub refused the token (HTTP 403)", "Check that it is allowed for your account or organization, then try again.");
+  if (!response.ok) fail2("UNAVAILABLE", `GitHub could not check the token (HTTP ${response.status})`, "Try again later.");
   const login = text3((await response.json().catch(() => ({}))).login);
-  if (!login) fail("UNAVAILABLE", "GitHub accepted the token but did not return an account name", "Try again later.");
+  if (!login) fail2("UNAVAILABLE", "GitHub accepted the token but did not return an account name", "Try again later.");
   return login;
 }
 async function postForm(fetch2, url2, form, signal) {
@@ -22161,13 +22705,13 @@ async function postForm(fetch2, url2, form, signal) {
     });
   } catch {
     if (signal?.aborted && signal.reason?.name !== "TimeoutError") throw signal.reason;
-    fail("UNAVAILABLE", `Could not reach ${new URL(url2).host} to sign in`, "Check your network, then start the sign-in again.");
+    fail2("UNAVAILABLE", `Could not reach ${new URL(url2).host} to sign in`, "Check your network, then start the sign-in again.");
   }
   const body = await response.json().catch(() => void 0);
   if (body && typeof body === "object" && !Array.isArray(body)) {
     if (response.ok || typeof body.error === "string") return body;
   }
-  fail("UNAVAILABLE", `GitHub returned an unexpected response (HTTP ${response.status})`, RESTART);
+  fail2("UNAVAILABLE", `GitHub returned an unexpected response (HTTP ${response.status})`, RESTART);
 }
 function accessToken(body) {
   const token = text3(body.access_token);
@@ -22217,7 +22761,7 @@ function oauthError(code) {
   }
 }
 function abortableSleep(ms, signal) {
-  return new Promise((resolve3, reject) => {
+  return new Promise((resolve4, reject) => {
     if (signal?.aborted) return reject(signal.reason);
     const onAbort = () => {
       clearTimeout(timer);
@@ -22225,7 +22769,7 @@ function abortableSleep(ms, signal) {
     };
     const timer = setTimeout(() => {
       signal?.removeEventListener("abort", onAbort);
-      resolve3();
+      resolve4();
     }, ms);
     signal?.addEventListener("abort", onAbort, { once: true });
   });
@@ -22445,12 +22989,12 @@ var time3 = (value) => {
   return Number.isFinite(parsed) ? parsed : void 0;
 };
 var isoSeconds = (at) => `${new Date(Math.floor(at / 1e3) * 1e3).toISOString().slice(0, 19)}Z`;
-var fail2 = (code, what, next) => {
+var fail3 = (code, what, next) => {
   throw new SourceError({ code, what, next });
 };
 var ownerOf2 = (login, host2) => host2 === void 0 ? { id: `github:${login}`, label: login } : { id: `github:${login}@${host2.toLowerCase()}`, label: `${login} (${host2.toLowerCase()})` };
 var loginOf = (login) => login.toLowerCase();
-var signIn2 = (service2) => fail2("NEEDS_SIGN_IN", "GitHub rejected the saved sign-in", `Run /connect and choose ${service2} to sign in again.`);
+var signIn2 = (service2) => fail3("NEEDS_SIGN_IN", "GitHub rejected the saved sign-in", `Run /connect and choose ${service2} to sign in again.`);
 var requiresSignIn = (get, service2) => async (...args) => {
   const output = await get(...args);
   if (output.status === 401) signIn2(service2);
@@ -22565,9 +23109,9 @@ function notificationItem(raw, account) {
 async function list2(get, path, query, pick3, allowed = [], maxBytes) {
   const output = await get(path, query, maxBytes);
   if (allowed.includes(output.status)) return void 0;
-  if (!output.ok) fail2("UNAVAILABLE", `GitHub answered ${path} with ${output.status}`, output.nextStep ?? "Call events_list again with the same cursor; if it keeps failing, read the plugin's status.");
+  if (!output.ok) fail3("UNAVAILABLE", `GitHub answered ${path} with ${output.status}`, output.nextStep ?? "Call events_list again with the same cursor; if it keeps failing, read the plugin's status.");
   const items = pick3(output.data);
-  if (!Array.isArray(items) && !output.truncated) fail2("UNAVAILABLE", `GitHub answered ${path} without a list`, "Call events_list again with the same cursor; if it keeps failing, read the plugin's status.");
+  if (!Array.isArray(items) && !output.truncated) fail3("UNAVAILABLE", `GitHub answered ${path} without a list`, "Call events_list again with the same cursor; if it keeps failing, read the plugin's status.");
   const data = record3(output.data) ? output.data : {};
   const total = typeof data["total_count"] === "number" ? data["total_count"] : void 0;
   const incomplete = data["incomplete_results"] === true;
@@ -22774,7 +23318,7 @@ async function notifications(get, state, account, cut2) {
   const before = isoSeconds(Math.floor(cut2 / 1e3) * 1e3 + 1e3);
   const ask = async (since2, page, perPage) => {
     const read = await list2(get, "/notifications", { all: true, participating: true, since: isoSeconds(since2), before, per_page: perPage, page }, (data) => data, [401, 403, 404, 422], EVENTS_MAX_BYTES);
-    if (read?.truncated === true) fail2("TOO_LARGE", `GitHub's answer to /notifications is over ${EVENTS_MAX_BYTES / (1024 * 1024)} MB, the most events_list reads whole`, "Nothing in events_list changes it: the answer is over the bytes events_list reads whole.");
+    if (read?.truncated === true) fail3("TOO_LARGE", `GitHub's answer to /notifications is over ${EVENTS_MAX_BYTES / (1024 * 1024)} MB, the most events_list reads whole`, "Nothing in events_list changes it: the answer is over the bytes events_list reads whole.");
     return read;
   };
   const has = async (since2, n) => {
@@ -22858,7 +23402,7 @@ async function truncatedRead(ask, state, since, account) {
 var digest = (owner) => createHash6("sha256").update(owner.id).digest("hex").slice(0, 16);
 var bindingOf = (alias) => ({ plugin: PLUGIN, source: SOURCE2, account: alias });
 var START_AGAIN = "Call events_list without a cursor, with since, to start again.";
-var refuseCursor = () => fail2("CURSOR_INVALID", "The cursor was not issued by this plugin's events_list for this account and its signed-in user", START_AGAIN);
+var refuseCursor = () => fail3("CURSOR_INVALID", "The cursor was not issued by this plugin's events_list for this account and its signed-in user", START_AGAIN);
 var SEEN = /^([0-9a-f]{8})([0-9a-z]{1,11})$/;
 var CURSOR_FORMAT = 1;
 var CURSOR_MAX = 960;
@@ -23108,10 +23652,10 @@ async function probeEvents(get, input) {
   const owner = ownerOf2(login, host2);
   const output = await get("/user", {});
   if (output.status === 401) signIn2(service2);
-  if (!output.ok) fail2("UNAVAILABLE", `GitHub answered /user with ${output.status}`, output.nextStep ?? "Read the plugin's status, then call probe again.");
+  if (!output.ok) fail3("UNAVAILABLE", `GitHub answered /user with ${output.status}`, output.nextStep ?? "Read the plugin's status, then call probe again.");
   const confirmed = loginOfAnswer(output.data);
-  if (confirmed === void 0) fail2("UNAVAILABLE", "GitHub's answer to /user named no login", "Read the plugin's status, then call probe again.");
-  if (loginOf(confirmed) !== loginOf(login)) fail2("UNAVAILABLE", "The GitHub token belongs to another login than the sign-in recorded", "Run /connect and choose the account again, then call probe again.");
+  if (confirmed === void 0) fail3("UNAVAILABLE", "GitHub's answer to /user named no login", "Read the plugin's status, then call probe again.");
+  if (loginOf(confirmed) !== loginOf(login)) fail3("UNAVAILABLE", "The GitHub token belongs to another login than the sign-in recorded", "Run /connect and choose the account again, then call probe again.");
   return probeResult({ source: SOURCE2, account: alias, owner });
 }
 
@@ -23168,10 +23712,10 @@ var HOST2 = /^[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?(\.[A-Za-z0-9]([A-Za-z0-9-]*
 var optionsError = (detail2) => {
   throw new Error(`OPTIONS_INVALID: ${detail2}. Next step: fix the plugin's options in opencode.json.`);
 };
-var plain6 = (value) => typeof value === "object" && value !== null && !Array.isArray(value);
+var plain7 = (value) => typeof value === "object" && value !== null && !Array.isArray(value);
 function loadOptions(raw) {
   if (raw === void 0 || raw === null) raw = {};
-  if (!plain6(raw)) return optionsError("the plugin's options must be an object");
+  if (!plain7(raw)) return optionsError("the plugin's options must be an object");
   const known = /* @__PURE__ */ new Set(["access", "accounts", "allowUntestedHost", "toolsets", "lockdown", "clientId", "appSlug", "scopes"]);
   for (const key of Object.keys(raw)) if (!known.has(key)) optionsError(`"${key}" is not an option of this plugin`);
   const access = raw["access"] ?? "all";
@@ -23207,10 +23751,10 @@ function loadOptions(raw) {
     if (!toolsets.includes(toolset)) toolsets.push(toolset);
   }
   const rawAccounts = raw["accounts"] ?? {};
-  if (!plain6(rawAccounts)) optionsError("accounts must be a map of alias to profile");
+  if (!plain7(rawAccounts)) optionsError("accounts must be a map of alias to profile");
   const accounts = {};
   for (const [alias, profile] of Object.entries(rawAccounts)) {
-    if (!plain6(profile)) optionsError(`accounts.${alias} must be an object`);
+    if (!plain7(profile)) optionsError(`accounts.${alias} must be an object`);
     for (const key of Object.keys(profile)) if (key !== "host") optionsError(`accounts.${alias}.${key} is not a profile field`);
     const host2 = profile["host"];
     if (host2 !== void 0 && (typeof host2 !== "string" || !HOST2.test(host2))) optionsError(`accounts.${alias}.host must be a host name such as github.example.com`);
@@ -23243,8 +23787,8 @@ async function forEachEvent(subscribe, types, signal, handle) {
   const iterator = subscribe({ types, signal })[Symbol.asyncIterator]();
   let stop = () => {
   };
-  const aborted2 = new Promise((resolve3) => {
-    stop = () => resolve3(void 0);
+  const aborted2 = new Promise((resolve4) => {
+    stop = () => resolve4(void 0);
   });
   signal.addEventListener("abort", stop, { once: true });
   try {
@@ -23259,12 +23803,12 @@ async function forEachEvent(subscribe, types, signal, handle) {
   }
 }
 function delay(ms, signal) {
-  return new Promise((resolve3) => {
-    if (signal.aborted) return resolve3();
+  return new Promise((resolve4) => {
+    if (signal.aborted) return resolve4();
     const done = () => {
       clearTimeout(timer);
       signal.removeEventListener("abort", done);
-      resolve3();
+      resolve4();
     };
     const timer = setTimeout(done, ms);
     signal.addEventListener("abort", done, { once: true });
@@ -23462,7 +24006,7 @@ async function registerGithubAccounts(ctx, request) {
 // src/provider/api.ts
 import { createHash as createHash7 } from "node:crypto";
 import { link, mkdir, open as open2, readFile, realpath, rename, rm, stat } from "node:fs/promises";
-import { basename, dirname as dirname2, isAbsolute, join as join2, relative, resolve as resolve2, sep } from "node:path";
+import { basename, dirname as dirname2, isAbsolute, join as join2, relative, resolve as resolve3, sep } from "node:path";
 
 // src/provider/classify.ts
 var POST_READS = ["/markdown", "/markdown/raw"];
@@ -23654,7 +24198,7 @@ function apiTarget(next, method, endpoints) {
 }
 async function projectPath(root, path) {
   const realRoot = await realpath(root);
-  const absolute = resolve2(realRoot, path);
+  const absolute = resolve3(realRoot, path);
   let existing = absolute;
   while (!await stat(existing).then(() => true, () => false)) existing = dirname2(existing);
   const real = join2(await realpath(existing), relative(existing, absolute));
@@ -24233,7 +24777,7 @@ function commitHandler(runtime, action2) {
     output: ACTION_OUTPUT,
     async run(_input, call) {
       const plan = call.plan;
-      if (!plain7(plan) || !plain7(plan["input"])) {
+      if (!plain8(plan) || !plain8(plan["input"])) {
         throw new SourceError({ code: "PLAN_INVALID", what: `${action2.id}'s plan carries no input`, next: "Plan again, then commit with the planId it answers." });
       }
       const credential = await credentialFor(runtime, call);
@@ -24245,7 +24789,7 @@ function commitHandler(runtime, action2) {
     }
   };
 }
-var plain7 = (value) => typeof value === "object" && value !== null && !Array.isArray(value);
+var plain8 = (value) => typeof value === "object" && value !== null && !Array.isArray(value);
 function actionHandlers(runtime) {
   const handlers = {};
   for (const action2 of runtime.manifest.actions) {
@@ -24422,7 +24966,10 @@ function statusHandler(runtime) {
       if (next !== null && problems.length === 0) problems.push(next);
       const unguarded = await unguardedOf(call);
       const statuses = accountStatuses(runtime.accounts.accounts, signals);
-      runtime.accountEvents.record(statuses);
+      runtime.accountEvents.record(statuses, {
+        traceparent: call.traceparent,
+        ...call.tracestate === void 0 ? {} : { tracestate: call.tracestate }
+      });
       const answer = statusAnswer({
         manifest: runtime.manifest,
         version: runtime.version,
@@ -24454,7 +25001,7 @@ function handlersFor(runtime) {
 
 // src/skills.ts
 var import_yaml = __toESM(require_dist(), 1);
-import { readdirSync, readFileSync as readFileSync2 } from "node:fs";
+import { readdirSync, readFileSync as readFileSync3 } from "node:fs";
 import { join as join3 } from "node:path";
 import { fileURLToPath } from "node:url";
 import { Skill } from "@opencode/plugin";
@@ -24495,7 +25042,7 @@ function readSkills(directory = SKILLS) {
     const file3 = `skills/${name}/SKILL.md`;
     let text5;
     try {
-      text5 = readFileSync2(join3(directory, name, "SKILL.md"), "utf8");
+      text5 = readFileSync3(join3(directory, name, "SKILL.md"), "utf8");
     } catch {
       throw invalid2(file3, "is missing");
     }
@@ -24525,8 +25072,8 @@ async function registerSkills(context, skills = readSkills()) {
 }
 
 // src/manifest.ts
-import { readFileSync as readFileSync3 } from "node:fs";
-var file2 = JSON.parse(readFileSync3(new URL("../package.json", import.meta.url), "utf8"));
+import { readFileSync as readFileSync4 } from "node:fs";
+var file2 = JSON.parse(readFileSync4(new URL("../package.json", import.meta.url), "utf8"));
 if (typeof file2.name !== "string" || typeof file2.version !== "string") {
   throw new Error("OPTIONS_INVALID: package.json names no package or version. Next step: add name and version to package.json.");
 }
@@ -24544,7 +25091,7 @@ var GRANT_RECEIPT_PREFIX = "grant:jti:";
 var ACTION_KEY_SYMBOLS = Object.freeze([/* @__PURE__ */ Symbol.for("metal.action-key"), /* @__PURE__ */ Symbol.for("opencode.action-key")]);
 var KID2 = /^[A-Za-z0-9._:-]{1,64}$/;
 var PRIVATE_PEM2 = /-----BEGIN (?:[A-Z0-9]+ )*PRIVATE KEY-----/;
-var plain8 = (value) => typeof value === "object" && value !== null && !Array.isArray(value);
+var plain9 = (value) => typeof value === "object" && value !== null && !Array.isArray(value);
 function publicKeyOf(value) {
   if (typeof value === "object" && value !== null) {
     const held = value;
@@ -24569,7 +25116,7 @@ function publicKeyOf(value) {
   return void 0;
 }
 function keysOf(value) {
-  if (!plain8(value) || typeof value["kid"] !== "string" || !KID2.test(value["kid"])) return void 0;
+  if (!plain9(value) || typeof value["kid"] !== "string" || !KID2.test(value["kid"])) return void 0;
   const key = publicKeyOf(value["jwk"] ?? value["publicKey"] ?? (typeof value["x"] === "string" ? value : void 0));
   if (key === void 0) return void 0;
   const revoked = Array.isArray(value["revoked"]) && value["revoked"].every((id) => typeof id === "string") ? [...value["revoked"]] : void 0;
@@ -24679,22 +25226,22 @@ var QUERY = `query Issues(
     }
   }
 }`;
-var plain9 = (value) => typeof value === "object" && value !== null && !Array.isArray(value);
+var plain10 = (value) => typeof value === "object" && value !== null && !Array.isArray(value);
 function cell(value) {
   if (typeof value !== "string" || value === "") return null;
   return value.length <= CELL_MAX ? value : `${value.slice(0, CELL_MAX - 3)}...`;
 }
 function nodes(value) {
-  if (!plain9(value) || !Array.isArray(value.nodes)) return [];
-  return value.nodes.filter(plain9);
+  if (!plain10(value) || !Array.isArray(value.nodes)) return [];
+  return value.nodes.filter(plain10);
 }
 function names(value, field) {
   const found = nodes(value).map((node2) => node2[field]).filter((name) => typeof name === "string" && name !== "");
   return found.length === 0 ? null : found.join(", ");
 }
 function row(kind, node2) {
-  const author = plain9(node2.author) ? cell(node2.author.login) : null;
-  const comments = plain9(node2.comments) && typeof node2.comments.totalCount === "number" ? node2.comments.totalCount : null;
+  const author = plain10(node2.author) ? cell(node2.author.login) : null;
+  const comments = plain10(node2.comments) && typeof node2.comments.totalCount === "number" ? node2.comments.totalCount : null;
   const closed = cell(node2.closedAt) ?? cell(node2.mergedAt);
   return {
     kind,
@@ -24722,9 +25269,9 @@ function byUpdated(left, right) {
   return rightNumber - leftNumber;
 }
 function graphqlError(value) {
-  if (!plain9(value) || !Array.isArray(value.errors)) return void 0;
+  if (!plain10(value) || !Array.isArray(value.errors)) return void 0;
   for (const error2 of value.errors) {
-    if (!plain9(error2) || typeof error2.message !== "string" || error2.message.trim() === "") continue;
+    if (!plain10(error2) || typeof error2.message !== "string" || error2.message.trim() === "") continue;
     const message2 = error2.message.replace(/\s+/g, " ").trim();
     return message2.length <= CELL_MAX ? message2 : `${message2.slice(0, CELL_MAX - 3)}...`;
   }
@@ -24761,9 +25308,9 @@ async function issuesSnapshot(call, request, now) {
       next: "Ask for fewer rows with limit, or narrow state or kind."
     });
   }
-  const envelope2 = plain9(output.data) ? output.data : void 0;
-  const data = envelope2 !== void 0 && plain9(envelope2.data) ? envelope2.data : envelope2;
-  const repository = data !== void 0 && plain9(data.repository) ? data.repository : void 0;
+  const envelope2 = plain10(output.data) ? output.data : void 0;
+  const data = envelope2 !== void 0 && plain10(envelope2.data) ? envelope2.data : envelope2;
+  const repository = data !== void 0 && plain10(data.repository) ? data.repository : void 0;
   if (repository === void 0) {
     throw new SourceError({
       code: "UNAVAILABLE",
