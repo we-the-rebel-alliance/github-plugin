@@ -8,8 +8,9 @@ import { join } from "node:path"
 import { after, test } from "node:test"
 import { createAccountTelemetry, type AccountTelemetry } from "@we-the-rebel-alliance/plugin-contract/accounts"
 import { createEventLog, type TelemetryEvent } from "@we-the-rebel-alliance/plugin-contract/telemetry"
+import { handlersFor } from "../../src/handlers/index.ts"
 import { manifest, version } from "../../src/manifest.ts"
-import { fakeAccounts, run, runtimeFor } from "../support/runtime.ts"
+import { callFor, fakeAccounts, run, runtimeFor } from "../support/runtime.ts"
 
 const temp = mkdtempSync(join(tmpdir(), "github-account-telemetry-"))
 after(() => rmSync(temp, { recursive: true, force: true }))
@@ -82,4 +83,20 @@ test("an alias in error writes no account event", async () => {
 
   await run(runtime, "status", {}, "work")
   assert.deepEqual(events(path), [])
+})
+
+test("a status carries the call's trace context into its account events", async () => {
+  const { telemetry, path } = recorder()
+  const runtime = runtimeFor({ missing: ["personal"], overrides: { accountEvents: telemetry } })
+  const handler = handlersFor(runtime)["status"]
+  assert.ok(handler !== undefined, "the handler table has status")
+  const call = { ...callFor("work"), tracestate: "vendor=value" }
+
+  await handler.run({}, call)
+  const written = events(path)
+  assert.equal(written.length, 2)
+  for (const event of written) {
+    assert.equal(event.traceparent, call.traceparent)
+    assert.equal(event.tracestate, "vendor=value")
+  }
 })

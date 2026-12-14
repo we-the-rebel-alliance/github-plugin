@@ -1,5 +1,29 @@
 # Changelog
 
+## 0.0.8 (2026-12-14)
+
+Moves the plugin to OpenCode 2.5.1 and plugin-contract v0.6.0, and carries the organisation baseline into `AGENTS.md`.
+No method, schema, source or action changes, so nothing below breaks an install.
+
+- **OpenCode 2.5.1:** `@opencode/plugin`, `@opencode/sdk` and `@opencode/client` move from 2.4.5 to 2.5.1, and
+  `capabilities.plugin.host.tested` names `2.5.1`. The host range becomes `>=2.4.5 <2.6.0`, the one-release 2.4.5
+  floor the contract carries, so a 2.4.5 install still starts and a 2.6.0 host is `HOST_UNTESTED`. The host suites boot
+  the real 2.5.1 host, and the reusable plugin CI installs the pushed commit on 2.5.1.
+- **plugin-contract v0.6.0:** the pin moves from `v0.5.0` to `v0.6.0`, commit
+  `b3af392c48abf670a85706b13230af0db119d63e`, over `git+https://`. That release carries the 2.4.5 host floor, the
+  host-neutral credential accessor, the host-asserted principal and the replay-safe completed plan, and it carries the
+  call's trace into the account events.
+- **Traced account events:** `status` passes the call's `traceparent` and `tracestate` to
+  `createAccountTelemetry().record`, so an `account.*@1` record continues the host's trace instead of starting a root
+  one. `register` keeps the `telemetry: { version }` wiring that names the plugin's version in each call record.
+- **The organisation baseline:** `AGENTS.md` carries the managed `## Organisation baseline` block inside its 120-line
+  budget and names no 2.4.x literal, and `LICENSE` names the alliance as the copyright holder. The README managed
+  header is rendered by `repo-check`, which CI now runs as its own job through the reusable repository check.
+- **CI:** the reusable plugin CI and the reusable repository check follow `master`, and the reusable plugin release is
+  pinned at commit `df619fa03ec7fcd69cf0c415170edc204c6418b9`.
+- `package.json`, `package-lock.json`, the built `dist/index.js`, `fixtures/conformance.json` and this changelog name
+  version 0.0.8; `NOTICE` updates the bundled `@we-the-rebel-alliance/plugin-contract` attribution to `0.6.0`.
+
 ## 0.0.7 (2026-12-08)
 
 The OpenCode 2.4.5 baseline: the host API, the contract and the reusable workflows move up together, and no method,

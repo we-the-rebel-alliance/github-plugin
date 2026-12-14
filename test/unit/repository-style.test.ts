@@ -143,8 +143,10 @@ test("no legacy word appears in the metadata files or in docs/", () => {
       if (match !== null) found.push(`${path}: ${what} (${match[0]})`)
     }
     if (path === "README.md") {
+      // A link destination such as `#30-second-start` is an anchor, not a number a person reads in the prose.
+      const readable = body.replace(/\]\([^)\s]*\)/g, "]")
       for (const [pattern, what] of HISTORY) {
-        const match = pattern.exec(body)
+        const match = pattern.exec(readable)
         if (match !== null) found.push(`${path}: ${what} (${match[0]})`)
       }
     }
@@ -185,14 +187,20 @@ test("the MkDocs site is Material, with every page in the nav and every requirem
 })
 
 // A called workflow's checks report as `<caller> / <callee>`, so the calling job is `plugin`, never `ci`, and `ci` is
-// the aggregate that needs every job. A called workflow cannot hold more permission than its caller grants.
-const REUSABLE = "9845d9676dc7424f09171cec82ebefa97e77b88a"
+// the aggregate that needs every job. A called workflow cannot hold more permission than its caller grants. The plugin CI
+// and the repository check follow `master`; the release workflow is pinned by commit, because it writes a release.
+const PLUGIN_CI = "we-the-rebel-alliance/.github/.github/workflows/reusable-plugin-ci.yml@master"
+const REPOSITORY_CHECK = "we-the-rebel-alliance/.github/.github/workflows/reusable-repository-check.yml@master"
+const RELEASE = "we-the-rebel-alliance/.github/.github/workflows/reusable-plugin-release.yml@df619fa03ec7fcd69cf0c415170edc204c6418b9"
+const HOST_RANGE = ">=2.4.5 <2.6.0"
+const CONTRACT_SPEC = "git+https://github.com/we-the-rebel-alliance/plugin-contract.git#v0.6.0"
+const CONTRACT_COMMIT = "b3af392c48abf670a85706b13230af0db119d63e"
 
 test("ci.yml calls the reusable plugin CI, and the required ci check needs every job", () => {
   const workflow = parseYaml(read(".github/workflows/ci.yml")) as Workflow
   const plugin = job(workflow, "plugin")
-  assert.equal(plugin.uses, `we-the-rebel-alliance/.github/.github/workflows/reusable-plugin-ci.yml@${REUSABLE}`)
-  assert.deepEqual(plugin.with, { runner: "boxd-public", install: true })
+  assert.equal(plugin.uses, PLUGIN_CI)
+  assert.deepEqual(plugin.with, { runner: "boxd-public", install: true, "opencode-version": "2.5.1" })
 
   // The pack check is the one step the reusable does not run, so it stays here as its own job.
   const pack = job(workflow, "pack")
@@ -205,9 +213,14 @@ test("ci.yml calls the reusable plugin CI, and the required ci check needs every
   assert.match(JSON.stringify(docs.steps), /mkdocs build --strict/)
   assert.match(JSON.stringify(docs.steps), /fonts\/openmono/)
 
+  // The organisation's repository standards run beside the code gate, and the aggregate needs them too.
+  const repository = job(workflow, "repo-check")
+  assert.equal(repository.uses, REPOSITORY_CHECK)
+  assert.deepEqual(repository.with, { runner: "boxd-public", kind: "plugin" })
+
   const aggregate = job(workflow, "ci")
   assert.equal(aggregate.if, "always()")
-  assert.deepEqual(needsOf(aggregate).sort(), ["brand-check", "docs", "pack", "plugin"])
+  assert.deepEqual(needsOf(aggregate).sort(), ["brand-check", "docs", "pack", "plugin", "repo-check"])
 
   const brand = job(workflow, "brand-check")
   assert.equal(brand["runs-on"], "boxd-public")
@@ -251,7 +264,7 @@ test("the docs workflow builds, carries its faces, and publishes only on a push 
 test("the release workflow calls the reusable plugin release with contents: write", () => {
   const workflow = parseYaml(read(".github/workflows/release.yml")) as Workflow
   const release = job(workflow, "release")
-  assert.equal(release.uses, `we-the-rebel-alliance/.github/.github/workflows/reusable-plugin-release.yml@${REUSABLE}`)
+  assert.equal(release.uses, RELEASE)
   assert.deepEqual(release.with, { runner: "boxd-public" })
   assert.equal(release.permissions?.contents, "write")
   assert.deepEqual(workflow.on?.push?.tags, ["v*"])
@@ -318,9 +331,31 @@ test("the site sets code in self-hosted OpenMono, with the licence and a pin for
   assert.ok(!/fonts\.googleapis\.com|fonts\.gstatic\.com|use\.typekit\.net/.test(mkdocs + css), "a font host is named")
 })
 
-test("the package version is 0.0.7", () => {
-  const pkg = JSON.parse(read("package.json")) as { readonly version?: string }
-  assert.equal(pkg.version, "0.0.7")
+interface PinnedPackage {
+  readonly version?: string
+  readonly capabilities?: {
+    readonly plugin?: { readonly host?: { readonly opencode?: string; readonly tested?: readonly string[] } }
+  }
+  readonly devDependencies?: Readonly<Record<string, string>>
+}
+
+test("the package is 0.0.8, on OpenCode 2.5.1 and the contract v0.6.0", () => {
+  const pkg = JSON.parse(read("package.json")) as PinnedPackage
+  assert.equal(pkg.version, "0.0.8")
+  const host = pkg.capabilities?.plugin?.host
+  assert.equal(host?.opencode, HOST_RANGE)
+  assert.deepEqual(host?.tested, ["2.5.1"])
+  const dev = pkg.devDependencies ?? {}
+  for (const name of ["@opencode/client", "@opencode/plugin", "@opencode/sdk"]) {
+    assert.equal(dev[name], "2.5.1", name)
+  }
+  assert.equal(dev["@we-the-rebel-alliance/plugin-contract"], CONTRACT_SPEC)
+  const lock = JSON.parse(read("package-lock.json")) as {
+    readonly packages?: Readonly<Record<string, { readonly version?: string; readonly resolved?: string } | undefined>>
+  }
+  const entry = lock.packages?.["node_modules/@we-the-rebel-alliance/plugin-contract"]
+  assert.equal(entry?.version, "0.6.0")
+  assert.ok(entry?.resolved?.endsWith(`#${CONTRACT_COMMIT}`), `the lockfile resolves ${String(entry?.resolved)}`)
 })
 
 test("every test file is named in both the testing page and AGENTS.md, so neither can drift from the suite", () => {

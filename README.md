@@ -1,9 +1,39 @@
 # GitHub plugin for OpenCode
 
-[![ci](https://github.com/we-the-rebel-alliance/github-plugin/actions/workflows/ci.yml/badge.svg)](https://github.com/we-the-rebel-alliance/github-plugin/actions/workflows/ci.yml)
-[![docs](https://img.shields.io/badge/docs-mkdocs%20material-blue.svg?logo=materialformkdocs&logoColor=white)](https://we-the-rebel-alliance.github.io/github-plugin/)
-[![release](https://img.shields.io/github/v/release/we-the-rebel-alliance/github-plugin?label=release&logo=github)](https://github.com/we-the-rebel-alliance/github-plugin/releases/latest)
-[![licence: MIT](https://img.shields.io/badge/licence-MIT-yellow.svg)](LICENSE)
+<!-- header:start -->
+<!-- header:meta {"title":"GitHub","tagline_1":"GitHub in OpenCode.","tagline_2":"Issues, pull requests, Actions and code.","strip":"plugin-contract \u00b7 MCP \u00b7 OpenMono docs","licence":"MIT","lang":"TypeScript","has_release":true} -->
+
+<div align="center">
+
+[![ci](https://github.com/we-the-rebel-alliance/github-plugin/actions/workflows/ci.yml/badge.svg?branch=master)](https://github.com/we-the-rebel-alliance/github-plugin/actions/workflows/ci.yml)
+[![docs](https://img.shields.io/badge/docs-mkdocs%20material-blue.svg)](https://we-the-rebel-alliance.github.io/github-plugin/)
+[![release](https://img.shields.io/github/v/release/we-the-rebel-alliance/github-plugin?include_prereleases&label=release&logo=github)](https://github.com/we-the-rebel-alliance/github-plugin/releases)
+[![licence](https://img.shields.io/badge/licence-MIT-yellow.svg)](LICENSE)
+[![runtime](https://img.shields.io/badge/runtime-TypeScript-orange.svg)](#development)
+
+</div>
+
+```text
+  ____ _ _   _   _       _
+ / ___(_) |_| | | |_   _| |__
+| |  _| | __| |_| | | | | '_ \
+| |_| | | |_|  _  | |_| | |_) |
+ \____|_|\__|_| |_|\__,_|_.__/
+
+   GitHub in OpenCode.
+   Issues, pull requests, Actions and code.
+```
+
+<div align="center">
+
+**GitHub in OpenCode. Issues, pull requests, Actions and code.**
+plugin-contract · MCP · OpenMono docs
+
+[Docs](https://we-the-rebel-alliance.github.io/github-plugin/) · [Quickstart](#30-second-start) · [Contract](docs/reference/contract.md) · [Development](#development) · [Security](https://github.com/we-the-rebel-alliance/github-plugin/security/policy)
+
+</div>
+
+<!-- header:end -->
 
 GitHub's repositories, code, issues, pull requests, Actions and security alerts in OpenCode, through GitHub's hosted
 MCP server and its REST and GraphQL API. It gives each github.com account alias its own hosted MCP server, so an agent
@@ -31,7 +61,7 @@ GitHub from OpenCode, and for teams whose agents read and change their repositor
 - **For:** GitHub's repositories, code, issues, pull requests, Actions and security alerts in OpenCode, for people who work in GitHub from OpenCode and for teams whose agents read and change their repositories.
 - **Not for:** the plugin contract and its conformance kit, which `plugin-contract` holds; another service's tools, which that service's own `<name>-plugin` holds; or the OpenCode host and its credentials, which OpenCode owns.
 - **Publishes:** a GitHub release for each tag `vX.Y.Z` from `v0.0.0`, not an npm package: the packed plugin tarball at X.Y.Z with its `capabilities` manifest version 1, its plugin-contract v0 conformance report `conformance.json`, and `SHA256SUMS` with their SHA-256 digests.
-- **Consumes:** `plugin-contract` `v0.5.0` at commit `998140ecede77730e394dbde4dbdbc5fdb253557`, and OpenCode's `@opencode/plugin` 2.4.5 at its `sha512` digest, both pinned in `package-lock.json`; GitHub's hosted MCP server, its REST API version `2022-11-28` and its GraphQL API.
+- **Consumes:** `plugin-contract` `v0.6.0` at commit `b3af392c48abf670a85706b13230af0db119d63e`, and OpenCode's `@opencode/plugin` 2.5.1 at its `sha512` digest, both pinned in `package-lock.json`; GitHub's hosted MCP server, its REST API version `2022-11-28` and its GraphQL API.
 - **Run by:** the OpenCode hosts that install it, a person's OpenCode and a product host that pins a release tag. `deploy` does not run it.
 
 ## Highlights
@@ -49,18 +79,18 @@ GitHub from OpenCode, and for teams whose agents read and change their repositor
 - **Untrusted by default.** Every page, probe and `api` answer carries `trust: "untrusted"`, and GitHub's text never
   becomes an instruction or a status line.
 - **Nothing stored.** OpenCode holds the credentials; the plugin writes no token to disk and logs none.
-- **A tested host.** The plugin runs on OpenCode 2.4.5, and a release outside `>=2.4.1 <2.5.0` is refused with
+- **A tested host.** The plugin runs on OpenCode 2.5.1, and a release outside `>=2.4.5 <2.6.0` is refused with
   `HOST_UNTESTED`.
 
 ## 30-second start
 
-OpenCode `>=2.4.1 <2.5.0`, and a GitHub account.
+OpenCode `>=2.4.5 <2.6.0`, and a GitHub account.
 
 ```sh
-opencode plugin add github:we-the-rebel-alliance/github-plugin#v0.0.7
+opencode plugin add github:we-the-rebel-alliance/github-plugin#v0.0.8
 ```
 
-The release is `v0.0.7`; a later release pins its own tag. Start a new session, run `/connect`, choose GitHub, and
+The release is `v0.0.8`; a later release pins its own tag. Start a new session, run `/connect`, choose GitHub, and
 ask the agent to call the plugin's `status` tool. It reports each alias, its state and one next step.
 [Quick start](docs/getting-started/quickstart.md) reads a repository and a page of activity.
 
@@ -259,7 +289,7 @@ The contract's codes, generated from the contract.
 | `SCHEMA_VIOLATION` | an answer does not keep the contract's shape |
 | `PERMISSION_DENIED` | the person's grant does not cover the call, or the person declined the change |
 | `PLAN_INVALID` | the plan is missing, or belongs to another method |
-| `PLAN_USED` | the plan was already used by an earlier commit |
+| `PLAN_USED` | the plan is already in flight or failed after starting |
 | `GRANT_INVALID` | the action grant did not verify, or was already spent |
 | `HOST_UNTESTED` | OpenCode is outside the plugin's tested range |
 | `OPTIONS_INVALID` | the plugin's options do not match their schema |

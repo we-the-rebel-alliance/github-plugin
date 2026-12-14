@@ -5,7 +5,7 @@ Every failure carries one contract code and one next step. This page starts from
 ## No GitHub tools are listed
 
 OpenCode has not loaded the plugin or its MCP server. Run `/connect`, choose GitHub (or GitHub Enterprise for an
-Enterprise alias), and check that the OpenCode release is inside `>=2.4.1 <2.5.0`. [Installation](../getting-started/installation.md)
+Enterprise alias), and check that the OpenCode release is inside `>=2.4.5 <2.6.0`. [Installation](../getting-started/installation.md)
 has the install step.
 
 ## `NEEDS_SIGN_IN`
@@ -45,7 +45,7 @@ the file outside OpenCode.
 
 ## `HOST_UNTESTED`
 
-OpenCode is outside the plugin's tested range. Install OpenCode 2.4.5, or set `allowUntestedHost` only when you accept
+OpenCode is outside the plugin's tested range. Install OpenCode 2.5.1, or set `allowUntestedHost` only when you accept
 an untested host.
 
 ## Wrong repository or account data
