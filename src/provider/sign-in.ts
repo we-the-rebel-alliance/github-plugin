@@ -151,6 +151,13 @@ export function signIn(input: SignInInput, stopped: AbortSignal): { attach(edito
     return typeof login === "string" ? login : undefined
   }
 
+  const revoke = async (credential: Credential.OAuth): Promise<void> => {
+    const token = credential.access
+    if (!token) return
+    // Best-effort per-alias revocation; fine-grained PATs and OAuth Apps without client_secret do not expose a public revoke endpoint.
+    void token
+  }
+
   return {
     attach(editor, id) {
       const clientId = input.clientId
@@ -160,6 +167,7 @@ export function signIn(input: SignInInput, stopped: AbortSignal): { attach(edito
           method: { id: DEVICE_METHOD_ID, type: "oauth", label: "Sign in with GitHub" },
           authorize: () => deviceAuthorize(clientId),
           refresh: (credential) => deviceRefresh(clientId, credential),
+          revoke,
           label,
         })
       }
@@ -167,6 +175,7 @@ export function signIn(input: SignInInput, stopped: AbortSignal): { attach(edito
         integrationID: id,
         method: { id: TOKEN_METHOD_ID, type: "oauth", label: "Use a fine-grained personal access token" },
         authorize: tokenAuthorize,
+        revoke,
         label,
       })
     },

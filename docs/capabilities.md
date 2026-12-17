@@ -12,6 +12,9 @@ Every method, source, action and bus event the manifest declares.
 | `issues` | read | optional | `issues.list`, `pull_requests.list` |
 | `probe` | read | optional | `users.get` |
 | `status` | read | none | none |
+| `accounts_list` | read | none | `users.get` |
+| `plan_revoke` | read | optional | none |
+| `commit_revoke` | write | optional | none |
 | `mcp:actions_get` | read | optional | `actions_get` |
 | `mcp:actions_list` | read | optional | `actions_list` |
 | `mcp:check_dependency_vulnerabilities` | read | optional | `check_dependency_vulnerabilities` |
@@ -125,6 +128,7 @@ Every method, source, action and bus event the manifest declares.
 | Action | Effect | Preview | Commit |
 |---|---|---|---|
 | `github.api` | irreversible | `plan_api` | `commit_api` |
+| `github.revoke` | local | `plan_revoke` | `commit_revoke` |
 
 ### Bus events
 

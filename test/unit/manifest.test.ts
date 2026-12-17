@@ -21,20 +21,20 @@ test("the manifest is the contract's, and the namespace line fits its budget", (
   assert.deepEqual(manifest.plugin.host.tested, ["2.5.1"])
 })
 
-test("every callable is declared once: 105 methods, the inventory's classes", () => {
-  assert.equal(methods.length, 105)
+test("every callable is declared once: 108 methods, the inventory's classes", () => {
+  assert.equal(methods.length, 108)
   const classes = methods.reduce<Record<string, number>>((counts, [, item]) => {
     counts[item.class] = (counts[item.class] ?? 0) + 1
     return counts
   }, {})
-  assert.deepEqual(classes, { read: 66, write: 28, send: 5, delete: 2, admin: 4 })
+  assert.deepEqual(classes, { read: 68, write: 29, send: 5, delete: 2, admin: 4 })
   assert.equal(methods.filter(([name]) => name.startsWith("mcp:")).length, 98)
   assert.equal(new Set(methods.map(([name]) => name)).size, methods.length)
 })
 
-test("the methods that take an account say so, and only status takes none", () => {
+test("the methods that take an account say so, and only status and accounts_list take none", () => {
   for (const [name, item] of methods) {
-    if (name === "status") assert.equal(item.accounts, "none", name)
+    if (name === "status" || name === "accounts_list") assert.equal(item.accounts, "none", name)
     else assert.equal(item.accounts, "optional", name)
   }
   assert.equal(manifest.methods["probe"]?.class, "read")
@@ -112,9 +112,9 @@ function untitledProperties(schema: unknown, path: string): string[] {
   return problems
 }
 
-test("the plugin's own write is declared once as an action, and a pass-through tool is not", () => {
+test("the plugin's own writes are declared as actions, and pass-through tools are not", () => {
   assert.deepEqual(Object.keys(manifest.events).sort(), ["account", "changed", "status"])
-  assert.equal(manifest.actions.length, 1)
+  assert.deepEqual(manifest.actions.map((item) => item.id), ["github.api", "github.revoke"])
   const action = manifest.actions[0]!
   assert.equal(action.id, "github.api")
   assert.equal(action.effect, "irreversible")
@@ -125,6 +125,11 @@ test("the plugin's own write is declared once as an action, and a pass-through t
   assert.notEqual(action.preview, action.commit)
   assert.equal(action.input["type"], "object")
   assert.deepEqual(untitledProperties(action.input, action.id), [])
+  const revokeAction = manifest.actions[1]!
+  assert.equal(revokeAction.effect, "local")
+  assert.equal(manifest.methods[revokeAction.preview]?.plans, true)
+  assert.equal(manifest.methods[revokeAction.commit]?.commits, revokeAction.preview)
+  assert.deepEqual(untitledProperties(revokeAction.input, revokeAction.id), [])
   // D12: an mcp: write is the vendor's tool, so it is declared as a method and never as an action.
   const mcpWrites = methods.filter(([name, item]) => name.startsWith("mcp:") && item.class !== "read")
   assert.ok(mcpWrites.length > 0)

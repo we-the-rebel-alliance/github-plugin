@@ -10,6 +10,8 @@ Accounts are held by the **mcp** mechanism: the vendor's MCP server holds them.
 | Field | Type | Required |
 |---|---|---|
 | `host` | string | no |
+| `access` | `all` \| `ask-changes` \| `read-only` | no |
+| `toolsets` | array | no |
 <!-- /generated:accounts -->
 
 ## Sign in per alias

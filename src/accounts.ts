@@ -80,10 +80,16 @@ const APP_SLUG = /^[a-z0-9]([a-z0-9-]{0,98}[a-z0-9])?$/
 const SCOPE = /^[a-z][a-z0-9_:.-]{0,63}$/
 const HOST = /^[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?(\.[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?)+(:[0-9]{1,5})?$/
 
+interface AccountOverride {
+  readonly host?: string
+  readonly access?: Access
+  readonly toolsets?: readonly Toolset[]
+}
+
 /** The plugin's options, after the checks the manifest's JSON Schema also states. */
 interface Options {
   readonly access: Access
-  readonly accounts: Readonly<Record<string, { readonly host?: string }>>
+  readonly accounts: Readonly<Record<string, AccountOverride>>
   readonly allowUntestedHost: boolean
   readonly toolsets: readonly Toolset[]
   readonly lockdown: boolean
@@ -145,15 +151,34 @@ export function loadOptions(raw: unknown): Options {
 
   const rawAccounts = raw["accounts"] ?? {}
   if (!plain(rawAccounts)) optionsError("accounts must be a map of alias to profile")
-  const accounts: Record<string, { host?: string }> = {}
+  const accounts: Record<string, AccountOverride> = {}
+  const accountFields = new Set(["host", "access", "toolsets"])
   for (const [alias, profile] of Object.entries(rawAccounts)) {
     if (!plain(profile)) optionsError(`accounts.${alias} must be an object`)
-    for (const key of Object.keys(profile)) if (key !== "host") optionsError(`accounts.${alias}.${key} is not a profile field`)
+    for (const key of Object.keys(profile)) if (!accountFields.has(key)) optionsError(`accounts.${alias}.${key} is not a profile field`)
     const host = profile["host"]
     if (host !== undefined && (typeof host !== "string" || !HOST.test(host))) optionsError(`accounts.${alias}.host must be a host name such as github.example.com`)
     if (host !== undefined && /^(.*\.)?github\.com(:[0-9]+)?$/i.test(host)) optionsError(`accounts.${alias}.host is github.com by default; leave it out`)
     if (host !== undefined && /\.ghe\.com(:[0-9]+)?$/i.test(host)) optionsError(`accounts.${alias}.host: GHE.com data residency is not supported yet`)
-    accounts[alias] = host === undefined ? {} : { host }
+    const aliasAccess = profile["access"]
+    if (aliasAccess !== undefined && (typeof aliasAccess !== "string" || !(ACCESS as readonly string[]).includes(aliasAccess))) {
+      optionsError(`accounts.${alias}.access must be one of ${ACCESS.join(", ")}`)
+    }
+    let aliasToolsets: Toolset[] | undefined
+    const rawAliasToolsets = profile["toolsets"]
+    if (rawAliasToolsets !== undefined) {
+      if (!Array.isArray(rawAliasToolsets) || rawAliasToolsets.length === 0) optionsError(`accounts.${alias}.toolsets must be a non-empty list`)
+      aliasToolsets = []
+      for (const toolset of rawAliasToolsets) {
+        if (typeof toolset !== "string" || !(TOOLSETS as readonly string[]).includes(toolset)) optionsError(`"${String(toolset)}" is not a GitHub toolset`)
+        if (!aliasToolsets.includes(toolset as Toolset)) aliasToolsets.push(toolset as Toolset)
+      }
+    }
+    accounts[alias] = {
+      ...(host === undefined ? {} : { host }),
+      ...(aliasAccess === undefined ? {} : { access: aliasAccess as Access }),
+      ...(aliasToolsets === undefined ? {} : { toolsets: aliasToolsets }),
+    }
   }
 
   return { access: access as Access, accounts, allowUntestedHost, toolsets, lockdown, ...(clientId === undefined ? {} : { clientId }), ...(appSlug === undefined ? {} : { appSlug }), scopes }
@@ -169,15 +194,18 @@ export function hostOf(options: Options, alias: string): string | undefined {
   return options.accounts[alias]?.host
 }
 
-/** The MCP server config for one github.com alias. */
-function serverConfig(options: Options): Record<string, unknown> {
+/** The MCP server config for one github.com alias, applying per-alias `access` and `toolsets` overrides. */
+export function serverConfig(options: Options, alias = "default"): Record<string, unknown> {
+  const override = options.accounts[alias]
+  const toolsets = override?.toolsets ?? options.toolsets
+  const access = override?.access ?? options.access
   return {
     type: "remote",
     url: MCP_URL,
     oauth: {},
     headers: {
-      "X-MCP-Toolsets": options.toolsets.join(","),
-      "X-MCP-Readonly": String(options.access === "read-only"),
+      "X-MCP-Toolsets": toolsets.join(","),
+      "X-MCP-Readonly": String(access === "read-only"),
       ...(options.lockdown ? { "X-MCP-Lockdown": "true" } : {}),
     },
   }
@@ -277,7 +305,7 @@ export async function registerGithubAccounts(ctx: Plugin.Context, request: Regis
         ...options,
         accounts: Object.fromEntries(onGithub.map((account) => [account.alias, account.profile ?? {}])),
       },
-      server: () => serverConfig(options),
+      server: (account) => serverConfig(options, account.alias),
     })
     problems.push(...registered.problems)
   }
