@@ -199,15 +199,27 @@ function withKey<T>(key: ReturnType<typeof generateKeyPairSync>, run: () => Prom
   })
 }
 
-function sign(key: ReturnType<typeof generateKeyPairSync>["privateKey"], input: Readonly<Record<string, unknown>>, overrides: { readonly account?: string; readonly manifest?: string; readonly jti?: string; readonly iat?: number; readonly exp?: number } = {}): string {
+function sign(
+  key: ReturnType<typeof generateKeyPairSync>["privateKey"],
+  input: Readonly<Record<string, unknown>>,
+  overrides: {
+    readonly account?: string
+    readonly act?: string
+    readonly capability?: string
+    readonly manifest?: string
+    readonly jti?: string
+    readonly iat?: number
+    readonly exp?: number
+  } = {},
+): string {
   return signGrant({
     key,
     kid: KID,
     audience: AUDIENCE,
     consumer: CONSUMER,
-    capability: "github.commit_api",
+    capability: overrides.capability ?? "github.commit_api",
     account: overrides.account ?? ACCOUNT,
-    act: "github.api",
+    act: overrides.act ?? "github.api",
     input,
     manifest: overrides.manifest ?? manifestHash(manifest),
     iat: overrides.iat ?? NOW - 5,
@@ -558,4 +570,42 @@ test("the published key shapes are read, and the fail-closed paths refuse", asyn
   } finally {
     clean()
   }
+})
+
+test("a host-signed grant previews and commits github.revoke through act", async () => {
+  const key = generateKeyPairSync("ed25519")
+  await withKey(key, async () => {
+    const world = await setup()
+    try {
+      const previewOutcome = await act(world.actHost, {
+        installed: installed(),
+        action: "github.revoke",
+        grant: { consumer: CONSUMER, action: "github.revoke", account: ACCOUNT, manifestHash: manifestHash(manifest) },
+        consumer: CONSUMER,
+        phase: "preview",
+        input: {},
+      })
+      assert.equal(previewOutcome.ok, true, previewOutcome.ok ? "" : previewOutcome.failure.message)
+      if (!previewOutcome.ok || previewOutcome.phase !== "preview") return
+      assert.equal(previewOutcome.preview.method, "commit_revoke")
+      assert.equal(previewOutcome.preview.trust, "untrusted")
+      const commitOutcome = await act(world.actHost, {
+        installed: installed(),
+        action: "github.revoke",
+        grant: { consumer: CONSUMER, action: "github.revoke", account: ACCOUNT, manifestHash: manifestHash(manifest) },
+        consumer: CONSUMER,
+        phase: "commit",
+        planId: previewOutcome.preview.planId,
+        grantToken: sign(key.privateKey, { planId: previewOutcome.preview.planId }, { act: "github.revoke", capability: "github.commit_revoke" }),
+      })
+      assert.equal(commitOutcome.ok, true, commitOutcome.ok ? "" : commitOutcome.failure.message)
+      if (!commitOutcome.ok || commitOutcome.phase !== "commit") return
+      assert.deepEqual(commitOutcome.result, {
+        trust: "untrusted",
+        output: { account: ACCOUNT, revoked: true },
+      })
+    } finally {
+      await world.close()
+    }
+  })
 })

@@ -199,3 +199,28 @@ test("a connection whose credential is not OAuth is NEEDS_SIGN_IN", async () => 
     await wiring.dispose()
   }
 })
+
+test("per-alias access and toolsets overrides apply to each alias's MCP server headers independently", async () => {
+  const fake = fakeContext()
+  const wiring = await registerGithubAccounts(fake.context, {
+    manifest,
+    options: loadOptions({
+      access: "all",
+      toolsets: ["context", "repos"],
+      accounts: {
+        work: { access: "read-only", toolsets: ["issues", "pull_requests"] },
+        personal: {},
+      },
+    }),
+  })
+  try {
+    const workServer = fake.servers.get("github-work")?.config as { headers: Record<string, string> }
+    const personalServer = fake.servers.get("github-personal")?.config as { headers: Record<string, string> }
+    assert.equal(workServer.headers["X-MCP-Readonly"], "true")
+    assert.equal(workServer.headers["X-MCP-Toolsets"], "issues,pull_requests")
+    assert.equal(personalServer.headers["X-MCP-Readonly"], "false")
+    assert.equal(personalServer.headers["X-MCP-Toolsets"], "context,repos")
+  } finally {
+    await wiring.dispose()
+  }
+})

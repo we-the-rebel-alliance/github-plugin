@@ -71,3 +71,18 @@ test("an alias's server name is the contract's derivation", () => {
 test("the manifest's toolset list is the one the option accepts", () => {
   for (const toolset of TOOLSETS) assert.doesNotThrow(() => loadOptions({ toolsets: [toolset] }))
 })
+
+test("per-alias access and toolsets overrides are parsed and validated independently", () => {
+  const options = loadOptions({
+    access: "all",
+    toolsets: ["context", "repos"],
+    accounts: {
+      work: { access: "read-only", toolsets: ["issues"] },
+      personal: {},
+    },
+  })
+  assert.deepEqual(options.accounts["work"], { access: "read-only", toolsets: ["issues"] })
+  assert.deepEqual(options.accounts["personal"], {})
+  assert.throws(() => loadOptions({ accounts: { work: { access: "invalid" } } }), /accounts\.work\.access must be one of/)
+  assert.throws(() => loadOptions({ accounts: { work: { toolsets: [] } } }), /accounts\.work\.toolsets must be a non-empty list/)
+})

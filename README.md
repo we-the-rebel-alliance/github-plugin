@@ -61,7 +61,7 @@ GitHub from OpenCode, and for teams whose agents read and change their repositor
 - **For:** GitHub's repositories, code, issues, pull requests, Actions and security alerts in OpenCode, for people who work in GitHub from OpenCode and for teams whose agents read and change their repositories.
 - **Not for:** the plugin contract and its conformance kit, which `plugin-contract` holds; another service's tools, which that service's own `<name>-plugin` holds; or the OpenCode host and its credentials, which OpenCode owns.
 - **Publishes:** a GitHub release for each tag `vX.Y.Z` from `v0.0.0`, not an npm package: the packed plugin tarball at X.Y.Z with its `capabilities` manifest version 1, its plugin-contract v0 conformance report `conformance.json`, and `SHA256SUMS` with their SHA-256 digests.
-- **Consumes:** `plugin-contract` `v0.6.0` at commit `b3af392c48abf670a85706b13230af0db119d63e`, and OpenCode's `@opencode/plugin` 2.5.1 at its `sha512` digest, both pinned in `package-lock.json`; GitHub's hosted MCP server, its REST API version `2022-11-28` and its GraphQL API.
+- **Consumes:** `plugin-contract` `v0.8.0` at commit `97fdf34a7deb0aebacf364b94174312a9ed41eff`, and OpenCode's `@opencode/plugin` 2.5.1 at its `sha512` digest, both pinned in `package-lock.json`; GitHub's hosted MCP server, its REST API version `2022-11-28` and its GraphQL API.
 - **Run by:** the OpenCode hosts that install it, a person's OpenCode and a product host that pins a release tag. `deploy` does not run it.
 
 ## Highlights
@@ -147,6 +147,9 @@ The plugin's contract surface, generated from `package.json`.
 | `issues` | read | optional | `issues.list`, `pull_requests.list` |
 | `probe` | read | optional | `users.get` |
 | `status` | read | none | none |
+| `accounts_list` | read | none | `users.get` |
+| `plan_revoke` | read | optional | none |
+| `commit_revoke` | write | optional | none |
 | `mcp:actions_get` | read | optional | `actions_get` |
 | `mcp:actions_list` | read | optional | `actions_list` |
 | `mcp:check_dependency_vulnerabilities` | read | optional | `check_dependency_vulnerabilities` |
@@ -260,6 +263,7 @@ The plugin's contract surface, generated from `package.json`.
 | Action | Effect | Preview | Commit |
 |---|---|---|---|
 | `github.api` | irreversible | `plan_api` | `commit_api` |
+| `github.revoke` | local | `plan_revoke` | `commit_revoke` |
 
 ### Bus events
 

@@ -255,3 +255,23 @@ test("an action commit without its plan is PLAN_INVALID", async () => {
     (error: unknown) => error instanceof SourceError && error.code === "PLAN_INVALID",
   )
 })
+
+test("accounts_list and github.revoke keep aliases isolated", async () => {
+  const runtime = runtimeFor({ missing: ["personal"] })
+  const listed = await run(runtime, "accounts_list", {})
+  assert.deepEqual(listed, {
+    accounts: [{ account: "work", login: "ana-work", active: true }],
+    trust: "untrusted",
+  })
+
+  const fullRuntime = runtimeFor()
+  const handlers = handlersFor(fullRuntime)
+  const preview = (await handlers["plan_revoke"]!.run({}, callFor("work"))) as Record<string, unknown>
+  const committed = await handlers["commit_revoke"]!.run({}, { ...callFor("work"), plan: preview })
+  assert.deepEqual(committed, { trust: "untrusted", output: { account: "work", revoked: true } })
+  await assert.rejects(
+    () => fullRuntime.accounts.read("work"),
+    (error: unknown) => error instanceof SourceError && error.code === "NEEDS_SIGN_IN",
+  )
+  assert.equal((await fullRuntime.accounts.read("personal")).login, "ana-personal")
+})

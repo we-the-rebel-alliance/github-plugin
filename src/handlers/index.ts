@@ -6,6 +6,7 @@
  */
 import type { HandlerTable } from "@we-the-rebel-alliance/plugin-contract/register"
 import { actionHandlers } from "../actions.ts"
+import { accountsListHandler } from "./accounts-list.ts"
 import { apiHandler } from "./api.ts"
 import { eventsListHandler } from "./events-list.ts"
 import { issuesHandler } from "./issues.ts"
@@ -19,6 +20,7 @@ export type { HandlerRuntime } from "./shared.ts"
 export function handlersFor(runtime: HandlerRuntime): HandlerTable {
   return {
     status: statusHandler(runtime),
+    accounts_list: accountsListHandler(runtime),
     probe: probeHandler(runtime),
     events_list: eventsListHandler(runtime),
     issues: issuesHandler(runtime),

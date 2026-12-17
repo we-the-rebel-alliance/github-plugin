@@ -22,9 +22,12 @@ const since = "2026-11-01T00:00:00.000Z"
 /** The api action's input: one write, as a person would confirm it. */
 const apiWrite = { method: "POST", path: "/repos/example/work/issues", body: { title: "A test issue" } }
 /** The plan input T1 replays for the action, and the read input it refuses for the api method itself. */
-const rpcInputs = { api: { method: "GET", path: "/repos/example/work" }, plan_api: apiWrite }
+const rpcInputs = { api: { method: "GET", path: "/repos/example/work" }, plan_api: apiWrite, plan_revoke: {} }
 const actions = []
-for (const action of manifest.actions) actions.push(await recordAction(runtime, action, apiWrite))
+for (const action of manifest.actions) {
+  const targetRuntime = action.id === "github.revoke" ? runtimeFor() : runtime
+  actions.push(await recordAction(targetRuntime, action, action.id === "github.revoke" ? {} : apiWrite))
+}
 
 const page = (account, input) => run(runtime, "events_list", { source: sourceName, ...input }, account)
 

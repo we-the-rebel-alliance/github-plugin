@@ -97,6 +97,50 @@
                 "type": "string",
                 "pattern": "^[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?(\\.[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?)+(:[0-9]{1,5})?$",
                 "description": "A GitHub Enterprise host such as github.example.com; leave it out for github.com."
+              },
+              "access": {
+                "type": "string",
+                "enum": [
+                  "all",
+                  "ask-changes",
+                  "read-only"
+                ],
+                "description": "Per-account access override for this alias's MCP server; defaults to the top-level access option."
+              },
+              "toolsets": {
+                "type": "array",
+                "description": "Per-account GitHub MCP toolsets override for this alias; defaults to the top-level toolsets option.",
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "context",
+                    "actions",
+                    "code_quality",
+                    "code_security",
+                    "copilot",
+                    "copilot_issue_intents",
+                    "copilot_spaces",
+                    "dependabot",
+                    "discussions",
+                    "gists",
+                    "git",
+                    "github_support_docs_search",
+                    "governance",
+                    "issues",
+                    "labels",
+                    "notifications",
+                    "orgs",
+                    "projects",
+                    "pull_requests",
+                    "repos",
+                    "secret_protection",
+                    "security_advisories",
+                    "stargazers",
+                    "users"
+                  ]
+                },
+                "minItems": 1,
+                "uniqueItems": true
               }
             },
             "additionalProperties": false
@@ -237,6 +281,24 @@
       "status": {
         "class": "read",
         "accounts": "none"
+      },
+      "accounts_list": {
+        "class": "read",
+        "accounts": "none",
+        "operations": [
+          "users.get"
+        ]
+      },
+      "plan_revoke": {
+        "class": "read",
+        "accounts": "optional",
+        "plans": true
+      },
+      "commit_revoke": {
+        "class": "write",
+        "accounts": "optional",
+        "commits": "plan_revoke",
+        "effect": "ask"
       },
       "mcp:actions_get": {
         "class": "read",
@@ -1509,6 +1571,38 @@
             }
           ]
         }
+      },
+      {
+        "id": "github.revoke",
+        "effect": "local",
+        "preview": "plan_revoke",
+        "commit": "commit_revoke",
+        "input": {
+          "type": "object",
+          "title": "Revoke GitHub sign-in",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "output": {
+          "type": "object",
+          "title": "Revoke result",
+          "properties": {
+            "account": {
+              "type": "string",
+              "minLength": 1,
+              "title": "Account"
+            },
+            "revoked": {
+              "type": "boolean",
+              "title": "Revoked"
+            }
+          },
+          "required": [
+            "account",
+            "revoked"
+          ],
+          "additionalProperties": false
+        }
       }
     ],
     "events": {
@@ -1537,7 +1631,7 @@
     "@opencode/plugin": "2.5.1",
     "@opencode/sdk": "2.5.1",
     "@types/node": "24.19.2",
-    "@we-the-rebel-alliance/plugin-contract": "git+https://github.com/we-the-rebel-alliance/plugin-contract.git#v0.6.0",
+    "@we-the-rebel-alliance/plugin-contract": "git+https://github.com/we-the-rebel-alliance/plugin-contract.git#v0.8.0",
     "esbuild": "0.28.2",
     "typescript": "5.9.3",
     "yaml": "2.9.1"
