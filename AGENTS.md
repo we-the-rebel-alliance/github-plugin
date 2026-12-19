@@ -59,7 +59,7 @@ scripts/           bundle.mjs, check-brand.mjs, check-pack.mjs and record-fixtur
 7. **No secrets anywhere:** code, fixtures, docs, logs or status.
 8. **Greenfield:** no compatibility code, legacy paths, deprecated aliases, dead code or app-specific code. Delete rather than deprecate.
 9. **One provider endpoint**, named once in `src/provider/endpoints.ts`.
-10. **Public OpenCode API only** (`@opencode/plugin` 2.5.1); the kit's forbidden list is final.
+10. **Public OpenCode API only** (`@opencode/plugin` 2.6.4); the kit's forbidden list is final.
 
 ## Contract wiring
 

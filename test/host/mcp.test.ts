@@ -56,7 +56,7 @@ async function isolatedHost(input: { content: string; plugins: readonly Plugin.P
   const host = await OpenCode.create({
     plugins: input.plugins,
     config: { content: input.content, directory: config, project: false },
-    app: { name: "opencode", version: "2.5.1" },
+    app: { name: "opencode", version: "2.6.4" },
     models: { fetch: false },
     fs: { filewatcher: false },
     log: { level: "error", emit: () => undefined },

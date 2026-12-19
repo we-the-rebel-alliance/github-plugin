@@ -5,9 +5,9 @@ import { manifest, packageName, version } from "../../src/manifest.ts"
 
 const methods = Object.entries(manifest.methods)
 
-test("the package is the github plugin at 0.0.8", () => {
+test("the package is the github plugin at 0.0.9", () => {
   assert.equal(packageName, "@we-the-rebel-alliance/github-plugin")
-  assert.equal(version, "0.0.8")
+  assert.equal(version, "0.0.9")
   assert.equal(manifest.plugin.name, "github")
   assert.equal(manifest.plugin.title, "GitHub")
   assert.equal(manifest.plugin.vendor.id, "github")
@@ -17,8 +17,8 @@ test("the manifest is the contract's, and the namespace line fits its budget", (
   const checked = checkManifest(manifest)
   assert.equal(checked.ok, true, checked.ok ? "" : checked.problems.join("; "))
   assert.ok(manifest.plugin.summary.length <= 400)
-  assert.equal(manifest.plugin.host.opencode, ">=2.4.5 <2.6.0")
-  assert.deepEqual(manifest.plugin.host.tested, ["2.5.1"])
+  assert.equal(manifest.plugin.host.opencode, ">=2.5.1 <2.7.0")
+  assert.deepEqual(manifest.plugin.host.tested, ["2.6.4", "2.5.1"])
 })
 
 test("every callable is declared once: 108 methods, the inventory's classes", () => {
