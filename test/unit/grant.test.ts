@@ -137,7 +137,7 @@ function setupContext(store: ReturnType<typeof storage>) {
   }
   const context = {
     ...base.context,
-    app: { name: "opencode", version: "2.5.1", channel: "test" },
+    app: { name: "opencode", version: "2.6.4", channel: "test" },
     location: { directory: process.cwd() },
     options: { access: "all", accounts: { work: {}, personal: {} } },
     storage: store,

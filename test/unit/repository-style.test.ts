@@ -192,15 +192,15 @@ test("the MkDocs site is Material, with every page in the nav and every requirem
 const PLUGIN_CI = "we-the-rebel-alliance/.github/.github/workflows/reusable-plugin-ci.yml@master"
 const REPOSITORY_CHECK = "we-the-rebel-alliance/.github/.github/workflows/reusable-repository-check.yml@master"
 const RELEASE = "we-the-rebel-alliance/.github/.github/workflows/reusable-plugin-release.yml@df619fa03ec7fcd69cf0c415170edc204c6418b9"
-const HOST_RANGE = ">=2.4.5 <2.6.0"
-const CONTRACT_SPEC = "git+https://github.com/we-the-rebel-alliance/plugin-contract.git#v0.8.0"
-const CONTRACT_COMMIT = "97fdf34a7deb0aebacf364b94174312a9ed41eff"
+const HOST_RANGE = ">=2.5.1 <2.7.0"
+const CONTRACT_SPEC = "git+https://github.com/we-the-rebel-alliance/plugin-contract.git#v0.9.0"
+const CONTRACT_COMMIT = "d4a0d0db5b48e06d883555ab9fb39ba94e6c692a"
 
 test("ci.yml calls the reusable plugin CI, and the required ci check needs every job", () => {
   const workflow = parseYaml(read(".github/workflows/ci.yml")) as Workflow
   const plugin = job(workflow, "plugin")
   assert.equal(plugin.uses, PLUGIN_CI)
-  assert.deepEqual(plugin.with, { runner: "boxd-public", install: true, "opencode-version": "2.5.1" })
+  assert.deepEqual(plugin.with, { runner: "boxd-public", install: true, "opencode-version": "2.6.4" })
 
   // The pack check is the one step the reusable does not run, so it stays here as its own job.
   const pack = job(workflow, "pack")
@@ -339,22 +339,22 @@ interface PinnedPackage {
   readonly devDependencies?: Readonly<Record<string, string>>
 }
 
-test("the package is 0.0.8, on OpenCode 2.5.1 and the contract v0.8.0", () => {
+test("the package is 0.0.9, on OpenCode 2.6.4 and the contract v0.9.0", () => {
   const pkg = JSON.parse(read("package.json")) as PinnedPackage
-  assert.equal(pkg.version, "0.0.8")
+  assert.equal(pkg.version, "0.0.9")
   const host = pkg.capabilities?.plugin?.host
   assert.equal(host?.opencode, HOST_RANGE)
-  assert.deepEqual(host?.tested, ["2.5.1"])
+  assert.deepEqual(host?.tested, ["2.6.4", "2.5.1"])
   const dev = pkg.devDependencies ?? {}
   for (const name of ["@opencode/client", "@opencode/plugin", "@opencode/sdk"]) {
-    assert.equal(dev[name], "2.5.1", name)
+    assert.equal(dev[name], "2.6.4", name)
   }
   assert.equal(dev["@we-the-rebel-alliance/plugin-contract"], CONTRACT_SPEC)
   const lock = JSON.parse(read("package-lock.json")) as {
     readonly packages?: Readonly<Record<string, { readonly version?: string; readonly resolved?: string } | undefined>>
   }
   const entry = lock.packages?.["node_modules/@we-the-rebel-alliance/plugin-contract"]
-  assert.equal(entry?.version, "0.8.0")
+  assert.equal(entry?.version, "0.9.0")
   assert.ok(entry?.resolved?.endsWith(`#${CONTRACT_COMMIT}`), `the lockfile resolves ${String(entry?.resolved)}`)
 })
 

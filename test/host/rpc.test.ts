@@ -13,7 +13,7 @@ const root = fileURLToPath(new URL("../../", import.meta.url))
 const built = (await import(pathToFileURL(join(root, "dist", "index.js")).href)).default
 
 /**
- * The RPC door on the real OpenCode 2.5.1 host, with a signed-in account and the deterministic fake GitHub.
+ * The RPC door on the real OpenCode 2.6.4 host, with a signed-in account and the deterministic fake GitHub.
  *
  * A read's answer is encoded against its declared output schema, and `events_list` declares `PAGE_SCHEMA`, whose
  * `pattern` keywords the host disables unless the schema carries the contract's Standard Schema marker. Contract
@@ -35,7 +35,7 @@ async function hostWithFakeGitHub() {
     const host = await OpenCode.create({
       plugins: [built],
       config: { content: "{}", directory: config, project: false },
-      app: { name: "opencode", version: "2.5.1" },
+      app: { name: "opencode", version: "2.6.4" },
       models: { fetch: false },
       fs: { filewatcher: false },
       log: { level: "error", emit: () => undefined },
