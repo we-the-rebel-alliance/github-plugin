@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs"
 import assert from "node:assert/strict"
 import { test } from "node:test"
 import { DEFAULT_TOOLSETS, TOOLSETS, accountServerName, hostOf, loadOptions } from "../../src/accounts.ts"
@@ -85,4 +86,11 @@ test("per-alias access and toolsets overrides are parsed and validated independe
   assert.deepEqual(options.accounts["personal"], {})
   assert.throws(() => loadOptions({ accounts: { work: { access: "invalid" } } }), /accounts\.work\.access must be one of/)
   assert.throws(() => loadOptions({ accounts: { work: { toolsets: [] } } }), /accounts\.work\.toolsets must be a non-empty list/)
+})
+
+test("the connection screen describes the default device sign-in scopes", () => {
+  const file = new URL("../../presentation.v1.json", import.meta.url)
+  const { connection } = JSON.parse(readFileSync(file, "utf8"))
+  const scopes = [...loadOptions(undefined).scopes]
+  assert.deepEqual(Object.keys(connection.scopeDescriptions).sort(), scopes.sort())
 })
