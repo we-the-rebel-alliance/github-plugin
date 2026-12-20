@@ -28,6 +28,7 @@ const expected = [
   "assets/icon.svg",
   "dist/index.js",
   "package.json",
+  "presentation.v1.json",
   `skills/${plugin}/SKILL.md`,
   "skills/github-code-research/SKILL.md",
   "skills/github-issue-triage/SKILL.md",

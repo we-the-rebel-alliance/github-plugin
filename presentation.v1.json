@@ -1,0 +1,38 @@
+{
+  "schemaVersion": 1,
+  "provider": {
+    "id": "github",
+    "label": "GitHub"
+  },
+  "artwork": [
+    {
+      "iconIndex": 0,
+      "purpose": "provider",
+      "background": "either"
+    },
+    {
+      "iconIndex": 1,
+      "purpose": "provider",
+      "background": "either",
+      "size": 128
+    },
+    {
+      "iconIndex": 2,
+      "purpose": "provider",
+      "background": "either",
+      "size": 256
+    }
+  ],
+  "connection": {
+    "accountLabel": "GitHub account",
+    "instructions": "Check the GitHub host and repositories you want to use. Sign in with a device code when available, or use a fine-grained personal access token.",
+    "setup": {
+      "kind": "provider_registration",
+      "audience": "admin"
+    },
+    "scopeDescriptions": {
+      "repo": "Allow broad access to public and private repositories, including reading and changing code.",
+      "read:org": "Read organisation and team membership."
+    }
+  }
+}
