@@ -339,9 +339,9 @@ interface PinnedPackage {
   readonly devDependencies?: Readonly<Record<string, string>>
 }
 
-test("the package is 0.0.9, on OpenCode 2.6.4 and the contract v0.10.0", () => {
+test("the package is 0.0.10, on OpenCode 2.6.4 and the contract v0.10.0", () => {
   const pkg = JSON.parse(read("package.json")) as PinnedPackage
-  assert.equal(pkg.version, "0.0.9")
+  assert.equal(pkg.version, "0.0.10")
   const host = pkg.capabilities?.plugin?.host
   assert.equal(host?.opencode, HOST_RANGE)
   assert.deepEqual(host?.tested, ["2.6.4", "2.5.1"])

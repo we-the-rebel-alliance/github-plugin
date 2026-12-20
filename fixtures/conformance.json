@@ -397,7 +397,7 @@
     ],
     "status": {
       "name": "github",
-      "version": "0.0.9",
+      "version": "0.0.10",
       "host": {
         "version": "2.6.4",
         "range": ">=2.5.1 <2.7.0",
