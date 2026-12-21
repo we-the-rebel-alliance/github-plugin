@@ -328,7 +328,7 @@ test("a pr-create preview of maximum-length branches and a maximum body stays in
   try {
     const head = `${"o".repeat(39)}:${"b".repeat(200)}`
     const base = "m".repeat(200)
-    const body = "A long description".repeat(1_400).slice(0, 24_000)
+    const body = "A long description".repeat(1_100).slice(0, 18_000)
     const plan = await world.call("plan_pr_create", { owner: "example", repo: "work", title: "Maximum lengths", head, base, body })
     assert.equal(plan["method"], "commit_pr_create")
     for (const sentence of plan["changes"] as string[]) assert.ok(sentence.length <= 500, `${sentence.length}: ${sentence}`)
@@ -346,7 +346,7 @@ test("a pr-create preview of maximum-length branches and a maximum body stays in
 test("a comment of the longest body passes the register's plan check under 65,536 bytes", async () => {
   const world = await registered()
   try {
-    const body = "A long comment".repeat(1_800).slice(0, 24_000)
+    const body = "A long comment".repeat(1_400).slice(0, 18_000)
     const plan = await world.call("plan_comment", { owner: "example", repo: "work", number: 7, body })
     const bytes = Buffer.byteLength(JSON.stringify(plan))
     assert.ok(bytes < PLAN_MAX_BYTES, String(bytes))
@@ -356,21 +356,22 @@ test("a comment of the longest body passes the register's plan check under 65,53
   }
 })
 
-test("the longest body of escapes stays inside the plan limit, for every action that carries one", async () => {
+test("the longest body of escapes plus multi-byte title and labels stays inside the plan limit, for every action", async () => {
   const world = await registered()
   try {
-    // A quote and a backslash are the most a JSON string can cost per character, so this text is the plan's worst case.
-    const body = "\"\\".repeat(6_499)
-    assert.ok(Buffer.byteLength(JSON.stringify(body)) <= 26_000)
+    // A quote and a backslash are the most a JSON string can cost per character, and 3-byte CJK maximizes title/labels.
+    const body = "\"\\".repeat(4_749)
+    assert.ok(Buffer.byteLength(JSON.stringify(body)) <= 19_000)
     const owner = "o".repeat(39)
     const repo = "r".repeat(100)
-    const title = "t".repeat(256)
+    const title = "中".repeat(256)
+    const labels = Array.from({ length: 50 }, (_, index) => `${"中".repeat(47)}${String(index).padStart(3, "0")}`)
     const head = `${"h".repeat(39)}:${"b".repeat(200)}`
     const base = "b".repeat(200)
     const inputs: [string, Readonly<Record<string, unknown>>][] = [
       ["plan_comment", { owner, repo, number: 2_147_483_647, body }],
-      ["plan_issue_create", { owner, repo, title, body }],
-      ["plan_issue_update", { owner, repo, number: 2_147_483_647, body }],
+      ["plan_issue_create", { owner, repo, title, body, labels }],
+      ["plan_issue_update", { owner, repo, number: 2_147_483_647, title, body, state: "closed", labels }],
       ["plan_pr_review", { owner, repo, number: 2_147_483_647, event: "COMMENT", body }],
       ["plan_pr_merge", { owner, repo, number: 2_147_483_647, method: "squash", title, message: body }],
       ["plan_pr_create", { owner, repo, title, head, base, body }],
@@ -390,7 +391,16 @@ test("a pr-create head may name another fork's owner, and a base may never name 
   const { plan } = handlers(runtime, "github.pr-create")
   const forked = (await plan.run({ ...PULL_CREATE, head: "sam-work:queue-retry" }, callFor("work"))) as { output: { call: { body: { head: string } } } }
   assert.equal(forked.output.call.body.head, "sam-work:queue-retry")
-  for (const input of [{ ...PULL_CREATE, base: "sam-work:main" }, { ...PULL_CREATE, head: "a:b:c" }, { ...PULL_CREATE, head: ":queue-retry" }, { ...PULL_CREATE, head: "-queue-retry" }, { ...PULL_CREATE, base: "-main" }]) {
+  for (const input of [
+    { ...PULL_CREATE, base: "sam-work:main" },
+    { ...PULL_CREATE, head: "a:b:c" },
+    { ...PULL_CREATE, head: ":queue-retry" },
+    { ...PULL_CREATE, head: "-queue-retry" },
+    { ...PULL_CREATE, head: "sam-work:-branch" },
+    { ...PULL_CREATE, head: "sam-work:/branch" },
+    { ...PULL_CREATE, head: "sam-work:." },
+    { ...PULL_CREATE, base: "-main" },
+  ]) {
     await assert.rejects(
       () => plan.run(input, callFor("work")),
       (error: unknown) => error instanceof SourceError && error.code === "INPUT_INVALID",

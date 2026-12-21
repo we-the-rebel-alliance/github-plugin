@@ -82,7 +82,16 @@ function branch(name: string, value: unknown, fork: boolean): string {
     ? segment(name, value, HEAD_REF, "a branch name, or owner:branch for another fork")
     : segment(name, value, BASE_REF, "a branch name, with no colon")
   const text = value as string
-  if (text.startsWith("-") || text.includes("..") || text.startsWith("/") || text.endsWith("/") || text.includes("//")) {
+  const ref = fork && text.includes(":") ? text.slice(text.indexOf(":") + 1) : text
+  if (
+    ref === "" ||
+    ref.startsWith("-") ||
+    ref.includes("..") ||
+    ref.startsWith("/") ||
+    ref.endsWith("/") ||
+    ref.includes("//") ||
+    ref.split("/").some((part) => part === "." || part === "..")
+  ) {
     refuse(`${name} must be a branch name, with no leading hyphen and no empty or .. segment`)
   }
   return checked
@@ -94,17 +103,17 @@ function line(input: Readonly<Record<string, unknown>>, name: string, max: numbe
   if (value === undefined && !required) return undefined
   if (typeof value !== "string") refuse(`${name} must be one line of text`)
   const trimmed = (value as string).replace(/\s+/g, " ").trim()
-  if (trimmed === "" || trimmed.length > max) refuse(`${name} must be one line of text of at most ${max} characters`)
+  if (trimmed === "" || trimmed.length > max || /\p{Cc}/u.test(trimmed)) refuse(`${name} must be one line of text of at most ${max} characters`)
   return trimmed
 }
 
 /** The longest text a person writes into one field, in characters. */
-const TEXT_MAX = 24_000
+const TEXT_MAX = 18_000
 /**
- * The most bytes that text may take once JSON encodes it. A plan carries the text twice, once in `input` and once in
- * `call`, so the plan's own fields and two copies under this cap stay inside the register's 65,536-byte plan limit.
+ * The most bytes that text may take once JSON encodes it. A plan carries two copies of the text plus two copies of
+ * title and multi-byte labels, so this cap keeps every schema-valid plan inside the register's 65,536-byte limit.
  */
-const TEXT_BYTES = 26_000
+const TEXT_BYTES = 19_000
 
 /** Text a person wrote, its ends trimmed and its lines kept, short enough that a plan carrying two copies fits. */
 function block(input: Readonly<Record<string, unknown>>, name: string, max: number, required: boolean): string | undefined {

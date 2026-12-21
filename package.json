@@ -1890,7 +1890,7 @@
               "type": "string",
               "title": "Comment",
               "minLength": 1,
-              "maxLength": 24000,
+              "maxLength": 18000,
               "description": "The comment's text, as Markdown, in at most 24,000 characters."
             }
           },
@@ -2038,7 +2038,7 @@
             "body": {
               "type": "string",
               "title": "Description",
-              "maxLength": 24000,
+              "maxLength": 18000,
               "description": "The issue's description, as Markdown, in at most 24,000 characters."
             },
             "labels": {
@@ -2206,7 +2206,7 @@
             "body": {
               "type": "string",
               "title": "Description",
-              "maxLength": 24000,
+              "maxLength": 18000,
               "description": "The issue's new description, as Markdown, in at most 24,000 characters."
             },
             "state": {
@@ -2385,7 +2385,7 @@
             "body": {
               "type": "string",
               "title": "Review",
-              "maxLength": 24000,
+              "maxLength": 18000,
               "description": "The review's text, in at most 24,000 characters; an approval may leave it out."
             }
           },
@@ -2550,7 +2550,7 @@
             "message": {
               "type": "string",
               "title": "Commit message",
-              "maxLength": 24000,
+              "maxLength": 18000,
               "description": "The merge commit's message, in at most 24,000 characters, for a merge commit."
             },
             "sha": {
@@ -2716,7 +2716,7 @@
             "body": {
               "type": "string",
               "title": "Description",
-              "maxLength": 24000,
+              "maxLength": 18000,
               "description": "The pull request's description, as Markdown, in at most 24,000 characters."
             },
             "draft": {

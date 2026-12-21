@@ -123,12 +123,12 @@ function item(raw: unknown, web: string): InboxItem | undefined {
   const reason = cut(thread["reason"], 40)
   const path = pagePath(subject?.["url"])
   const url = path !== undefined ? webUrl(`${web}${path}`) : webUrl(repository?.["html_url"])
-  // A thread that holds a secret in what its item would show is refused whole, as the activity feed refuses an event.
-  for (const value of [id, title, from, url]) {
-    if (value !== undefined && secretKinds(value).length > 0) return undefined
-  }
   const preview = [type, reason === undefined ? undefined : reason.replaceAll("_", " ")].filter((part): part is string => part !== undefined).join(", ")
   const shown = cut(preview, 200)
+  // A thread that holds a secret in what its item would show is refused whole, as the activity feed refuses an event.
+  for (const value of [id, title, from, url, shown]) {
+    if (value !== undefined && secretKinds(value).length > 0) return undefined
+  }
   return {
     id,
     title,

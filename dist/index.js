@@ -25892,7 +25892,8 @@ function segment(name, value, pattern, describe3) {
 function branch(name, value, fork) {
   const checked2 = fork ? segment(name, value, HEAD_REF, "a branch name, or owner:branch for another fork") : segment(name, value, BASE_REF, "a branch name, with no colon");
   const text5 = value;
-  if (text5.startsWith("-") || text5.includes("..") || text5.startsWith("/") || text5.endsWith("/") || text5.includes("//")) {
+  const ref = fork && text5.includes(":") ? text5.slice(text5.indexOf(":") + 1) : text5;
+  if (ref === "" || ref.startsWith("-") || ref.includes("..") || ref.startsWith("/") || ref.endsWith("/") || ref.includes("//") || ref.split("/").some((part) => part === "." || part === "..")) {
     refuse2(`${name} must be a branch name, with no leading hyphen and no empty or .. segment`);
   }
   return checked2;
@@ -25902,11 +25903,11 @@ function line(input, name, max, required2) {
   if (value === void 0 && !required2) return void 0;
   if (typeof value !== "string") refuse2(`${name} must be one line of text`);
   const trimmed = value.replace(/\s+/g, " ").trim();
-  if (trimmed === "" || trimmed.length > max) refuse2(`${name} must be one line of text of at most ${max} characters`);
+  if (trimmed === "" || trimmed.length > max || new RegExp("\\p{Cc}", "u").test(trimmed)) refuse2(`${name} must be one line of text of at most ${max} characters`);
   return trimmed;
 }
-var TEXT_MAX = 24e3;
-var TEXT_BYTES = 26e3;
+var TEXT_MAX = 18e3;
+var TEXT_BYTES = 19e3;
 function block(input, name, max, required2) {
   const value = input[name];
   if (value === void 0 && !required2) return void 0;
@@ -27243,11 +27244,11 @@ function item2(raw, web) {
   const reason = cut2(thread3["reason"], 40);
   const path = pagePath(subject?.["url"]);
   const url2 = path !== void 0 ? webUrl(`${web}${path}`) : webUrl(repository2?.["html_url"]);
-  for (const value of [id, title, from, url2]) {
-    if (value !== void 0 && secretKinds(value).length > 0) return void 0;
-  }
   const preview = [type, reason === void 0 ? void 0 : reason.replaceAll("_", " ")].filter((part) => part !== void 0).join(", ");
   const shown = cut2(preview, 200);
+  for (const value of [id, title, from, url2, shown]) {
+    if (value !== void 0 && secretKinds(value).length > 0) return void 0;
+  }
   return {
     id,
     title,
