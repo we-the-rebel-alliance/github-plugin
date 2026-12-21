@@ -1,6 +1,6 @@
 {
   "name": "@we-the-rebel-alliance/github-plugin",
-  "version": "0.0.10",
+  "version": "0.0.11",
   "description": "GitHub's repositories, code, issues, pull requests and Actions in OpenCode, through its MCP server and API",
   "private": true,
   "keywords": [
@@ -1891,7 +1891,7 @@
               "title": "Comment",
               "minLength": 1,
               "maxLength": 18000,
-              "description": "The comment's text, as Markdown, in at most 24,000 characters."
+              "description": "The comment's text, as Markdown, in at most 18,000 characters."
             }
           },
           "required": [
@@ -2039,7 +2039,7 @@
               "type": "string",
               "title": "Description",
               "maxLength": 18000,
-              "description": "The issue's description, as Markdown, in at most 24,000 characters."
+              "description": "The issue's description, as Markdown, in at most 18,000 characters."
             },
             "labels": {
               "type": "array",
@@ -2207,7 +2207,7 @@
               "type": "string",
               "title": "Description",
               "maxLength": 18000,
-              "description": "The issue's new description, as Markdown, in at most 24,000 characters."
+              "description": "The issue's new description, as Markdown, in at most 18,000 characters."
             },
             "state": {
               "type": "string",
@@ -2386,7 +2386,7 @@
               "type": "string",
               "title": "Review",
               "maxLength": 18000,
-              "description": "The review's text, in at most 24,000 characters; an approval may leave it out."
+              "description": "The review's text, in at most 18,000 characters; an approval may leave it out."
             }
           },
           "required": [
@@ -2551,7 +2551,7 @@
               "type": "string",
               "title": "Commit message",
               "maxLength": 18000,
-              "description": "The merge commit's message, in at most 24,000 characters, for a merge commit."
+              "description": "The merge commit's message, in at most 18,000 characters, for a merge commit."
             },
             "sha": {
               "type": "string",
@@ -2717,7 +2717,7 @@
               "type": "string",
               "title": "Description",
               "maxLength": 18000,
-              "description": "The pull request's description, as Markdown, in at most 24,000 characters."
+              "description": "The pull request's description, as Markdown, in at most 18,000 characters."
             },
             "draft": {
               "type": "boolean",

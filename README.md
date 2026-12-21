@@ -101,10 +101,10 @@ Show only the scopes the current connection requests, then the scopes the provid
 OpenCode `>=2.5.1 <2.7.0`, and a GitHub account.
 
 ```sh
-opencode plugin add github:we-the-rebel-alliance/github-plugin#v0.0.10
+opencode plugin add github:we-the-rebel-alliance/github-plugin#v0.0.11
 ```
 
-The release is `v0.0.10`; a later release pins its own tag. Start a new session, run `/connect`, choose GitHub, and
+The release is `v0.0.11`; a later release pins its own tag. Start a new session, run `/connect`, choose GitHub, and
 ask the agent to call the plugin's `status` tool. It reports each alias, its state and one next step.
 [Quick start](docs/getting-started/quickstart.md) reads a repository and a page of activity.
 
