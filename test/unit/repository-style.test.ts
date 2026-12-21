@@ -193,8 +193,8 @@ const PLUGIN_CI = "we-the-rebel-alliance/.github/.github/workflows/reusable-plug
 const REPOSITORY_CHECK = "we-the-rebel-alliance/.github/.github/workflows/reusable-repository-check.yml@master"
 const RELEASE = "we-the-rebel-alliance/.github/.github/workflows/reusable-plugin-release.yml@df619fa03ec7fcd69cf0c415170edc204c6418b9"
 const HOST_RANGE = ">=2.5.1 <2.7.0"
-const CONTRACT_SPEC = "git+https://github.com/we-the-rebel-alliance/plugin-contract.git#v0.10.0"
-const CONTRACT_COMMIT = "2b82d278d07186852382fba26b51f974f3529466"
+const CONTRACT_SPEC = "git+https://github.com/we-the-rebel-alliance/plugin-contract.git#v0.0.0-beta"
+const CONTRACT_COMMIT = "06404083bb6a9f201e05c95410afefcbee0ca570"
 
 test("ci.yml calls the reusable plugin CI, and the required ci check needs every job", () => {
   const workflow = parseYaml(read(".github/workflows/ci.yml")) as Workflow
@@ -339,7 +339,7 @@ interface PinnedPackage {
   readonly devDependencies?: Readonly<Record<string, string>>
 }
 
-test("the package is 0.0.11, on OpenCode 2.6.4 and the contract v0.10.0", () => {
+test("the package is 0.0.11, on OpenCode 2.6.4 and the contract v0.0.0-beta", () => {
   const pkg = JSON.parse(read("package.json")) as PinnedPackage
   assert.equal(pkg.version, "0.0.11")
   const host = pkg.capabilities?.plugin?.host
@@ -354,7 +354,7 @@ test("the package is 0.0.11, on OpenCode 2.6.4 and the contract v0.10.0", () => 
     readonly packages?: Readonly<Record<string, { readonly version?: string; readonly resolved?: string } | undefined>>
   }
   const entry = lock.packages?.["node_modules/@we-the-rebel-alliance/plugin-contract"]
-  assert.equal(entry?.version, "0.10.0")
+  assert.equal(entry?.version, "0.0.0-beta")
   assert.ok(entry?.resolved?.endsWith(`#${CONTRACT_COMMIT}`), `the lockfile resolves ${String(entry?.resolved)}`)
 })
 

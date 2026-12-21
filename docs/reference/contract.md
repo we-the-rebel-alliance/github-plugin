@@ -44,7 +44,7 @@ opencode plugin add github:we-the-rebel-alliance/github-plugin#vX.Y.Z
 
 | What | Version | Pin |
 |---|---|---|
-| `@we-the-rebel-alliance/plugin-contract` | `v0.10.0` | commit `2b82d278d07186852382fba26b51f974f3529466` in `package-lock.json` |
+| `@we-the-rebel-alliance/plugin-contract` | `v0.0.0-beta` | commit `06404083bb6a9f201e05c95410afefcbee0ca570` in `package-lock.json` |
 | `@opencode/plugin` | `2.6.4` | `sha512-7j8Uu8Nl0X3GS1aV9MP46rcHnoQPXm3cjOGX4U1fylJTMJuuv80HgRXXuS3qvGpJBlIhSbkTeuEBBGIo1lZTJg==` in `package-lock.json` |
 | GitHub's hosted MCP server | `https://api.githubcopilot.com/mcp/` | the server GitHub hosts; the alias's credential selects the account |
 | GitHub's REST API | `2022-11-28` | the `X-GitHub-Api-Version` header |
