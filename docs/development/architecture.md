@@ -9,15 +9,17 @@ The plugin is one `Plugin.define` entry, one `register` call, and one provider d
 | Entry | `src/index.ts` | `Plugin.define`, `assertHost`, the options, the account wiring, one `register` call, cleanup |
 | Manifest | `src/manifest.ts` | reads `package.json` `capabilities`, checks it with the contract's manifest module |
 | Accounts | `src/accounts.ts` | the `mcp` mechanism per alias, the Enterprise integration, the sign-in methods, credential resolution, status states |
-| Actions | `src/actions.ts` | the `github.api` action: `plan_api` previews a write, `commit_api` commits the plan, and the action output is the API answer |
+| Actions | `src/actions.ts` | every action's plan and commit: `github.api`'s API answer, `github.revoke`'s local forget, and the typed actions built from `src/typed-actions.ts` |
+| Typed actions | `src/typed-actions.ts` | one input schema, one checked call and the words a person reads for each of the eight typed actions; a builder does no I/O |
 | Grants | `src/grant.ts` | the host's published Ed25519 action key, and the durable `grant:jti:` single-use ledger over OpenCode storage |
 | Skills | `src/skills.ts` | reads every `skills/<name>/SKILL.md`, parses its YAML frontmatter (including `>` and `\|` block scalars), checks it and registers it through `ctx.skill.transform` |
-| Handlers | `src/handlers/` | one file per method: `status`, `probe`, `events_list`, `issues`, `api`; the action methods come from `src/actions.ts` |
-| Provider | `src/provider/` | GitHub's REST and GraphQL client, the activity feed algorithm, the issues table, device flow, endpoints |
+| Handlers | `src/handlers/` | one file per method: `status`, `probe`, `events_list`, `issues`, `notifications`, `api`; the action methods come from `src/actions.ts` |
+| Provider | `src/provider/` | GitHub's REST and GraphQL client, the activity feed algorithm, the issues table, the notifications inbox, device flow, endpoints |
 
-`register` wires doors 1 to 3: one agent tool per plugin method (`status`, `probe`, `events_list`, `issues`, `api`,
-`plan_api`, `commit_api`) in the `github` namespace, the same tools in Code Mode, one RPC id `github`, the bus events,
-and the access rules from `capabilities.methods` and `options.access`. The 98 pass-through `mcp:<tool>` methods are the vendor MCP server's own
+`register` wires doors 1 to 3: one agent tool per plugin method (`status`, `probe`, `events_list`, `issues`,
+`notifications`, `api`, and each action's `plan_*` and `commit_*`) in the `github` namespace, the same tools in Code Mode,
+one RPC id `github`, the bus events, and the access rules from `capabilities.methods` and `options.access`. The 98
+pass-through `mcp:<tool>` methods are the vendor MCP server's own
 tools; the plugin classifies them for the access rules and does not register or proxy them. No handler touches
 `ctx.tool`, `ctx.rpc` or `ctx.permission` itself.
 
@@ -64,11 +66,26 @@ and the installation count. No client secret is used.
 
 ## Actions and grants
 
-`github.api` is the plugin's own write. `plan_api` checks that the call changes GitHub and writes nothing; the register
-mints a plan id and keeps the full plan. `commit_api` takes exactly `{ planId }` and runs the call under the plan. An
-app previews the action and asks the person; it then commits with the plan id and a host-signed action grant, which
-`register` verifies before the handler runs. The action's declared output accepts both the preview's `{ action, input }`
-and the API answer, so `act()` can check each phase against the same declaration.
+`github.api` sends any REST or GraphQL call a caller writes, and it is the one action whose input is a path. `plan_api`
+checks that the call changes GitHub and writes nothing; the register mints a plan id and keeps the full plan.
+`commit_api` takes exactly `{ planId }` and runs the call under the plan. An app previews the action and asks the
+person; it then commits with the plan id and a host-signed action grant, which `register` verifies before the handler
+runs. The action's declared output accepts both the preview's `{ action, input }` and the API answer, so `act()` can
+check each phase against the same declaration.
+
+The other eight actions are typed. `src/typed-actions.ts` holds, for each one, its input schema as JSON Schema 2020-12
+and one builder that checks the input and answers the one REST call it sends, with the sentences a person reads. A
+builder does no I/O, so a preview cannot write. Every path segment is checked against the characters GitHub sends as
+themselves and then encoded, and a branch name refuses a leading hyphen and an empty or `..` segment, so nothing a caller
+supplies becomes another path. A pull request's `head` may carry one `owner:` prefix for another fork; its `base` may not
+carry a colon, so a base branch never names a fork. A label refuses a newline or another control character. Every sentence
+a person reads is cut to the register's 500-character limit, while the checked input keeps a whole label list. A body or
+a commit message is at most 24,000 characters, and at most 26,000 bytes of JSON, so the plan, which carries the text
+twice, stays inside the register's 65,536-byte plan limit. A typed commit does not send the plan's own path: it rebuilds
+the call from the plan's checked `input`,
+so a plan that a caller tampered with still reaches only the resource its fields name. A typed action answers the result
+`{ ok, status, data?, truncated, nextStep?, url? }` marked `trust: "untrusted"`, and a change emits `changed` for each
+source the action names in `appliesTo`.
 
 `src/grant.ts` reads the host's Ed25519 public key from `metal.action-key`, or `opencode.action-key`, and records each
 grant's `jti` in OpenCode storage under `grant:jti:`. A host with no usable key, or no storage, gets no verifier: a

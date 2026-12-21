@@ -261,12 +261,12 @@ function actHostFor(handlers: Record<string, RpcHandler>): ActHost {
   }
 }
 
-/** Preview `github.api` through `act`, as an app does. */
-async function previewWith(host: ActHost, input: Readonly<Record<string, unknown>>, account = ACCOUNT) {
+/** Preview one action through `act`, as an app does. */
+async function previewAct(host: ActHost, action: string, input: Readonly<Record<string, unknown>>, account = ACCOUNT) {
   const outcome = await act(host, {
     installed: installed(),
-    action: "github.api",
-    grant: { consumer: CONSUMER, action: "github.api", account, manifestHash: manifestHash(manifest) },
+    action,
+    grant: { consumer: CONSUMER, action, account, manifestHash: manifestHash(manifest) },
     consumer: CONSUMER,
     phase: "preview",
     input,
@@ -276,18 +276,24 @@ async function previewWith(host: ActHost, input: Readonly<Record<string, unknown
   return outcome.preview
 }
 
-/** Commit `github.api` through `act`, with the plan and the host-signed token. */
-function commitWith(host: ActHost, planId: string, token: string, account = ACCOUNT) {
+/** Commit one action through `act`, with the plan and the host-signed token. */
+function commitAct(host: ActHost, action: string, planId: string, token: string, account = ACCOUNT) {
   return act(host, {
     installed: installed(),
-    action: "github.api",
-    grant: { consumer: CONSUMER, action: "github.api", account, manifestHash: manifestHash(manifest) },
+    action,
+    grant: { consumer: CONSUMER, action, account, manifestHash: manifestHash(manifest) },
     consumer: CONSUMER,
     phase: "commit",
     planId,
     grantToken: token,
   })
 }
+
+/** Preview `github.api` through `act`, as an app does. */
+const previewWith = (host: ActHost, input: Readonly<Record<string, unknown>>, account = ACCOUNT) => previewAct(host, "github.api", input, account)
+
+/** Commit `github.api` through `act`, with the plan and the host-signed token. */
+const commitWith = (host: ActHost, planId: string, token: string, account = ACCOUNT) => commitAct(host, "github.api", planId, token, account)
 
 /** A plugin instance and the `act` host over its RPC handlers and one storage. */
 async function setup() {
@@ -305,6 +311,8 @@ async function setup() {
     registration,
     preview: (input: Readonly<Record<string, unknown>>, account = ACCOUNT) => previewWith(actHost, input, account),
     commit: (planId: string, token: string, account = ACCOUNT) => commitWith(actHost, planId, token, account),
+    previewAct: (action: string, input: Readonly<Record<string, unknown>>, account = ACCOUNT) => previewAct(actHost, action, input, account),
+    commitAct: (action: string, planId: string, token: string, account = ACCOUNT) => commitAct(actHost, action, planId, token, account),
     async close() {
       await registration.dispose()
     },
@@ -604,6 +612,61 @@ test("a host-signed grant previews and commits github.revoke through act", async
         trust: "untrusted",
         output: { account: ACCOUNT, revoked: true },
       })
+    } finally {
+      await world.close()
+    }
+  })
+})
+
+/** The typed actions an app may offer, with one input each. */
+const TYPED_CASES = [
+  { id: "github.comment", input: { owner: "example", repo: "work", number: 7, body: "The runbook is linked from the issue." } },
+  { id: "github.issue-create", input: { owner: "example", repo: "work", title: "A granted issue" } },
+  { id: "github.issue-update", input: { owner: "example", repo: "work", number: 7, state: "closed" } },
+  { id: "github.pr-review", input: { owner: "example", repo: "work", number: 8, event: "APPROVE" } },
+  { id: "github.pr-merge", input: { owner: "example", repo: "work", number: 8, method: "squash" } },
+  { id: "github.pr-create", input: { owner: "example", repo: "work", title: "A granted pull request", head: "queue-retry", base: "main" } },
+  { id: "github.label-add", input: { owner: "example", repo: "work", number: 7, labels: ["ops"] } },
+  { id: "github.notification-read", input: { threadId: "101" } },
+] as const
+
+test("every typed action previews and commits through act, under a host-signed grant", async () => {
+  const key = generateKeyPairSync("ed25519")
+  await withKey(key, async () => {
+    for (const held of TYPED_CASES) {
+      const world = await setup()
+      try {
+        const suffix = held.id.slice("github.".length).replaceAll("-", "_")
+        const preview = await world.previewAct(held.id, held.input)
+        assert.equal(preview.method, `commit_${suffix}`, held.id)
+        assert.equal(preview.trust, "untrusted", held.id)
+        assert.ok(Array.isArray(preview.changes) && preview.changes.length > 0, held.id)
+        assert.ok(Array.isArray(preview.reaches) && preview.reaches.length > 0, held.id)
+        // The preview wrote nothing, so no bus event was emitted.
+        assert.deepEqual(world.host.emitted, [], held.id)
+        const token = sign(key.privateKey, { planId: preview.planId }, { act: held.id, capability: `github.commit_${suffix}` })
+        const outcome = await world.commitAct(held.id, preview.planId, token)
+        assert.equal(outcome.ok, true, outcome.ok ? "" : `${held.id}: ${outcome.failure.message}`)
+        if (!outcome.ok || outcome.phase !== "commit") continue
+        assert.equal(outcome.result.trust, "untrusted", held.id)
+        assert.equal(world.host.emitted.length >= 1, true, held.id)
+      } finally {
+        await world.close()
+      }
+    }
+  })
+})
+
+test("a typed action's commit under another action's grant is refused", async () => {
+  const key = generateKeyPairSync("ed25519")
+  await withKey(key, async () => {
+    const world = await setup()
+    try {
+      const preview = await world.previewAct("github.comment", TYPED_CASES[0].input)
+      // A grant signed for github.api does not commit github.comment.
+      const outcome = await world.commitAct("github.comment", preview.planId, sign(key.privateKey, { planId: preview.planId }))
+      assert.equal(outcome.ok, false)
+      if (!outcome.ok) assert.equal(outcome.failure.code, "GRANT_INVALID")
     } finally {
       await world.close()
     }

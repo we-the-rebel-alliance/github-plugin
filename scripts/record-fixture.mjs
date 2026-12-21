@@ -15,18 +15,41 @@ import { recordAction, runtimeFor, run } from "../test/support/runtime.ts"
 const runtime = runtimeFor()
 const activitySource = manifest.sources.find((item) => item.id === "github.activity")
 const issuesSource = manifest.sources.find((item) => item.id === "github.issues")
-if (activitySource === undefined || issuesSource === undefined) throw new Error("the manifest does not declare both GitHub sources")
+const pullsSource = manifest.sources.find((item) => item.id === "github.pulls")
+const notificationsSource = manifest.sources.find((item) => item.id === "github.notifications")
+if (activitySource === undefined || issuesSource === undefined || pullsSource === undefined || notificationsSource === undefined) {
+  throw new Error("the manifest does not declare every GitHub source")
+}
 const sourceName = typeof activitySource.input?.source === "string" ? activitySource.input.source : activitySource.id
 const since = "2026-11-01T00:00:00.000Z"
 
 /** The api action's input: one write, as a person would confirm it. */
 const apiWrite = { method: "POST", path: "/repos/example/work/issues", body: { title: "A test issue" } }
-/** The plan input T1 replays for the action, and the read input it refuses for the api method itself. */
-const rpcInputs = { api: { method: "GET", path: "/repos/example/work" }, plan_api: apiWrite, plan_revoke: {} }
+
+/** One replayable input per action, so every preview answers a plan the commit can run. */
+export const ACTION_INPUTS = {
+  "github.api": apiWrite,
+  "github.revoke": {},
+  "github.comment": { owner: "example", repo: "work", number: 7, body: "The runbook is linked from the issue." },
+  "github.issue-create": { owner: "example", repo: "work", title: "A test issue", body: "Opened by a test.", labels: ["ops"] },
+  "github.issue-update": { owner: "example", repo: "work", number: 7, state: "closed" },
+  "github.pr-review": { owner: "example", repo: "work", number: 8, event: "APPROVE", body: "Reads well." },
+  "github.pr-merge": { owner: "example", repo: "work", number: 8, method: "squash" },
+  "github.pr-create": { owner: "example", repo: "work", title: "Retry the webhook delivery", head: "queue-retry", base: "main" },
+  "github.label-add": { owner: "example", repo: "work", number: 7, labels: ["ops"] },
+  "github.notification-read": { threadId: "101" },
+}
+
+/** The plan input T1 replays for each action, and the read input it refuses for the api method itself. */
+const rpcInputs = { api: { method: "GET", path: "/repos/example/work" } }
+for (const action of manifest.actions) rpcInputs[action.preview] = ACTION_INPUTS[action.id]
+
 const actions = []
 for (const action of manifest.actions) {
+  const input = ACTION_INPUTS[action.id]
+  if (input === undefined) throw new Error(`no recorded input for ${action.id}`)
   const targetRuntime = action.id === "github.revoke" ? runtimeFor() : runtime
-  actions.push(await recordAction(targetRuntime, action, action.id === "github.revoke" ? {} : apiWrite))
+  actions.push(await recordAction(targetRuntime, action, input))
 }
 
 const page = (account, input) => run(runtime, "events_list", { source: sourceName, ...input }, account)
@@ -50,6 +73,8 @@ const sourceRefusal = await refusal("work", { source: "other" })
 
 const probe = await run(runtime, "probe", { source: sourceName }, "work")
 const issues = await run(runtime, "issues", { source: "github", owner: "example", repo: "work", state: "all", kind: "both", limit: 50 }, "work")
+const pulls = await run(runtime, "issues", { kind: "pull_requests", owner: "example", repo: "work", state: "all", limit: 50 }, "work")
+const inbox = await run(runtime, "notifications", { source: "github", limit: 20 }, "work")
 const sent = []
 const status = await run(runtime, "status", {}, "work", sent)
 // One change, so the fixture names every event the manifest declares: changed after the write, status and account from
@@ -152,6 +177,20 @@ const fixture = {
       snapshot: {
         input: { source: "github", account: "work", owner: "example", repo: "work", state: "all", kind: "both", limit: 50 },
         answer: issues,
+      },
+      probe: { input: { source: "github", account: "work" }, answer: probe },
+    },
+    [pullsSource.id]: {
+      snapshot: {
+        input: { kind: "pull_requests", account: "work", owner: "example", repo: "work", state: "all", limit: 50 },
+        answer: pulls,
+      },
+      probe: { input: { source: "github", account: "work" }, answer: probe },
+    },
+    [notificationsSource.id]: {
+      snapshot: {
+        input: { source: "github", account: "work", limit: 20 },
+        answer: inbox,
       },
       probe: { input: { source: "github", account: "work" }, answer: probe },
     },

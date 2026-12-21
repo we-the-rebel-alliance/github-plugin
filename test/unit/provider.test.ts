@@ -421,3 +421,27 @@ test("an upload sends a project file as the body and changes GitHub", async () =
     await rm(root, { recursive: true, force: true })
   }
 })
+
+test("issues with the pulls source's fixed input lists pull requests alone", async () => {
+  const { fake, provider } = setup()
+  // `github.pulls` sends { kind: "pull_requests" }, and the method reads pull requests only.
+  const snapshot = await provider.issues({ credential: work, request: { kind: "pull_requests", owner: "example", repo: "work", state: "open" }, now: NOW })
+  assert.deepEqual(snapshot.data.rows.map((row) => [row["kind"], row["number"]]), [])
+  const variables = fake.graphqlRequests.at(-1)
+  assert.equal(variables?.["withIssues"], false)
+  assert.equal(variables?.["withPullRequests"], true)
+})
+
+test("the notifications provider reads one page, sorts newest first and cuts a field longer than its limit", async () => {
+  const { fake, provider } = setup()
+  const snapshot = await provider.notifications({ credential: work, request: { limit: 20 }, web: "https://github.com", now: NOW })
+  assert.deepEqual(fake.calls.filter((call) => call.startsWith("GET /notifications")), [`GET /notifications?all=true&per_page=20&page=1`])
+  assert.deepEqual(snapshot.data.items.map((item) => item["id"]), ["101", "102"])
+  assert.equal(snapshot.asOf, new Date(NOW).toISOString())
+  assert.equal(snapshot.trust, "untrusted")
+  // The contract's inbox output accepts the answer, so a dashboard may bind it.
+  const source = findSource(manifest, "github.notifications")
+  if (source === undefined) throw new Error("the manifest declares no github.notifications source")
+  const accepted = acceptAnswer(source, "work", { account: "work", ...snapshot }, { pick: ["items[].id"] })
+  assert.equal(accepted.ok, true, accepted.ok ? "" : accepted.failure.message)
+})
