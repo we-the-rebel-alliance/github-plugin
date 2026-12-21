@@ -1,6 +1,6 @@
 import { createRequire } from "node:module";
 const require = createRequire(import.meta.url);
-// @we-the-rebel-alliance/github-plugin 0.0.10. Built by scripts/bundle.mjs; do not edit.
+// @we-the-rebel-alliance/github-plugin 0.0.11. Built by scripts/bundle.mjs; do not edit.
 var __create = Object.create;
 var __defProp = Object.defineProperty;
 var __getOwnPropDesc = Object.getOwnPropertyDescriptor;
@@ -25980,7 +25980,7 @@ var COMMENT_INPUT = {
   properties: {
     ...REPOSITORY_FIELDS,
     number: NUMBER_SCHEMA,
-    body: { type: "string", title: "Comment", minLength: 1, maxLength: TEXT_MAX, description: "The comment's text, as Markdown, in at most 24,000 characters." }
+    body: { type: "string", title: "Comment", minLength: 1, maxLength: TEXT_MAX, description: "The comment's text, as Markdown, in at most 18,000 characters." }
   },
   required: ["owner", "repo", "number", "body"],
   additionalProperties: false
@@ -25992,7 +25992,7 @@ var ISSUE_CREATE_INPUT = {
   properties: {
     ...REPOSITORY_FIELDS,
     title: { type: "string", title: "Title", minLength: 1, maxLength: 256, description: "The issue's title." },
-    body: { type: "string", title: "Description", maxLength: TEXT_MAX, description: "The issue's description, as Markdown, in at most 24,000 characters." },
+    body: { type: "string", title: "Description", maxLength: TEXT_MAX, description: "The issue's description, as Markdown, in at most 18,000 characters." },
     labels: {
       type: "array",
       title: "Labels",
@@ -26013,7 +26013,7 @@ var ISSUE_UPDATE_INPUT = {
     ...REPOSITORY_FIELDS,
     number: NUMBER_SCHEMA,
     title: { type: "string", title: "Title", minLength: 1, maxLength: 256, description: "The issue's new title." },
-    body: { type: "string", title: "Description", maxLength: TEXT_MAX, description: "The issue's new description, as Markdown, in at most 24,000 characters." },
+    body: { type: "string", title: "Description", maxLength: TEXT_MAX, description: "The issue's new description, as Markdown, in at most 18,000 characters." },
     state: { type: "string", title: "State", enum: ["open", "closed"], description: "Close the issue, or open it again." },
     labels: {
       type: "array",
@@ -26039,7 +26039,7 @@ var PR_REVIEW_INPUT = {
       enum: ["COMMENT", "APPROVE", "REQUEST_CHANGES"],
       description: "Comment without a verdict, approve the change, or ask for changes."
     },
-    body: { type: "string", title: "Review", maxLength: TEXT_MAX, description: "The review's text, in at most 24,000 characters; an approval may leave it out." }
+    body: { type: "string", title: "Review", maxLength: TEXT_MAX, description: "The review's text, in at most 18,000 characters; an approval may leave it out." }
   },
   required: ["owner", "repo", "number", "event"],
   additionalProperties: false
@@ -26058,7 +26058,7 @@ var PR_MERGE_INPUT = {
       description: "How GitHub merges the commits; merge by default."
     },
     title: { type: "string", title: "Commit title", maxLength: 256, description: "The merge commit's title, for a merge commit." },
-    message: { type: "string", title: "Commit message", maxLength: TEXT_MAX, description: "The merge commit's message, in at most 24,000 characters, for a merge commit." },
+    message: { type: "string", title: "Commit message", maxLength: TEXT_MAX, description: "The merge commit's message, in at most 18,000 characters, for a merge commit." },
     sha: {
       type: "string",
       title: "Head commit",
@@ -26088,7 +26088,7 @@ var PR_CREATE_INPUT = {
       pattern: "^[A-Za-z0-9._/@+-]{1,200}$",
       description: "The branch the change goes into, such as main, in this repository and never another fork."
     },
-    body: { type: "string", title: "Description", maxLength: TEXT_MAX, description: "The pull request's description, as Markdown, in at most 24,000 characters." },
+    body: { type: "string", title: "Description", maxLength: TEXT_MAX, description: "The pull request's description, as Markdown, in at most 18,000 characters." },
     draft: { type: "boolean", title: "Draft", description: "Open the pull request as a draft." }
   },
   required: ["owner", "repo", "title", "head", "base"],

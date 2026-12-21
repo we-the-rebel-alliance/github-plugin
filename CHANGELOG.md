@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.0.11 (2026-12-21)
 
 - **A notifications inbox source.** `notifications` reads the signed-in user's newest GitHub notifications as the
   contract's `inbox` snapshot, and `github.notifications` binds the same read to a dashboard: each item carries its id,
@@ -18,10 +18,13 @@
   its call from the plan's checked input rather than trusting the plan's path. A pull request's head may name another
   fork as `owner:branch`, a base may not carry a colon, a branch refuses a leading hyphen, and a label refuses a newline
   or another control character. Every sentence a person reads is at most 500 characters, and a body or a commit message
-  is at most 24,000 characters, so a preview of maximum-length input stays inside the register's 65,536-byte plan limit.
+  is at most 18,000 characters, so a preview of maximum-length input stays inside the register's 65,536-byte plan limit.
   The eight typed commits take only `{ planId }`, so they are declared `accounts: none`.
   `github.api` and `github.revoke` are unchanged.
 - **Every GitHub source states its category as `code`**, which the contract's conformance kit reads.
+- **The documented text ceiling matches the code.** The typed actions describe a body or a commit message as at most
+  18,000 characters, which is the limit the code enforces, rather than the 24,000 an earlier draft named. The
+  architecture note also states the 19,000-byte JSON cap that the checked input applies.
 
 ## 0.0.10 (2026-12-20)
 

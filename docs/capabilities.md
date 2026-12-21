@@ -251,7 +251,7 @@ a branch that is not one is refused before any request. A branch name refuses a 
 segment; a pull request's `head` may carry one `owner:` prefix for another fork, and its `base` may not carry a colon. A
 label refuses a newline or another control character, because GitHub shows each one on a line. Each sentence a person
 reads is at most 500 characters, and a long list of labels is cut in the sentence while the checked input keeps every
-label whole. A body or a commit message is at most 24,000 characters, so the plan, which carries the text twice, stays
+label whole. A body or a commit message is at most 18,000 characters, so the plan, which carries the text twice, stays
 inside the register's 65,536-byte plan limit. A typed action's commit rebuilds the call from the plan's checked
 input rather than trusting the plan's path, so nothing the plan carries reaches GitHub unchecked. A change emits
 `changed` for each source the action names in `appliesTo`; an action that can reach a pull request names `github.pulls`

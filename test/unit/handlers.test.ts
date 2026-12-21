@@ -15,7 +15,7 @@ test("status reports the plugin, the host, both aliases and a ready state", asyn
   const sent: Sent[] = []
   const answer = (await run(runtime, "status", {}, "work", sent)) as Record<string, unknown>
   assert.equal(answer["name"], "github")
-  assert.equal(answer["version"], "0.0.10")
+  assert.equal(answer["version"], "0.0.11")
   assert.deepEqual(answer["host"], { version: "2.6.4", range: ">=2.5.1 <2.7.0", tested: ["2.6.4", "2.5.1"] })
   assert.equal(answer["state"], "ready")
   assert.deepEqual(answer["unguardedAgents"], [])
