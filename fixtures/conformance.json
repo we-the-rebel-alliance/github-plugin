@@ -387,6 +387,145 @@
           "trust": "untrusted"
         }
       }
+    },
+    "github.pulls": {
+      "snapshot": {
+        "input": {
+          "kind": "pull_requests",
+          "account": "work",
+          "owner": "example",
+          "repo": "work",
+          "state": "all",
+          "limit": 50
+        },
+        "answer": {
+          "account": "work",
+          "data": {
+            "columns": [
+              {
+                "key": "kind",
+                "label": "Kind"
+              },
+              {
+                "key": "number",
+                "label": "Number"
+              },
+              {
+                "key": "title",
+                "label": "Title"
+              },
+              {
+                "key": "state",
+                "label": "State"
+              },
+              {
+                "key": "labels",
+                "label": "Labels"
+              },
+              {
+                "key": "closed_at",
+                "label": "Closed"
+              },
+              {
+                "key": "updated_at",
+                "label": "Updated"
+              },
+              {
+                "key": "url",
+                "label": "URL"
+              }
+            ],
+            "rows": [
+              {
+                "kind": "pull_request",
+                "number": 8,
+                "title": "Retry the webhook delivery",
+                "state": "merged",
+                "labels": null,
+                "closed_at": "2026-11-21T12:00:00Z",
+                "updated_at": "2026-11-21T12:00:00Z",
+                "url": "https://github.com/example/work/pull/8",
+                "author": "sam-work",
+                "assignees": "ana-work",
+                "comments": 0,
+                "created_at": "2026-11-21T12:00:00Z",
+                "merged_at": "2026-11-21T12:00:00Z",
+                "draft": false
+              }
+            ]
+          },
+          "asOf": "2026-11-25T09:00:00.000Z",
+          "trust": "untrusted"
+        }
+      },
+      "probe": {
+        "input": {
+          "source": "github",
+          "account": "work"
+        },
+        "answer": {
+          "source": "github",
+          "account": "work",
+          "owner": {
+            "id": "github:ana-work",
+            "label": "ana-work"
+          },
+          "trust": "untrusted"
+        }
+      }
+    },
+    "github.notifications": {
+      "snapshot": {
+        "input": {
+          "source": "github",
+          "account": "work",
+          "limit": 20
+        },
+        "answer": {
+          "account": "work",
+          "data": {
+            "unread": 1,
+            "items": [
+              {
+                "id": "101",
+                "title": "Design review",
+                "from": "example/work",
+                "at": "2026-11-23T08:00:00Z",
+                "url": "https://github.com/example/work",
+                "preview": "Discussion, mention",
+                "important": true
+              },
+              {
+                "id": "102",
+                "title": "Queue migration notes",
+                "from": "example/work",
+                "at": "2026-11-22T08:00:00Z",
+                "url": "https://github.com/example/work/issues/7",
+                "preview": "Issue, subscribed"
+              }
+            ],
+            "unit": "unread",
+            "label": "GitHub notifications"
+          },
+          "asOf": "2026-11-25T09:00:00.000Z",
+          "trust": "untrusted"
+        }
+      },
+      "probe": {
+        "input": {
+          "source": "github",
+          "account": "work"
+        },
+        "answer": {
+          "source": "github",
+          "account": "work",
+          "owner": {
+            "id": "github:ana-work",
+            "label": "ana-work"
+          },
+          "trust": "untrusted"
+        }
+      }
     }
   },
   "events": {
@@ -490,14 +629,376 @@
           }
         }
       }
+    },
+    {
+      "id": "github.comment",
+      "preview": {
+        "answer": {
+          "output": {
+            "action": "github.comment",
+            "account": "work",
+            "input": {
+              "owner": "example",
+              "repo": "work",
+              "number": 7,
+              "body": "The runbook is linked from the issue."
+            },
+            "call": {
+              "method": "POST",
+              "path": "/repos/example/work/issues/7/comments",
+              "body": {
+                "body": "The runbook is linked from the issue."
+              }
+            }
+          },
+          "changes": [
+            "Post one comment on example/work#7.",
+            "Everyone who can read example/work#7 sees the comment."
+          ],
+          "trust": "untrusted"
+        }
+      },
+      "commit": {
+        "answer": {
+          "trust": "untrusted",
+          "output": {
+            "ok": true,
+            "status": 201,
+            "data": {
+              "id": 5001,
+              "body": "The runbook is linked from the issue.",
+              "html_url": "https://github.com/example/work/issues/7#issuecomment-5001"
+            },
+            "truncated": false,
+            "url": "https://github.com/example/work/issues/7#issuecomment-5001"
+          }
+        }
+      }
+    },
+    {
+      "id": "github.issue-create",
+      "preview": {
+        "answer": {
+          "output": {
+            "action": "github.issue-create",
+            "account": "work",
+            "input": {
+              "owner": "example",
+              "repo": "work",
+              "title": "A test issue",
+              "body": "Opened by a test.",
+              "labels": [
+                "ops"
+              ]
+            },
+            "call": {
+              "method": "POST",
+              "path": "/repos/example/work/issues",
+              "body": {
+                "title": "A test issue",
+                "body": "Opened by a test.",
+                "labels": [
+                  "ops"
+                ]
+              }
+            }
+          },
+          "changes": [
+            "Open one issue in example/work.",
+            "Every watcher of example/work sees the new issue."
+          ],
+          "trust": "untrusted"
+        }
+      },
+      "commit": {
+        "answer": {
+          "trust": "untrusted",
+          "output": {
+            "ok": true,
+            "status": 201,
+            "data": {
+              "number": 9,
+              "title": "Created by a test"
+            },
+            "truncated": false
+          }
+        }
+      }
+    },
+    {
+      "id": "github.issue-update",
+      "preview": {
+        "answer": {
+          "output": {
+            "action": "github.issue-update",
+            "account": "work",
+            "input": {
+              "owner": "example",
+              "repo": "work",
+              "number": 7,
+              "state": "closed"
+            },
+            "call": {
+              "method": "PATCH",
+              "path": "/repos/example/work/issues/7",
+              "body": {
+                "state": "closed"
+              }
+            }
+          },
+          "changes": [
+            "Change the state (closed) on example/work#7.",
+            "Everyone who can read example/work#7 sees the change."
+          ],
+          "trust": "untrusted"
+        }
+      },
+      "commit": {
+        "answer": {
+          "trust": "untrusted",
+          "output": {
+            "ok": true,
+            "status": 200,
+            "data": {
+              "number": 7,
+              "title": "Queue migration notes",
+              "state": "closed",
+              "html_url": "https://github.com/example/work/issues/7"
+            },
+            "truncated": false,
+            "url": "https://github.com/example/work/issues/7"
+          }
+        }
+      }
+    },
+    {
+      "id": "github.pr-review",
+      "preview": {
+        "answer": {
+          "output": {
+            "action": "github.pr-review",
+            "account": "work",
+            "input": {
+              "owner": "example",
+              "repo": "work",
+              "number": 8,
+              "event": "APPROVE",
+              "body": "Reads well."
+            },
+            "call": {
+              "method": "POST",
+              "path": "/repos/example/work/pulls/8/reviews",
+              "body": {
+                "event": "APPROVE",
+                "body": "Reads well."
+              }
+            }
+          },
+          "changes": [
+            "Submit one approval on example/work#8.",
+            "The author and every reviewer of example/work#8 see the review."
+          ],
+          "trust": "untrusted"
+        }
+      },
+      "commit": {
+        "answer": {
+          "trust": "untrusted",
+          "output": {
+            "ok": true,
+            "status": 200,
+            "data": {
+              "id": 6001,
+              "state": "APPROVE",
+              "html_url": "https://github.com/example/work/pull/8#pullrequestreview-6001"
+            },
+            "truncated": false,
+            "url": "https://github.com/example/work/pull/8#pullrequestreview-6001"
+          }
+        }
+      }
+    },
+    {
+      "id": "github.pr-merge",
+      "preview": {
+        "answer": {
+          "output": {
+            "action": "github.pr-merge",
+            "account": "work",
+            "input": {
+              "owner": "example",
+              "repo": "work",
+              "number": 8,
+              "method": "squash"
+            },
+            "call": {
+              "method": "PUT",
+              "path": "/repos/example/work/pulls/8/merge",
+              "body": {
+                "merge_method": "squash"
+              }
+            }
+          },
+          "changes": [
+            "Merge example/work#8 with a squash merge.",
+            "A merge cannot be undone from this plugin."
+          ],
+          "trust": "untrusted"
+        }
+      },
+      "commit": {
+        "answer": {
+          "trust": "untrusted",
+          "output": {
+            "ok": true,
+            "status": 200,
+            "data": {
+              "sha": "4d5e6f7a8b9c",
+              "merged": true,
+              "message": "Pull Request successfully merged"
+            },
+            "truncated": false
+          }
+        }
+      }
+    },
+    {
+      "id": "github.pr-create",
+      "preview": {
+        "answer": {
+          "output": {
+            "action": "github.pr-create",
+            "account": "work",
+            "input": {
+              "owner": "example",
+              "repo": "work",
+              "title": "Retry the webhook delivery",
+              "head": "queue-retry",
+              "base": "main"
+            },
+            "call": {
+              "method": "POST",
+              "path": "/repos/example/work/pulls",
+              "body": {
+                "title": "Retry the webhook delivery",
+                "head": "queue-retry",
+                "base": "main"
+              }
+            }
+          },
+          "changes": [
+            "Open one pull request from queue-retry into main in example/work.",
+            "The repository's watchers and its reviewers see the new pull request."
+          ],
+          "trust": "untrusted"
+        }
+      },
+      "commit": {
+        "answer": {
+          "trust": "untrusted",
+          "output": {
+            "ok": true,
+            "status": 201,
+            "data": {
+              "number": 12,
+              "title": "Retry the webhook delivery",
+              "html_url": "https://github.com/example/work/pull/12"
+            },
+            "truncated": false,
+            "url": "https://github.com/example/work/pull/12"
+          }
+        }
+      }
+    },
+    {
+      "id": "github.label-add",
+      "preview": {
+        "answer": {
+          "output": {
+            "action": "github.label-add",
+            "account": "work",
+            "input": {
+              "owner": "example",
+              "repo": "work",
+              "number": 7,
+              "labels": [
+                "ops"
+              ]
+            },
+            "call": {
+              "method": "POST",
+              "path": "/repos/example/work/issues/7/labels",
+              "body": {
+                "labels": [
+                  "ops"
+                ]
+              }
+            }
+          },
+          "changes": [
+            "Add ops to example/work#7.",
+            "Everyone who can read example/work#7 sees the labels."
+          ],
+          "trust": "untrusted"
+        }
+      },
+      "commit": {
+        "answer": {
+          "trust": "untrusted",
+          "output": {
+            "ok": true,
+            "status": 200,
+            "data": {
+              "number": 7,
+              "labels": [
+                "ops"
+              ]
+            },
+            "truncated": false
+          }
+        }
+      }
+    },
+    {
+      "id": "github.notification-read",
+      "preview": {
+        "answer": {
+          "output": {
+            "action": "github.notification-read",
+            "account": "work",
+            "input": {
+              "threadId": "101"
+            },
+            "call": {
+              "method": "PATCH",
+              "path": "/notifications/threads/101"
+            }
+          },
+          "changes": [
+            "Mark notification 101 read.",
+            "This changes the signed-in user's own inbox only."
+          ],
+          "trust": "untrusted"
+        }
+      },
+      "commit": {
+        "answer": {
+          "trust": "untrusted",
+          "output": {
+            "ok": true,
+            "status": 205,
+            "truncated": false
+          }
+        }
+      }
     }
   ],
   "grants": {
-    "publicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAerA/ExjRfwB3HHuNU/JD+1tP0FRrJCNVqEco84zQer8=\n-----END PUBLIC KEY-----\n",
+    "publicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAlICCzF0V5XV1Zy5ekAMr1dn7OYJsCynB6JBblrzQh0A=\n-----END PUBLIC KEY-----\n",
     "cases": [
       {
         "name": "valid",
-        "token": "eyJhbGciOiJFZDI1NTE5Iiwia2lkIjoiaG9zdF8yMDI2XzEyIiwidHlwIjoicGx1Z2luLWNvbnRyYWN0LWFjdCtqd3QifQ.eyJhdWQiOiJAd2UtdGhlLXJlYmVsLWFsbGlhbmNlL2dpdGh1Yi1wbHVnaW4iLCJjb25zdW1lciI6ImNvbnN1bWVyOmdpdGh1YiIsImNhcGFiaWxpdHkiOiJjb21taXRfYXBpIiwiYWNjb3VudCI6IndvcmsiLCJzY29wZSI6e30sImFjdCI6ImdpdGh1Yi5hcGkiLCJkaWdlc3QiOiJzaGEyNTY6MjQ3ODhkNTA5Y2M3YmNiZDI3YWQ5Mzc3ZDQxOGYzZTY1YTBhZGUxZDBmYWRmYzM3NmQ2OTYwNzcxN2Q0MDI5YiIsIm1hbmlmZXN0Ijoic2hhMjU2OmFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWEiLCJpYXQiOjE3OTk5OTk5OTUsImV4cCI6MTgwMDAwMDA1NSwianRpIjoiZ2l0aHViX3ZhbGlkXzEiLCJjZm0iOnRydWV9.U8ognFG7xj_E7pfHdaunzeULm_anfUCSdZfN5kgnKepzXWgkSVcuHqVzf5gImZXok7_XXV7fs5rwhaBDEIfOBw",
+        "token": "eyJhbGciOiJFZDI1NTE5Iiwia2lkIjoiaG9zdF8yMDI2XzEyIiwidHlwIjoicGx1Z2luLWNvbnRyYWN0LWFjdCtqd3QifQ.eyJhdWQiOiJAd2UtdGhlLXJlYmVsLWFsbGlhbmNlL2dpdGh1Yi1wbHVnaW4iLCJjb25zdW1lciI6ImNvbnN1bWVyOmdpdGh1YiIsImNhcGFiaWxpdHkiOiJjb21taXRfYXBpIiwiYWNjb3VudCI6IndvcmsiLCJzY29wZSI6e30sImFjdCI6ImdpdGh1Yi5hcGkiLCJkaWdlc3QiOiJzaGEyNTY6MjQ3ODhkNTA5Y2M3YmNiZDI3YWQ5Mzc3ZDQxOGYzZTY1YTBhZGUxZDBmYWRmYzM3NmQ2OTYwNzcxN2Q0MDI5YiIsIm1hbmlmZXN0Ijoic2hhMjU2OmFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWEiLCJpYXQiOjE3OTk5OTk5OTUsImV4cCI6MTgwMDAwMDA1NSwianRpIjoiZ2l0aHViX3ZhbGlkXzEiLCJjZm0iOnRydWV9.k0WNzrzZY5N8XFLJR1dWxk1oMHHkikcCDrVS0hwWzSnixJ4AA8QkRzwXgNZz2X8DRerllcBiAt3R__KdXVclAg",
         "input": {
           "method": "POST",
           "path": "/repos/example/work/issues",
@@ -527,7 +1028,7 @@
       },
       {
         "name": "wrong audience",
-        "token": "eyJhbGciOiJFZDI1NTE5Iiwia2lkIjoiaG9zdF8yMDI2XzEyIiwidHlwIjoicGx1Z2luLWNvbnRyYWN0LWFjdCtqd3QifQ.eyJhdWQiOiJAd2UtdGhlLXJlYmVsLWFsbGlhbmNlL290aGVyLXBsdWdpbiIsImNvbnN1bWVyIjoiY29uc3VtZXI6Z2l0aHViIiwiY2FwYWJpbGl0eSI6ImNvbW1pdF9hcGkiLCJhY2NvdW50Ijoid29yayIsInNjb3BlIjp7fSwiYWN0IjoiZ2l0aHViLmFwaSIsImRpZ2VzdCI6InNoYTI1NjoyNDc4OGQ1MDljYzdiY2JkMjdhZDkzNzdkNDE4ZjNlNjVhMGFkZTFkMGZhZGZjMzc2ZDY5NjA3NzE3ZDQwMjliIiwibWFuaWZlc3QiOiJzaGEyNTY6YWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYSIsImlhdCI6MTc5OTk5OTk5NSwiZXhwIjoxODAwMDAwMDU1LCJqdGkiOiJnaXRodWJfd3JvbmdfYXVkXzEiLCJjZm0iOnRydWV9.MDFHurPElWvYz2VX2-rO8euHzNFD2aHn-0epcrh8qm3cICVk8GkWYkd9H2l4LjjfWrN55OGwq_A3dy1Ok_zAAw",
+        "token": "eyJhbGciOiJFZDI1NTE5Iiwia2lkIjoiaG9zdF8yMDI2XzEyIiwidHlwIjoicGx1Z2luLWNvbnRyYWN0LWFjdCtqd3QifQ.eyJhdWQiOiJAd2UtdGhlLXJlYmVsLWFsbGlhbmNlL290aGVyLXBsdWdpbiIsImNvbnN1bWVyIjoiY29uc3VtZXI6Z2l0aHViIiwiY2FwYWJpbGl0eSI6ImNvbW1pdF9hcGkiLCJhY2NvdW50Ijoid29yayIsInNjb3BlIjp7fSwiYWN0IjoiZ2l0aHViLmFwaSIsImRpZ2VzdCI6InNoYTI1NjoyNDc4OGQ1MDljYzdiY2JkMjdhZDkzNzdkNDE4ZjNlNjVhMGFkZTFkMGZhZGZjMzc2ZDY5NjA3NzE3ZDQwMjliIiwibWFuaWZlc3QiOiJzaGEyNTY6YWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYSIsImlhdCI6MTc5OTk5OTk5NSwiZXhwIjoxODAwMDAwMDU1LCJqdGkiOiJnaXRodWJfd3JvbmdfYXVkXzEiLCJjZm0iOnRydWV9.nnVAAVvg0drTSSuRWJh62ZNDxkF1XEtyCM1eklT4SWtySVmtpEte-bjWhg4CjL-CUaDPb2E4tWNoB-lCcyHKCg",
         "input": {
           "method": "POST",
           "path": "/repos/example/work/issues",
@@ -558,7 +1059,7 @@
       },
       {
         "name": "replayed",
-        "token": "eyJhbGciOiJFZDI1NTE5Iiwia2lkIjoiaG9zdF8yMDI2XzEyIiwidHlwIjoicGx1Z2luLWNvbnRyYWN0LWFjdCtqd3QifQ.eyJhdWQiOiJAd2UtdGhlLXJlYmVsLWFsbGlhbmNlL2dpdGh1Yi1wbHVnaW4iLCJjb25zdW1lciI6ImNvbnN1bWVyOmdpdGh1YiIsImNhcGFiaWxpdHkiOiJjb21taXRfYXBpIiwiYWNjb3VudCI6IndvcmsiLCJzY29wZSI6e30sImFjdCI6ImdpdGh1Yi5hcGkiLCJkaWdlc3QiOiJzaGEyNTY6MjQ3ODhkNTA5Y2M3YmNiZDI3YWQ5Mzc3ZDQxOGYzZTY1YTBhZGUxZDBmYWRmYzM3NmQ2OTYwNzcxN2Q0MDI5YiIsIm1hbmlmZXN0Ijoic2hhMjU2OmFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWEiLCJpYXQiOjE3OTk5OTk5OTUsImV4cCI6MTgwMDAwMDA1NSwianRpIjoiZ2l0aHViX3ZhbGlkXzEiLCJjZm0iOnRydWV9.U8ognFG7xj_E7pfHdaunzeULm_anfUCSdZfN5kgnKepzXWgkSVcuHqVzf5gImZXok7_XXV7fs5rwhaBDEIfOBw",
+        "token": "eyJhbGciOiJFZDI1NTE5Iiwia2lkIjoiaG9zdF8yMDI2XzEyIiwidHlwIjoicGx1Z2luLWNvbnRyYWN0LWFjdCtqd3QifQ.eyJhdWQiOiJAd2UtdGhlLXJlYmVsLWFsbGlhbmNlL2dpdGh1Yi1wbHVnaW4iLCJjb25zdW1lciI6ImNvbnN1bWVyOmdpdGh1YiIsImNhcGFiaWxpdHkiOiJjb21taXRfYXBpIiwiYWNjb3VudCI6IndvcmsiLCJzY29wZSI6e30sImFjdCI6ImdpdGh1Yi5hcGkiLCJkaWdlc3QiOiJzaGEyNTY6MjQ3ODhkNTA5Y2M3YmNiZDI3YWQ5Mzc3ZDQxOGYzZTY1YTBhZGUxZDBmYWRmYzM3NmQ2OTYwNzcxN2Q0MDI5YiIsIm1hbmlmZXN0Ijoic2hhMjU2OmFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWEiLCJpYXQiOjE3OTk5OTk5OTUsImV4cCI6MTgwMDAwMDA1NSwianRpIjoiZ2l0aHViX3ZhbGlkXzEiLCJjZm0iOnRydWV9.k0WNzrzZY5N8XFLJR1dWxk1oMHHkikcCDrVS0hwWzSnixJ4AA8QkRzwXgNZz2X8DRerllcBiAt3R__KdXVclAg",
         "input": {
           "method": "POST",
           "path": "/repos/example/work/issues",
@@ -591,7 +1092,7 @@
       },
       {
         "name": "expired",
-        "token": "eyJhbGciOiJFZDI1NTE5Iiwia2lkIjoiaG9zdF8yMDI2XzEyIiwidHlwIjoicGx1Z2luLWNvbnRyYWN0LWFjdCtqd3QifQ.eyJhdWQiOiJAd2UtdGhlLXJlYmVsLWFsbGlhbmNlL2dpdGh1Yi1wbHVnaW4iLCJjb25zdW1lciI6ImNvbnN1bWVyOmdpdGh1YiIsImNhcGFiaWxpdHkiOiJjb21taXRfYXBpIiwiYWNjb3VudCI6IndvcmsiLCJzY29wZSI6e30sImFjdCI6ImdpdGh1Yi5hcGkiLCJkaWdlc3QiOiJzaGEyNTY6MjQ3ODhkNTA5Y2M3YmNiZDI3YWQ5Mzc3ZDQxOGYzZTY1YTBhZGUxZDBmYWRmYzM3NmQ2OTYwNzcxN2Q0MDI5YiIsIm1hbmlmZXN0Ijoic2hhMjU2OmFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWEiLCJpYXQiOjE3OTk5OTkwMDAsImV4cCI6MTc5OTk5OTA2MCwianRpIjoiZ2l0aHViX2V4cGlyZWRfMSIsImNmbSI6dHJ1ZX0.HB_xkBEbe9ApNR77bF0dMOi3wAr-RvoIgrG9IJO-zvD3cVVLnN8txjoNM_2K1zFqT9zG4IxatxvIVHZT7IV3AQ",
+        "token": "eyJhbGciOiJFZDI1NTE5Iiwia2lkIjoiaG9zdF8yMDI2XzEyIiwidHlwIjoicGx1Z2luLWNvbnRyYWN0LWFjdCtqd3QifQ.eyJhdWQiOiJAd2UtdGhlLXJlYmVsLWFsbGlhbmNlL2dpdGh1Yi1wbHVnaW4iLCJjb25zdW1lciI6ImNvbnN1bWVyOmdpdGh1YiIsImNhcGFiaWxpdHkiOiJjb21taXRfYXBpIiwiYWNjb3VudCI6IndvcmsiLCJzY29wZSI6e30sImFjdCI6ImdpdGh1Yi5hcGkiLCJkaWdlc3QiOiJzaGEyNTY6MjQ3ODhkNTA5Y2M3YmNiZDI3YWQ5Mzc3ZDQxOGYzZTY1YTBhZGUxZDBmYWRmYzM3NmQ2OTYwNzcxN2Q0MDI5YiIsIm1hbmlmZXN0Ijoic2hhMjU2OmFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWEiLCJpYXQiOjE3OTk5OTkwMDAsImV4cCI6MTc5OTk5OTA2MCwianRpIjoiZ2l0aHViX2V4cGlyZWRfMSIsImNmbSI6dHJ1ZX0.Cej6VnAJQ2gbHRcj4q4o_MfmszBaVypG5knnCxSzU6NG6dF_dDEcRwmc1Y28UooglXl4Yptk_Ap74CpqqkjqBA",
         "input": {
           "method": "POST",
           "path": "/repos/example/work/issues",
@@ -622,7 +1123,7 @@
       },
       {
         "name": "digest mismatch",
-        "token": "eyJhbGciOiJFZDI1NTE5Iiwia2lkIjoiaG9zdF8yMDI2XzEyIiwidHlwIjoicGx1Z2luLWNvbnRyYWN0LWFjdCtqd3QifQ.eyJhdWQiOiJAd2UtdGhlLXJlYmVsLWFsbGlhbmNlL2dpdGh1Yi1wbHVnaW4iLCJjb25zdW1lciI6ImNvbnN1bWVyOmdpdGh1YiIsImNhcGFiaWxpdHkiOiJjb21taXRfYXBpIiwiYWNjb3VudCI6IndvcmsiLCJzY29wZSI6e30sImFjdCI6ImdpdGh1Yi5hcGkiLCJkaWdlc3QiOiJzaGEyNTY6YjYyMzI1ZDJiMWE0OTY2MjBjODBkN2YyYjZlODMyYTBjYWNjYmJkNjI1N2M3OGZiZGNmNDZiZDk3YWZkMzk5OSIsIm1hbmlmZXN0Ijoic2hhMjU2OmFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWEiLCJpYXQiOjE3OTk5OTk5OTUsImV4cCI6MTgwMDAwMDA1NSwianRpIjoiZ2l0aHViX2RpZ2VzdF8xIiwiY2ZtIjp0cnVlfQ.VTVn0mub96sTxNxpDZkNvNkSXCxyf_vT-hO4v9G5cRxmcEdYJaNvY_mGay-EkVgZ1nBge35s1b4mlMJji-UTBw",
+        "token": "eyJhbGciOiJFZDI1NTE5Iiwia2lkIjoiaG9zdF8yMDI2XzEyIiwidHlwIjoicGx1Z2luLWNvbnRyYWN0LWFjdCtqd3QifQ.eyJhdWQiOiJAd2UtdGhlLXJlYmVsLWFsbGlhbmNlL2dpdGh1Yi1wbHVnaW4iLCJjb25zdW1lciI6ImNvbnN1bWVyOmdpdGh1YiIsImNhcGFiaWxpdHkiOiJjb21taXRfYXBpIiwiYWNjb3VudCI6IndvcmsiLCJzY29wZSI6e30sImFjdCI6ImdpdGh1Yi5hcGkiLCJkaWdlc3QiOiJzaGEyNTY6YjYyMzI1ZDJiMWE0OTY2MjBjODBkN2YyYjZlODMyYTBjYWNjYmJkNjI1N2M3OGZiZGNmNDZiZDk3YWZkMzk5OSIsIm1hbmlmZXN0Ijoic2hhMjU2OmFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWEiLCJpYXQiOjE3OTk5OTk5OTUsImV4cCI6MTgwMDAwMDA1NSwianRpIjoiZ2l0aHViX2RpZ2VzdF8xIiwiY2ZtIjp0cnVlfQ.tMI3B33gtxuEtnPQk6mqxNfzcbbiukxUJVVxSvHZn4kSQeMPHgzOoI71jbCdogMVqFmWtYOinD_qtrYP4lOJCQ",
         "input": {
           "method": "POST",
           "path": "/repos/example/work/issues",
@@ -666,7 +1167,59 @@
           "title": "A test issue"
         }
       },
-      "plan_revoke": {}
+      "plan_revoke": {},
+      "plan_comment": {
+        "owner": "example",
+        "repo": "work",
+        "number": 7,
+        "body": "The runbook is linked from the issue."
+      },
+      "plan_issue_create": {
+        "owner": "example",
+        "repo": "work",
+        "title": "A test issue",
+        "body": "Opened by a test.",
+        "labels": [
+          "ops"
+        ]
+      },
+      "plan_issue_update": {
+        "owner": "example",
+        "repo": "work",
+        "number": 7,
+        "state": "closed"
+      },
+      "plan_pr_review": {
+        "owner": "example",
+        "repo": "work",
+        "number": 8,
+        "event": "APPROVE",
+        "body": "Reads well."
+      },
+      "plan_pr_merge": {
+        "owner": "example",
+        "repo": "work",
+        "number": 8,
+        "method": "squash"
+      },
+      "plan_pr_create": {
+        "owner": "example",
+        "repo": "work",
+        "title": "Retry the webhook delivery",
+        "head": "queue-retry",
+        "base": "main"
+      },
+      "plan_label_add": {
+        "owner": "example",
+        "repo": "work",
+        "number": 7,
+        "labels": [
+          "ops"
+        ]
+      },
+      "plan_notification_read": {
+        "threadId": "101"
+      }
     }
   }
 }

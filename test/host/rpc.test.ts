@@ -115,3 +115,44 @@ test("the real 2.5.1 host answers the issues table over RPC", async () => {
     await world.close()
   }
 })
+
+test("the real 2.5.1 host answers the notifications inbox over RPC", async () => {
+  const world = await hostWithFakeGitHub()
+  try {
+    const { sessionID } = await signedIn(world.host, world.project)
+    const answer = await world.host.rpc.call({
+      rpcID: "github",
+      method: "notifications",
+      input: { sessionID, input: { source: "github", limit: 20 } },
+      location: { directory: world.project },
+    })
+    const snapshot = answer.output as { account: string; data: { items: readonly { id: string; important?: boolean }[] }; trust: string }
+    assert.equal(snapshot.account, "default")
+    assert.equal(snapshot.trust, "untrusted")
+    assert.deepEqual(snapshot.data.items.map((item) => item.id), ["101", "102"])
+    assert.equal(snapshot.data.items[0]?.important, true)
+  } finally {
+    await world.close()
+  }
+})
+
+test("the real 2.5.1 host answers a typed action's preview over RPC", async () => {
+  const world = await hostWithFakeGitHub()
+  try {
+    const { sessionID } = await signedIn(world.host, world.project)
+    const preview = await world.host.rpc.call({
+      rpcID: "github",
+      method: "plan_comment",
+      input: { sessionID, input: { owner: "example", repo: "work", number: 7, body: "The runbook is linked from the issue." } },
+      location: { directory: world.project },
+    })
+    const plan = preview.output as { planId: string; method: string; changes: readonly string[]; output: { call: { path: string } } }
+    assert.equal(plan.method, "commit_comment")
+    assert.ok(plan.planId.length > 0)
+    assert.ok(plan.changes.length > 0)
+    // The preview names the one request the commit sends, and it wrote nothing.
+    assert.equal(plan.output.call.path, "/repos/example/work/issues/7/comments")
+  } finally {
+    await world.close()
+  }
+})

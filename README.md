@@ -83,9 +83,15 @@ Show only the scopes the current connection requests, then the scopes the provid
 - **An activity feed with a cursor.** `events_list` merges issues, pull requests, commits and notifications, oldest
   first, per account.
 - **An issues snapshot for dashboards.** `issues` lists a repository's issues and pull requests as one `table` with
-  one level of structured data, read through the `github.issues` source.
-- **Untrusted by default.** Every page, probe and `api` answer carries `trust: "untrusted"`, and GitHub's text never
-  becomes an instruction or a status line.
+  one level of structured data, read through the `github.issues` source, and `github.pulls` binds the same table to pull
+  requests alone.
+- **An inbox snapshot for dashboards.** `notifications` reads the newest GitHub notifications as one `inbox`, read
+  through the `github.notifications` source, with unread threads marked.
+- **Ten actions, plan then commit.** Each write previews what it changes and who it reaches, then commits under a
+  host-signed grant: `api` for any call, and typed actions for a comment, an issue, a review, a merge, a pull request,
+  a label or a notification.
+- **Untrusted by default.** Every page, snapshot, probe and action answer carries `trust: "untrusted"`, and GitHub's
+  text never becomes an instruction or a status line.
 - **Nothing stored.** OpenCode holds the credentials; the plugin writes no token to disk and logs none.
 - **A tested host.** The plugin runs on OpenCode 2.6.4, and a release outside `>=2.5.1 <2.7.0` is refused with
   `HOST_UNTESTED`.
@@ -153,6 +159,7 @@ The plugin's contract surface, generated from `package.json`.
 | `api` | admin | optional | `rest.read`, `rest.write`, `graphql.query`, `graphql.mutation`, `download`, `upload` |
 | `events_list` | read | optional | `search.issues`, `search.commits`, `notifications.list` |
 | `issues` | read | optional | `issues.list`, `pull_requests.list` |
+| `notifications` | read | optional | `notifications.list` |
 | `probe` | read | optional | `users.get` |
 | `status` | read | none | none |
 | `accounts_list` | read | none | `users.get` |
@@ -258,6 +265,22 @@ The plugin's contract surface, generated from `package.json`.
 | `mcp:update_pull_request_branch` | write | optional | `update_pull_request_branch` |
 | `plan_api` | read | optional | `actions.plan` |
 | `commit_api` | admin | optional | `actions.commit` |
+| `plan_comment` | read | optional | `actions.plan` |
+| `commit_comment` | send | optional | `actions.commit` |
+| `plan_issue_create` | read | optional | `actions.plan` |
+| `commit_issue_create` | write | optional | `actions.commit` |
+| `plan_issue_update` | read | optional | `actions.plan` |
+| `commit_issue_update` | write | optional | `actions.commit` |
+| `plan_pr_review` | read | optional | `actions.plan` |
+| `commit_pr_review` | send | optional | `actions.commit` |
+| `plan_pr_merge` | read | optional | `actions.plan` |
+| `commit_pr_merge` | write | optional | `actions.commit` |
+| `plan_pr_create` | read | optional | `actions.plan` |
+| `commit_pr_create` | write | optional | `actions.commit` |
+| `plan_label_add` | read | optional | `actions.plan` |
+| `commit_label_add` | write | optional | `actions.commit` |
+| `plan_notification_read` | read | optional | `actions.plan` |
+| `commit_notification_read` | write | optional | `actions.commit` |
 
 ### Sources
 
@@ -265,6 +288,8 @@ The plugin's contract surface, generated from `package.json`.
 |---|---|---|---|---|
 | `github.activity` | events | `event` | `events_list` | free |
 | `github.issues` | snapshot | `table` | `issues` | free |
+| `github.pulls` | snapshot | `table` | `issues` | free |
+| `github.notifications` | snapshot | `inbox` | `notifications` | free |
 
 ### Actions
 
@@ -272,6 +297,14 @@ The plugin's contract surface, generated from `package.json`.
 |---|---|---|---|
 | `github.api` | irreversible | `plan_api` | `commit_api` |
 | `github.revoke` | local | `plan_revoke` | `commit_revoke` |
+| `github.comment` | notify | `plan_comment` | `commit_comment` |
+| `github.issue-create` | notify | `plan_issue_create` | `commit_issue_create` |
+| `github.issue-update` | notify | `plan_issue_update` | `commit_issue_update` |
+| `github.pr-review` | notify | `plan_pr_review` | `commit_pr_review` |
+| `github.pr-merge` | irreversible | `plan_pr_merge` | `commit_pr_merge` |
+| `github.pr-create` | notify | `plan_pr_create` | `commit_pr_create` |
+| `github.label-add` | local | `plan_label_add` | `commit_label_add` |
+| `github.notification-read` | local | `plan_notification_read` | `commit_notification_read` |
 
 ### Bus events
 

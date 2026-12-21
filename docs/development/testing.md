@@ -23,10 +23,12 @@ runs every test with Node 24's own test runner.
 | `test/unit/options.test.ts` | the options' defaults and the `OPTIONS_INVALID` refusals |
 | `test/unit/accounts.test.ts` | one MCP server per github.com alias, the Enterprise integration and the credential states |
 | `test/unit/permissions.test.ts` | `api` asks at every level where it runs and is off at read-only, while a pass-through MCP read still runs |
-| `test/unit/grant.test.ts` | the production setup wires the grant verifier, `act()` previews and commits `github.api`, and invalid, expired, replayed, wrong-manifest and wrong-account grants fail |
-| `test/unit/manifest.test.ts` | the package name, the 105 methods, the classes and the sources |
+| `test/unit/grant.test.ts` | the production setup wires the grant verifier, `act()` previews and commits every action, and invalid, expired, replayed, wrong-manifest, wrong-action and wrong-account grants fail |
+| `test/unit/manifest.test.ts` | the package name, the 125 methods, the classes, the sources and the action declarations |
 | `test/unit/provider.test.ts` | the REST and GraphQL mapping, the page and cursor, the issues table, probe and the failure codes |
 | `test/unit/handlers.test.ts` | every handler, with the `changed`, `status` and `account` nudges |
+| `test/unit/notifications.test.ts` | the inbox snapshot, its unread count and its answer through the consumer's check |
+| `test/unit/typed-actions.test.ts` | every typed action: a pure preview, a commit once, path injection refused, and the account and action a plan belongs to |
 | `test/unit/skills.test.ts` | `readSkills` and `registerSkills`: the shipped set, a folded description, the refusals and the transform |
 | `test/unit/account-telemetry.test.ts` | a status that changes an alias writes its one account event, and a repeated status writes none |
 | `test/unit/notice.test.ts` | every package the bundle inlines carries its verbatim licence in `NOTICE` |
@@ -36,7 +38,7 @@ runs every test with Node 24's own test runner.
 | `test/conformance/fixture.test.ts` | the recorded conformance answers, replayed so a changed answer fails the test |
 | `test/host/host.test.ts` | the tested range and the clean `HOST_UNTESTED` refusal |
 | `test/host/mcp.test.ts` | the real 2.5.1 host registers one MCP server per github.com alias, with GitHub's hosted URL |
-| `test/host/rpc.test.ts` | a signed-in `events_list` page and issues table answer over the real 2.5.1 host RPC |
+| `test/host/rpc.test.ts` | a signed-in `events_list` page, issues table, notifications inbox and typed-action preview answer over the real 2.5.1 host RPC |
 | `test/host/skills.test.ts` | the real 2.5.1 host registers every skill and its YAML description |
 
 ## The conformance fixture

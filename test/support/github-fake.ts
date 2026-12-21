@@ -56,7 +56,8 @@ interface RawNotification {
   readonly id: string
   readonly updated_at: string
   readonly reason: string
-  readonly subject: { readonly type: string; readonly title: string }
+  readonly unread?: boolean
+  readonly subject: { readonly type: string; readonly title: string; readonly url?: string }
   readonly repository: { readonly full_name: string; readonly html_url: string }
 }
 
@@ -114,7 +115,15 @@ const WORK: AccountData = {
       id: "101",
       updated_at: "2026-11-23T08:00:00Z",
       reason: "mention",
+      unread: true,
       subject: { type: "Discussion", title: "Design review" },
+      repository: { full_name: "example/work", html_url: "https://github.com/example/work" },
+    },
+    {
+      id: "102",
+      updated_at: "2026-11-22T08:00:00Z",
+      reason: "subscribed",
+      subject: { type: "Issue", title: "Queue migration notes", url: "https://api.github.com/repos/example/work/issues/7" },
       repository: { full_name: "example/work", html_url: "https://github.com/example/work" },
     },
   ],
@@ -360,6 +369,12 @@ export function createFakeGitHub(options: FakeOptions = {}): FakeGitHub {
         .sort((left, right) => right.updated_at.localeCompare(left.updated_at))
       return json(pageOf(notifications, url).items)
     }
+    const threadRead = /^\/notifications\/threads\/([0-9]{1,20})$/.exec(pathname)
+    if (threadRead !== null && method === "PATCH") {
+      const held = account.notifications.find((notification) => notification.id === threadRead[1])
+      if (held === undefined) return json({ message: "Not Found" }, 404)
+      return new Response(null, { status: 205 })
+    }
     if (pathname === "/repos/example/work" && method === "GET") return json({ full_name: "example/work", default_branch: "main" })
     if (pathname === "/repos/example/work/issues" && method === "GET") {
       const perPage = number(url.searchParams.get("per_page"), 30)
@@ -370,6 +385,36 @@ export function createFakeGitHub(options: FakeOptions = {}): FakeGitHub {
     }
     if (pathname === "/repos/example/work/issues" && method === "POST") {
       return json({ number: 9, title: "Created by a test" }, 201)
+    }
+    const issuePath = /^\/repos\/example\/work\/issues\/([0-9]{1,10})(?:\/(comments|labels))?$/.exec(pathname)
+    if (issuePath !== null) {
+      const number = Number.parseInt(issuePath[1]!, 10)
+      const kind = issuePath[2]
+      const body = JSON.parse(String(init.body ?? "{}")) as Record<string, unknown>
+      if (kind === "comments" && method === "POST") {
+        return json({ id: 5001, body: body["body"], html_url: `https://github.com/example/work/issues/${number}#issuecomment-5001` }, 201)
+      }
+      if (kind === "labels" && method === "POST") {
+        return json({ number, labels: body["labels"] ?? [] }, 200)
+      }
+      if (kind === undefined && method === "PATCH") {
+        return json({ number, title: body["title"] ?? "Queue migration notes", state: body["state"] ?? "open", html_url: `https://github.com/example/work/issues/${number}` }, 200)
+      }
+    }
+    const pullPath = /^\/repos\/example\/work\/pulls\/([0-9]{1,10})\/(reviews|merge)$/.exec(pathname)
+    if (pullPath !== null) {
+      const number = Number.parseInt(pullPath[1]!, 10)
+      const body = JSON.parse(String(init.body ?? "{}")) as Record<string, unknown>
+      if (pullPath[2] === "reviews" && method === "POST") {
+        return json({ id: 6001, state: body["event"], html_url: `https://github.com/example/work/pull/${number}#pullrequestreview-6001` }, 200)
+      }
+      if (pullPath[2] === "merge" && method === "PUT") {
+        return json({ sha: "4d5e6f7a8b9c", merged: true, message: "Pull Request successfully merged" }, 200)
+      }
+    }
+    if (pathname === "/repos/example/work/pulls" && method === "POST") {
+      const body = JSON.parse(String(init.body ?? "{}")) as Record<string, unknown>
+      return json({ number: 12, title: body["title"], html_url: "https://github.com/example/work/pull/12" }, 201)
     }
     if (pathname === "/repos/example/work/releases/assets/1" && method === "GET") {
       return new Response("fixture bytes", { status: 200, headers: { "content-type": "application/octet-stream" } })

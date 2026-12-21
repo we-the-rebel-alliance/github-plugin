@@ -10,6 +10,7 @@ import { accountsListHandler } from "./accounts-list.ts"
 import { apiHandler } from "./api.ts"
 import { eventsListHandler } from "./events-list.ts"
 import { issuesHandler } from "./issues.ts"
+import { notificationsHandler } from "./notifications.ts"
 import { probeHandler } from "./probe.ts"
 import { statusHandler } from "./status.ts"
 import type { HandlerRuntime } from "./shared.ts"
@@ -24,6 +25,7 @@ export function handlersFor(runtime: HandlerRuntime): HandlerTable {
     probe: probeHandler(runtime),
     events_list: eventsListHandler(runtime),
     issues: issuesHandler(runtime),
+    notifications: notificationsHandler(runtime),
     api: apiHandler(runtime),
     ...actionHandlers(runtime),
   }

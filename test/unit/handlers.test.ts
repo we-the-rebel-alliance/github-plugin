@@ -275,3 +275,20 @@ test("accounts_list and github.revoke keep aliases isolated", async () => {
   )
   assert.equal((await fullRuntime.accounts.read("personal")).login, "ana-personal")
 })
+
+test("notifications answers the inbox snapshot for the alias, and refuses a bad input", async () => {
+  const runtime = runtimeFor()
+  const sent: Sent[] = []
+  const answer = (await run(runtime, "notifications", { source: "github" }, "work", sent)) as Record<string, unknown>
+  assert.equal(answer["account"], "work")
+  assert.equal(answer["trust"], "untrusted")
+  const data = answer["data"] as { items: { id: string }[]; label?: string }
+  assert.equal(data.label, "GitHub notifications")
+  assert.deepEqual(data.items.map((item) => item.id), ["101", "102"])
+  // A read nudges nothing.
+  assert.deepEqual(sent, [])
+  await assert.rejects(
+    () => run(runtime, "notifications", { source: "other" }),
+    (error: unknown) => error instanceof SourceError && error.code === "SOURCE_UNKNOWN",
+  )
+})

@@ -10,6 +10,7 @@ Every method, source, action and bus event the manifest declares.
 | `api` | admin | optional | `rest.read`, `rest.write`, `graphql.query`, `graphql.mutation`, `download`, `upload` |
 | `events_list` | read | optional | `search.issues`, `search.commits`, `notifications.list` |
 | `issues` | read | optional | `issues.list`, `pull_requests.list` |
+| `notifications` | read | optional | `notifications.list` |
 | `probe` | read | optional | `users.get` |
 | `status` | read | none | none |
 | `accounts_list` | read | none | `users.get` |
@@ -115,6 +116,22 @@ Every method, source, action and bus event the manifest declares.
 | `mcp:update_pull_request_branch` | write | optional | `update_pull_request_branch` |
 | `plan_api` | read | optional | `actions.plan` |
 | `commit_api` | admin | optional | `actions.commit` |
+| `plan_comment` | read | optional | `actions.plan` |
+| `commit_comment` | send | optional | `actions.commit` |
+| `plan_issue_create` | read | optional | `actions.plan` |
+| `commit_issue_create` | write | optional | `actions.commit` |
+| `plan_issue_update` | read | optional | `actions.plan` |
+| `commit_issue_update` | write | optional | `actions.commit` |
+| `plan_pr_review` | read | optional | `actions.plan` |
+| `commit_pr_review` | send | optional | `actions.commit` |
+| `plan_pr_merge` | read | optional | `actions.plan` |
+| `commit_pr_merge` | write | optional | `actions.commit` |
+| `plan_pr_create` | read | optional | `actions.plan` |
+| `commit_pr_create` | write | optional | `actions.commit` |
+| `plan_label_add` | read | optional | `actions.plan` |
+| `commit_label_add` | write | optional | `actions.commit` |
+| `plan_notification_read` | read | optional | `actions.plan` |
+| `commit_notification_read` | write | optional | `actions.commit` |
 
 ### Sources
 
@@ -122,6 +139,8 @@ Every method, source, action and bus event the manifest declares.
 |---|---|---|---|---|
 | `github.activity` | events | `event` | `events_list` | free |
 | `github.issues` | snapshot | `table` | `issues` | free |
+| `github.pulls` | snapshot | `table` | `issues` | free |
+| `github.notifications` | snapshot | `inbox` | `notifications` | free |
 
 ### Actions
 
@@ -129,6 +148,14 @@ Every method, source, action and bus event the manifest declares.
 |---|---|---|---|
 | `github.api` | irreversible | `plan_api` | `commit_api` |
 | `github.revoke` | local | `plan_revoke` | `commit_revoke` |
+| `github.comment` | notify | `plan_comment` | `commit_comment` |
+| `github.issue-create` | notify | `plan_issue_create` | `commit_issue_create` |
+| `github.issue-update` | notify | `plan_issue_update` | `commit_issue_update` |
+| `github.pr-review` | notify | `plan_pr_review` | `commit_pr_review` |
+| `github.pr-merge` | irreversible | `plan_pr_merge` | `commit_pr_merge` |
+| `github.pr-create` | notify | `plan_pr_create` | `commit_pr_create` |
+| `github.label-add` | local | `plan_label_add` | `commit_label_add` |
+| `github.notification-read` | local | `plan_notification_read` | `commit_notification_read` |
 
 ### Bus events
 
@@ -152,6 +179,12 @@ source, alias and sign-in, so another alias's cursor is `CURSOR_INVALID`.
 `closed` or `all`), `kind` (`issues`, `pull_requests` or `both`) and `limit` (1 to 100, default 50). The answer is the
 snapshot envelope `{ account, data, asOf, trust }`: one level of structured data, with no second `output` and no text
 copy of the table. It is a sample, not a total.
+
+`notifications` reads the signed-in user's newest GitHub notifications, read and unread, newest first, as an `inbox`
+snapshot: each item carries `id`, `title`, `from` (the repository), `at`, `url` and a `preview` of the subject's type and
+reason, and an unread thread is marked `important`. It takes an optional `limit` of 1 to 30, default 20. `unread` counts
+the inbox only when the read saw all of it, and is null for a sample, because a sample cannot count a total. The answer is
+the snapshot envelope `{ account, data, asOf, trust }` with the contract's `inbox` output in `data`.
 
 `api` is GitHub's REST and GraphQL API. It reads with GET and HEAD and the two Markdown renders, and every other request
 changes GitHub. A successful change emits `changed`; a read does not. The method declares its whole reach as operations
@@ -179,12 +212,44 @@ as `owner` and `repo`, with the optional `state`, `kind` and `limit` params. A d
 picks row fields such as `rows[].title`; an action can call `issues` live. Its answer is `{ account, data, asOf, trust }`,
 with the contract's `table` output in `data`.
 
+`github.pulls` is a snapshot source with the same `table` output and the same `issues` method, and its fixed input is
+`{ kind: "pull_requests" }`: a read lists one repository's pull requests alone, with `owner`, `repo`, `state` and `limit`
+as its params. Two snapshot sources share one read method because the method's input selects which rows it lists, so a
+dashboard binds the one it means and never both.
+
+`github.notifications` is a snapshot source (`kind: "snapshot"`, `output: "inbox"`) read by `notifications`. Its one
+param is `limit`. A dashboard binds it and picks item fields such as `items[].title`. It is private: it reads the
+signed-in user's own inbox.
+
 ## Actions and bus events
 
-The manifest declares one action, `github.api`. Its preview is `plan_api`, a read that checks the call changes GitHub and
-answers a plan; its commit is `commit_api`, which runs the call and answers the API result. A person can preview it and
-commit it under a host-signed grant, and in an agent session the API still asks through the access rules, because the
-one method can change GitHub. At `read-only` it is off.
+The manifest declares ten actions. `github.api` sends any REST or GraphQL call a caller writes: its preview is
+`plan_api`, a read that checks the call changes GitHub and answers a plan, and its commit is `commit_api`, which runs the
+call and answers the API result. `github.revoke` forgets one alias's sign-in, previewed by `plan_revoke` and committed by
+`commit_revoke`.
+
+The other eight are typed: each has its own input of named fields, so a person confirms what they mean instead of a path.
+Each preview answers the one request it will send, in words: the title and the fields of the input, the method and path,
+what changes and which resource it reaches.
+
+| Action | Does | Effect |
+|---|---|---|
+| `github.comment` | One comment on an issue or pull request | notify |
+| `github.issue-create` | One new issue, with a title, a description and labels | notify |
+| `github.issue-update` | A title, a description, a state or labels on one issue | notify |
+| `github.pr-review` | One review, with `COMMENT`, `APPROVE` or `REQUEST_CHANGES` | notify |
+| `github.pr-merge` | One merge, by merge, squash or rebase | irreversible |
+| `github.pr-create` | One pull request from a head branch into a base branch | notify |
+| `github.label-add` | Labels on one issue or pull request, which removing them reverses | local |
+| `github.notification-read` | One notification thread marked read, in the user's own inbox | local |
+
+Every path segment is checked against the characters GitHub sends as themselves, so a value such as `..`, `owner/repo` or
+a branch that is not one is refused before any request. A typed action's commit rebuilds the call from the plan's checked
+input rather than trusting the plan's path, so nothing the plan carries reaches GitHub unchecked. A change emits
+`changed` for each source the action names in `appliesTo`.
+
+In an agent session every action still asks through the access rules, because it can change GitHub. At `read-only` each
+is off.
 
 The 37 write-capable `mcp:` tools are the vendor server's own writes, not methods this plugin handles. Contract decision
 D12 holds that class: a pass-through tool has no preview and commit for an action to name, so it stays a method with its

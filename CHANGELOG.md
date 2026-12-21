@@ -1,5 +1,21 @@
 # Changelog
 
+## Unreleased
+
+- **A notifications inbox source.** `notifications` reads the signed-in user's newest GitHub notifications as the
+  contract's `inbox` snapshot, and `github.notifications` binds the same read to a dashboard: each item carries its id,
+  title, repository, time and a web page, an unread thread is marked `important`, and `unread` counts the inbox only
+  when the read saw all of it.
+- **A pull request source.** `github.pulls` binds the `issues` table to pull requests alone through its fixed input
+  `{ kind: "pull_requests" }`, so a dashboard reads pull requests without an issues row.
+- **Eight typed actions, plan then commit.** `github.comment`, `github.issue-create`, `github.issue-update`,
+  `github.pr-review`, `github.pr-merge`, `github.pr-create`, `github.label-add` and `github.notification-read` each take
+  named fields and answer a preview that says what changes, which resource it reaches and the one request it sends.
+  Every path segment is checked, so a traversal or a nested path is refused before any request, and a commit rebuilds
+  its call from the plan's checked input rather than trusting the plan's path. `github.api` and `github.revoke` are
+  unchanged.
+- **Every GitHub source states its category as `code`**, which the contract's conformance kit reads.
+
 ## 0.0.10 (2026-12-20)
 
 - Export `presentation.v1.json` and the SVG and PNG icons for neutral and branded hosts.

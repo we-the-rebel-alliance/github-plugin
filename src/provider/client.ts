@@ -8,6 +8,7 @@ import { callGraphql, callRest, describeCall, restTarget, type ApiInput, type Ap
 import { endpointsFor, type Endpoints } from "./endpoints.ts"
 import { EVENTS_MAX_BYTES, listEvents, probeEvents, type Get, type PageRequest, type ProbeRequest } from "./events.ts"
 import { issuesSnapshot, type GraphqlCall, type IssuesRequest, type IssuesSnapshot } from "./issues.ts"
+import { notificationsSnapshot, type NotificationsRequest, type NotificationsSnapshot } from "./notifications.ts"
 import type { EventsListResult, ProbeResult } from "@we-the-rebel-alliance/plugin-contract/events"
 
 /** One alias's GitHub sign-in, as the account wiring resolves it. */
@@ -35,10 +36,17 @@ interface ApiAnswer {
   readonly changed: boolean
 }
 
-/** The provider's three calls, each with the credential its handler resolved. */
+/** The provider's calls, each with the credential its handler resolved. */
 export interface Provider {
   api(input: { readonly credential: Credential; readonly input: ApiInput; readonly root: string; readonly signal?: AbortSignal | undefined }): Promise<ApiAnswer>
   issues(input: { readonly credential: Credential; readonly request: IssuesRequest; readonly now: number; readonly signal?: AbortSignal | undefined }): Promise<IssuesSnapshot>
+  notifications(input: {
+    readonly credential: Credential
+    readonly request: NotificationsRequest
+    readonly web: string
+    readonly now: number
+    readonly signal?: AbortSignal | undefined
+  }): Promise<NotificationsSnapshot>
   page(input: { readonly credential: Credential; readonly request: PageRequest; readonly signal?: AbortSignal | undefined }): Promise<EventsListResult>
   probe(input: { readonly credential: Credential; readonly request: ProbeRequest }): Promise<ProbeResult>
 }
@@ -94,6 +102,20 @@ export function createProvider(options: ProviderOptions): Provider {
       })
       const call: GraphqlCall = (query, variables) => callGraphql({ graphql: { query, variables } }, deps)
       return issuesSnapshot(call, input.request, input.now)
+    },
+
+    async notifications(input) {
+      const deps = depsFor(input.credential, {
+        ...(input.signal === undefined ? {} : { signal: input.signal }),
+        root: "/",
+        maxInlineBytes: 900_000,
+      })
+      const read: Get = (path, query, maxBytes) =>
+        callRest({ method: "GET", path, query }, restTarget({ method: "GET", path, query }, deps.endpoints), {
+          ...deps,
+          ...(maxBytes === undefined ? {} : { maxReadBytes: maxBytes, maxInlineBytes: maxBytes }),
+        })
+      return notificationsSnapshot(read, input.request, input.web, input.now)
     },
 
     async page(input) {

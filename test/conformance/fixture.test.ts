@@ -29,10 +29,7 @@ interface Fixture {
   readonly plugin: string
   readonly namespace: string
   readonly accounts: { readonly real: boolean; readonly aliases: readonly string[]; readonly required: { method: string; code: string }; readonly unknown: { method: string; account: string; code: string } }
-  readonly sources: {
-    readonly "github.activity"?: RecordedEventsSource
-    readonly "github.issues"?: RecordedSnapshotSource
-  }
+  readonly sources: Readonly<Record<string, RecordedEventsSource & RecordedSnapshotSource>>
   readonly events: { readonly emitted: readonly string[]; readonly status: unknown }
   readonly actions: readonly { readonly id: string; readonly preview: { readonly answer: unknown }; readonly commit: { readonly answer: unknown } }[]
   readonly grants: { readonly publicKey: string; readonly cases: readonly { readonly name?: string; readonly expect?: { readonly ok?: boolean; readonly code?: string } }[] }
@@ -107,14 +104,33 @@ test("the fixture records every bus event the manifest declares", async () => {
 })
 
 test("every recorded action is what its plan and commit handlers answer today", async () => {
-  const runtime = runtimeFor()
   assert.equal(fixture.actions.length, manifest.actions.length)
   for (const action of manifest.actions) {
     const recorded = fixture.actions.find((item) => item.id === action.id)
     assert.ok(recorded, action.id)
     const input = fixture.rpc.inputs[action.preview]
     assert.ok(input, action.preview)
-    assert.deepEqual(await recordAction(runtime, action, input), recorded, action.id)
+    // A fresh runtime per action: a revoke marks its alias signed out, and a change clears or marks it.
+    assert.deepEqual(await recordAction(runtimeFor(), action, input), recorded, action.id)
+  }
+})
+
+test("every recorded snapshot is what its handler answers today, and passes the consumer's check", async () => {
+  const runtime = runtimeFor()
+  const snapshots = [
+    { id: "github.issues", method: "issues", pick: ["rows[].title"] },
+    { id: "github.pulls", method: "issues", pick: ["rows[].number"] },
+    { id: "github.notifications", method: "notifications", pick: ["items[].title"] },
+  ] as const
+  for (const held of snapshots) {
+    const source = findSource(manifest, held.id)
+    const recorded = fixture.sources[held.id]
+    assert.ok(source !== undefined && recorded !== undefined, held.id)
+    if (source === undefined || recorded === undefined) continue
+    const { account, input } = withoutAccount(recorded.snapshot.input)
+    assert.deepEqual(await run(runtime, held.method, input, account), recorded.snapshot.answer, held.id)
+    const accepted = acceptAnswer(source, account, recorded.snapshot.answer, { pick: [...held.pick] })
+    assert.equal(accepted.ok, true, accepted.ok ? "" : `${held.id}: ${accepted.failure.message}`)
   }
 })
 
