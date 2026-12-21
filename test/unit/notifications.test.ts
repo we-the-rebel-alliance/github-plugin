@@ -142,3 +142,102 @@ test("notifications emits no bus event, because it reads", async () => {
   await run(runtime, "notifications", {}, "work", sent)
   assert.deepEqual(sent, [])
 })
+
+test("a thread that carries a secret in its id, title, repository or page is dropped whole", async () => {
+  // An invented value the secret detector refuses: built at run time, so no committed line carries one.
+  const secret = "ghp_" + "a".repeat(36)
+  const provider = createProvider({
+    deviceSignIn: true,
+    fetch: async () =>
+      new Response(
+        JSON.stringify([
+          { id: "101", updated_at: "2026-11-23T08:00:00Z", unread: true, subject: { type: "Issue", title: `Token ${secret}` }, repository: { full_name: "example/work", html_url: "https://github.com/example/work" } },
+          { id: "102", updated_at: "2026-11-22T08:00:00Z", subject: { type: "Issue", title: "Queue migration notes", url: "https://api.github.com/repos/example/work/issues/7" }, repository: { full_name: "example/work", html_url: "https://github.com/example/work" } },
+        ]),
+        { status: 200, headers: { "content-type": "application/json" } },
+      ),
+  })
+  const snapshot = await provider.notifications({ credential: work, request: {}, web: "https://github.com", now: NOW })
+  assert.deepEqual(snapshot.data.items.map((item) => item.id), ["102"])
+  // A skipped thread would undercount the inbox, so the total is unknown rather than wrong.
+  assert.equal(snapshot.data.unread, null)
+})
+
+test("an item's page is a web address or nothing: a bad scheme or an overlong address is omitted, never cut", async () => {
+  const long = `https://github.com/example/work/${"a".repeat(2048)}`
+  const provider = createProvider({
+    deviceSignIn: true,
+    fetch: async () =>
+      new Response(
+        JSON.stringify([
+          { id: "101", updated_at: "2026-11-23T08:00:00Z", subject: { type: "Issue", title: "A bad scheme" }, repository: { full_name: "example/work", html_url: "http://github.com/example/work" } },
+          { id: "102", updated_at: "2026-11-22T08:00:00Z", subject: { type: "Issue", title: "Too long" }, repository: { full_name: "example/work", html_url: long } },
+          { id: "103", updated_at: "2026-11-21T08:00:00Z", subject: { type: "Issue", title: "A good page" }, repository: { full_name: "example/work", html_url: "https://github.com/example/work" } },
+        ]),
+        { status: 200, headers: { "content-type": "application/json" } },
+      ),
+  })
+  const snapshot = await provider.notifications({ credential: work, request: {}, web: "https://github.com", now: NOW })
+  assert.deepEqual(
+    snapshot.data.items.map((item) => item.url),
+    [undefined, undefined, "https://github.com/example/work"],
+  )
+})
+
+test("a GitHub Enterprise subject's own /api/v3 path becomes the entry's page", async () => {
+  const provider = createProvider({
+    deviceSignIn: true,
+    fetch: async () =>
+      new Response(
+        JSON.stringify([
+          { id: "101", updated_at: "2026-11-23T08:00:00Z", subject: { type: "PullRequest", title: "Retry the delivery", url: "https://github.example.com/api/v3/repos/example/work/pulls/8" }, repository: { full_name: "example/work", html_url: "https://github.example.com/example/work" } },
+        ]),
+        { status: 200, headers: { "content-type": "application/json" } },
+      ),
+  })
+  const enterprise = { ...work, host: "github.example.com" }
+  const snapshot = await provider.notifications({ credential: enterprise, request: {}, web: "https://github.example.com", now: NOW })
+  assert.equal(snapshot.data.items[0]?.url, "https://github.example.com/example/work/pull/8")
+})
+
+test("an item whose time is a bare date is skipped, so the inbox answer never fails its output", async () => {
+  const provider = createProvider({
+    deviceSignIn: true,
+    fetch: async () =>
+      new Response(
+        JSON.stringify([
+          { id: "101", updated_at: "2026-11-23", unread: true, subject: { type: "Issue", title: "A bare date" }, repository: { full_name: "example/work", html_url: "https://github.com/example/work" } },
+          { id: "102", updated_at: "2026-11-22T08:00:00Z", subject: { type: "Issue", title: "A datetime with an offset" }, repository: { full_name: "example/work", html_url: "https://github.com/example/work" } },
+        ]),
+        { status: 200, headers: { "content-type": "application/json" } },
+      ),
+  })
+  const snapshot = await provider.notifications({ credential: work, request: {}, web: "https://github.com", now: NOW })
+  assert.deepEqual(snapshot.data.items.map((item) => item.id), ["102"])
+  assert.equal(snapshot.data.unread, null)
+  // The answer passes the contract's inbox output, whose `at` carries a datetime pattern.
+  const accepted = acceptAnswer(findSource(manifest, "github.notifications")!, "work", { account: "work", ...snapshot }, {})
+  assert.equal(accepted.ok, true, accepted.ok ? "" : accepted.failure.message)
+})
+
+test("an item dropped for the budget makes the unread total unknown, never short", async () => {
+  // Thirty long but valid threads: their items overflow the budget, so the provider drops the oldest.
+  const long = `https://github.com/example/work/${"a".repeat(2000)}`
+  const threads = Array.from({ length: 30 }, (_, index) => ({
+    id: String(1000 + index),
+    updated_at: `2026-11-${String(23 - (index % 20)).padStart(2, "0")}T08:00:00Z`,
+    unread: true,
+    subject: { type: "Issue", title: `Thread ${index}` },
+    repository: { full_name: "example/work", html_url: `${long}${index}` },
+    reason: "subscribed",
+  }))
+  const provider = createProvider({
+    deviceSignIn: true,
+    fetch: async () => new Response(JSON.stringify(threads), { status: 200, headers: { "content-type": "application/json" } }),
+  })
+  const snapshot = await provider.notifications({ credential: work, request: { limit: 30 }, web: "https://github.com", now: NOW })
+  // The budget cut dropped items, so a count would be short: the total is unknown, and the answer fits its source.
+  assert.ok(snapshot.data.items.length < 30, String(snapshot.data.items.length))
+  assert.equal(snapshot.data.unread, null)
+  assert.ok(Buffer.byteLength(JSON.stringify(snapshot.data)) <= 65_536)
+})

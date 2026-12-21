@@ -310,7 +310,7 @@
       },
       "commit_revoke": {
         "class": "write",
-        "accounts": "optional",
+        "accounts": "none",
         "commits": "plan_revoke",
         "effect": "ask"
       },
@@ -1010,7 +1010,7 @@
       },
       "commit_api": {
         "class": "admin",
-        "accounts": "optional",
+        "accounts": "none",
         "operations": [
           "actions.commit"
         ],
@@ -1027,7 +1027,7 @@
       },
       "commit_comment": {
         "class": "send",
-        "accounts": "optional",
+        "accounts": "none",
         "operations": [
           "actions.commit"
         ],
@@ -1044,7 +1044,7 @@
       },
       "commit_issue_create": {
         "class": "write",
-        "accounts": "optional",
+        "accounts": "none",
         "operations": [
           "actions.commit"
         ],
@@ -1061,7 +1061,7 @@
       },
       "commit_issue_update": {
         "class": "write",
-        "accounts": "optional",
+        "accounts": "none",
         "operations": [
           "actions.commit"
         ],
@@ -1078,7 +1078,7 @@
       },
       "commit_pr_review": {
         "class": "send",
-        "accounts": "optional",
+        "accounts": "none",
         "operations": [
           "actions.commit"
         ],
@@ -1095,7 +1095,7 @@
       },
       "commit_pr_merge": {
         "class": "write",
-        "accounts": "optional",
+        "accounts": "none",
         "operations": [
           "actions.commit"
         ],
@@ -1112,7 +1112,7 @@
       },
       "commit_pr_create": {
         "class": "write",
-        "accounts": "optional",
+        "accounts": "none",
         "operations": [
           "actions.commit"
         ],
@@ -1129,7 +1129,7 @@
       },
       "commit_label_add": {
         "class": "write",
-        "accounts": "optional",
+        "accounts": "none",
         "operations": [
           "actions.commit"
         ],
@@ -1146,7 +1146,7 @@
       },
       "commit_notification_read": {
         "class": "write",
-        "accounts": "optional",
+        "accounts": "none",
         "operations": [
           "actions.commit"
         ],
@@ -1856,7 +1856,8 @@
         "appliesTo": {
           "sources": [
             "github.activity",
-            "github.issues"
+            "github.issues",
+            "github.pulls"
           ]
         },
         "preview": "plan_comment",
@@ -1889,8 +1890,8 @@
               "type": "string",
               "title": "Comment",
               "minLength": 1,
-              "maxLength": 65536,
-              "description": "The comment's text, as Markdown."
+              "maxLength": 24000,
+              "description": "The comment's text, as Markdown, in at most 24,000 characters."
             }
           },
           "required": [
@@ -2037,8 +2038,8 @@
             "body": {
               "type": "string",
               "title": "Description",
-              "maxLength": 65536,
-              "description": "The issue's description, as Markdown."
+              "maxLength": 24000,
+              "description": "The issue's description, as Markdown, in at most 24,000 characters."
             },
             "labels": {
               "type": "array",
@@ -2165,7 +2166,8 @@
         "effect": "notify",
         "appliesTo": {
           "sources": [
-            "github.issues"
+            "github.issues",
+            "github.pulls"
           ]
         },
         "preview": "plan_issue_update",
@@ -2204,8 +2206,8 @@
             "body": {
               "type": "string",
               "title": "Description",
-              "maxLength": 65536,
-              "description": "The issue's new description, as Markdown."
+              "maxLength": 24000,
+              "description": "The issue's new description, as Markdown, in at most 24,000 characters."
             },
             "state": {
               "type": "string",
@@ -2340,7 +2342,8 @@
         "effect": "notify",
         "appliesTo": {
           "sources": [
-            "github.issues"
+            "github.issues",
+            "github.pulls"
           ]
         },
         "preview": "plan_pr_review",
@@ -2382,8 +2385,8 @@
             "body": {
               "type": "string",
               "title": "Review",
-              "maxLength": 65536,
-              "description": "The review's text; an approval may leave it out."
+              "maxLength": 24000,
+              "description": "The review's text, in at most 24,000 characters; an approval may leave it out."
             }
           },
           "required": [
@@ -2498,7 +2501,8 @@
         "effect": "irreversible",
         "appliesTo": {
           "sources": [
-            "github.issues"
+            "github.issues",
+            "github.pulls"
           ]
         },
         "preview": "plan_pr_merge",
@@ -2546,8 +2550,8 @@
             "message": {
               "type": "string",
               "title": "Commit message",
-              "maxLength": 65536,
-              "description": "The merge commit's message, for a merge commit."
+              "maxLength": 24000,
+              "description": "The merge commit's message, in at most 24,000 characters, for a merge commit."
             },
             "sha": {
               "type": "string",
@@ -2667,7 +2671,8 @@
         "effect": "notify",
         "appliesTo": {
           "sources": [
-            "github.issues"
+            "github.issues",
+            "github.pulls"
           ]
         },
         "preview": "plan_pr_create",
@@ -2699,20 +2704,20 @@
             "head": {
               "type": "string",
               "title": "Head branch",
-              "pattern": "^[A-Za-z0-9._/@+-]{1,200}$",
+              "pattern": "^(?:[A-Za-z0-9][A-Za-z0-9-]{0,38}:)?[A-Za-z0-9._/@+-]{1,200}$",
               "description": "The branch the change is on, such as queue-retry, or owner:branch for another fork."
             },
             "base": {
               "type": "string",
               "title": "Base branch",
               "pattern": "^[A-Za-z0-9._/@+-]{1,200}$",
-              "description": "The branch the change goes into, such as main."
+              "description": "The branch the change goes into, such as main, in this repository and never another fork."
             },
             "body": {
               "type": "string",
               "title": "Description",
-              "maxLength": 65536,
-              "description": "The pull request's description, as Markdown."
+              "maxLength": 24000,
+              "description": "The pull request's description, as Markdown, in at most 24,000 characters."
             },
             "draft": {
               "type": "boolean",
@@ -2834,7 +2839,8 @@
         "reversible": true,
         "appliesTo": {
           "sources": [
-            "github.issues"
+            "github.issues",
+            "github.pulls"
           ]
         },
         "preview": "plan_label_add",

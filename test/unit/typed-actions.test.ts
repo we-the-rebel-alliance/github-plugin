@@ -1,6 +1,8 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
 import { SourceError } from "@we-the-rebel-alliance/plugin-contract/events"
+import { manifest } from "../../src/manifest.ts"
+import { PLAN_MAX_BYTES, register } from "@we-the-rebel-alliance/plugin-contract/register"
 import { handlersFor } from "../../src/handlers/index.ts"
 import { createProvider } from "../../src/provider/client.ts"
 import { TYPED_ACTIONS } from "../../src/typed-actions.ts"
@@ -234,5 +236,178 @@ test("the typed actions send the body GitHub's API describes, with named fields 
   assert.deepEqual(merge.output.call.body, { merge_method: "squash", commit_title: "Squash the queue retry", sha: "1a2b3c4d5e6f" })
   const issue = (await handlers(runtime, "github.issue-create").plan.run(ISSUE_CREATE, callFor("work"))) as { output: { call: { body: Record<string, unknown> } } }
   assert.deepEqual(issue.output.call.body, { title: "A test issue", body: "Opened by a test.", labels: ["ops"] })
+  assert.deepEqual(fake.calls, [])
+})
+
+/**
+ * The smallest host `register` needs, with the RPC handlers captured, so a test can call the plan and commit doors the
+ * way the host does. The plan door is a read, so no permission hook is needed.
+ */
+async function registered(runtime = runtimeFor()) {
+  const handlers: Record<string, (input: unknown, call: unknown) => Promise<unknown>> = {}
+  const context = {
+    options: { access: "all", accounts: { work: {}, personal: {} } },
+    agent: {
+      async list() {
+        return { data: [{ id: "build", permissions: [{ action: "*", resource: "*", effect: "allow" }] }] }
+      },
+      async get() {
+        return { data: { permissions: [{ action: "*", resource: "*", effect: "allow" }] } }
+      },
+      async transform(callback: (editor: { list(): unknown[]; update(id: string, update: (agent: unknown) => void): void }) => void) {
+        const agents = [{ id: "build", permissions: [{ action: "*", resource: "*", effect: "allow" }] }]
+        callback({ list: () => agents, update() {} })
+        return { async dispose() {} }
+      },
+    },
+    tool: {
+      async transform(callback: (editor: { namespace(value: { readonly name: string }): void; add(tool: unknown): void }) => void) {
+        callback({ namespace() {}, add() {} })
+        return { async dispose() {} }
+      },
+    },
+    session: {
+      async get() {
+        return { agent: "build", permissions: [] }
+      },
+    },
+    permission: {
+      async hook() {
+        return { async dispose() {} }
+      },
+      async assert() {},
+    },
+    rpc: {
+      async register(_definition: unknown, registered: Record<string, (input: unknown, call: unknown) => Promise<unknown>>) {
+        Object.assign(handlers, registered)
+        return {
+          events: {
+            async emit() {},
+          },
+          async dispose() {},
+        }
+      },
+    },
+  }
+  const registration = await register(context as unknown as Parameters<typeof register>[0], manifest, handlersFor(runtime))
+  const call = async (method: string, input: Readonly<Record<string, unknown>>, account = "work"): Promise<Record<string, unknown>> => {
+    const handler = handlers[method]
+    if (handler === undefined) throw new Error(`no RPC handler for ${method}`)
+    const answer = await handler({ sessionID: "ses_test", input: account === "" ? input : { ...input, account } }, {
+      signal: new AbortController().signal,
+      error: (type: string, message: string, data?: unknown) => Object.assign(new Error(message), { type, data }),
+    })
+    if (answer instanceof Error) throw answer
+    return answer as Record<string, unknown>
+  }
+  return { call, async close() { await registration.dispose() } }
+}
+
+test("a label-add preview of 15 long labels passes the register's plan check, each change under 500 characters", async () => {
+  const world = await registered()
+  try {
+    const labels = Array.from({ length: 15 }, (_, index) => `${String(index).padStart(2, "0")}-${"o".repeat(37)}`)
+    assert.ok(labels.every((label) => label.length === 40))
+    const plan = await world.call("plan_label_add", { owner: "example", repo: "work", number: 7, labels })
+    assert.equal(plan["method"], "commit_label_add")
+    const changes = plan["changes"] as string[]
+    assert.ok(changes.length > 0)
+    for (const sentence of changes) assert.ok(sentence.length <= 500, `${sentence.length}: ${sentence}`)
+    assert.ok(typeof plan["planId"] === "string" && (plan["planId"] as string).length > 0)
+    // The checked input carries every label whole; only the sentence is cut.
+    const output = plan["output"] as { input: { labels: string[] }; call: { body: { labels: string[] } } }
+    assert.deepEqual(output.input.labels, labels)
+    assert.deepEqual(output.call.body.labels, labels)
+  } finally {
+    await world.close()
+  }
+})
+
+test("a pr-create preview of maximum-length branches and a maximum body stays inside the register's plan limit", async () => {
+  const world = await registered()
+  try {
+    const head = `${"o".repeat(39)}:${"b".repeat(200)}`
+    const base = "m".repeat(200)
+    const body = "A long description".repeat(1_400).slice(0, 24_000)
+    const plan = await world.call("plan_pr_create", { owner: "example", repo: "work", title: "Maximum lengths", head, base, body })
+    assert.equal(plan["method"], "commit_pr_create")
+    for (const sentence of plan["changes"] as string[]) assert.ok(sentence.length <= 500, `${sentence.length}: ${sentence}`)
+    // The plan the register stores is JSON under its 65,536-byte limit, and the checked input carries both fields whole.
+    assert.ok(Buffer.byteLength(JSON.stringify(plan)) < PLAN_MAX_BYTES, String(Buffer.byteLength(JSON.stringify(plan))))
+    const output = plan["output"] as { input: { head: string; base: string; body: string } }
+    assert.equal(output.input.head, head)
+    assert.equal(output.input.base, base)
+    assert.equal(output.input.body, body)
+  } finally {
+    await world.close()
+  }
+})
+
+test("a comment of the longest body passes the register's plan check under 65,536 bytes", async () => {
+  const world = await registered()
+  try {
+    const body = "A long comment".repeat(1_800).slice(0, 24_000)
+    const plan = await world.call("plan_comment", { owner: "example", repo: "work", number: 7, body })
+    const bytes = Buffer.byteLength(JSON.stringify(plan))
+    assert.ok(bytes < PLAN_MAX_BYTES, String(bytes))
+    assert.equal(((plan["output"] as { input: { body: string } }).input).body, body)
+  } finally {
+    await world.close()
+  }
+})
+
+test("the longest body of escapes stays inside the plan limit, for every action that carries one", async () => {
+  const world = await registered()
+  try {
+    // A quote and a backslash are the most a JSON string can cost per character, so this text is the plan's worst case.
+    const body = "\"\\".repeat(6_499)
+    assert.ok(Buffer.byteLength(JSON.stringify(body)) <= 26_000)
+    const owner = "o".repeat(39)
+    const repo = "r".repeat(100)
+    const title = "t".repeat(256)
+    const head = `${"h".repeat(39)}:${"b".repeat(200)}`
+    const base = "b".repeat(200)
+    const inputs: [string, Readonly<Record<string, unknown>>][] = [
+      ["plan_comment", { owner, repo, number: 2_147_483_647, body }],
+      ["plan_issue_create", { owner, repo, title, body }],
+      ["plan_issue_update", { owner, repo, number: 2_147_483_647, body }],
+      ["plan_pr_review", { owner, repo, number: 2_147_483_647, event: "COMMENT", body }],
+      ["plan_pr_merge", { owner, repo, number: 2_147_483_647, method: "squash", title, message: body }],
+      ["plan_pr_create", { owner, repo, title, head, base, body }],
+    ]
+    for (const [method, input] of inputs) {
+      const plan = await world.call(method, input)
+      const bytes = Buffer.byteLength(JSON.stringify(plan))
+      assert.ok(bytes < PLAN_MAX_BYTES, `${method}: ${bytes}`)
+    }
+  } finally {
+    await world.close()
+  }
+})
+
+test("a pr-create head may name another fork's owner, and a base may never name one", async () => {
+  const { runtime } = setup()
+  const { plan } = handlers(runtime, "github.pr-create")
+  const forked = (await plan.run({ ...PULL_CREATE, head: "sam-work:queue-retry" }, callFor("work"))) as { output: { call: { body: { head: string } } } }
+  assert.equal(forked.output.call.body.head, "sam-work:queue-retry")
+  for (const input of [{ ...PULL_CREATE, base: "sam-work:main" }, { ...PULL_CREATE, head: "a:b:c" }, { ...PULL_CREATE, head: ":queue-retry" }, { ...PULL_CREATE, head: "-queue-retry" }, { ...PULL_CREATE, base: "-main" }]) {
+    await assert.rejects(
+      () => plan.run(input, callFor("work")),
+      (error: unknown) => error instanceof SourceError && error.code === "INPUT_INVALID",
+      JSON.stringify(input),
+    )
+  }
+})
+
+test("a label with a newline or another control character is refused before any request", async () => {
+  const { runtime, fake } = setup()
+  const { plan } = handlers(runtime, "github.label-add")
+  for (const label of ["ops\nadmin", "ops\r\nadmin", "ops\u0000admin", "ops\u001b[31m"]) {
+    await assert.rejects(
+      () => plan.run({ ...LABELS, labels: [label] }, callFor("work")),
+      (error: unknown) => error instanceof SourceError && error.code === "INPUT_INVALID",
+      JSON.stringify(label),
+    )
+  }
   assert.deepEqual(fake.calls, [])
 })

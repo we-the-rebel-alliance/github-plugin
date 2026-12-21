@@ -56,8 +56,18 @@ const THREAD = /^[0-9]{1,20}$/
 /** A lower-case hex commit id. */
 const COMMIT = /^[0-9a-f]{7,40}$/
 
-/** A branch name, or `owner:branch` for another fork. */
-const REF = /^[A-Za-z0-9._/@+-]{1,200}$/
+/** A branch name, or `owner:branch` for another fork: one colon at most, and the owner before it. */
+const HEAD_REF = /^(?:[A-Za-z0-9][A-Za-z0-9-]{0,38}:)?[A-Za-z0-9._/@+-]{1,200}$/
+/** A branch name: no colon, so a base branch never names a fork. */
+const BASE_REF = /^[A-Za-z0-9._/@+-]{1,200}$/
+
+/** The longest one preview sentence may be: the register refuses a change over 500 characters. */
+const CHANGE_MAX = 500
+
+/** One preview sentence, cut to the register's per-change limit, so a long list never breaks the plan. */
+function change(text: string): string {
+  return text.length <= CHANGE_MAX ? text : `${text.slice(0, CHANGE_MAX - 3)}...`
+}
 
 /** One path segment, checked and then encoded; the allowed characters make the encoding an identity. */
 function segment(name: string, value: unknown, pattern: RegExp, describe: string): string {
@@ -66,12 +76,14 @@ function segment(name: string, value: unknown, pattern: RegExp, describe: string
   return encodeURIComponent(value as string)
 }
 
-/** A branch name: no whitespace, no leading hyphen, and no `..` segment, as git refuses. */
-function branch(name: string, value: unknown): string {
-  const checked = segment(name, value, REF, "a branch name, or owner:branch for another fork")
+/** A branch name: no whitespace, no leading hyphen, and no `..` segment, as git refuses. A head may name another fork. */
+function branch(name: string, value: unknown, fork: boolean): string {
+  const checked = fork
+    ? segment(name, value, HEAD_REF, "a branch name, or owner:branch for another fork")
+    : segment(name, value, BASE_REF, "a branch name, with no colon")
   const text = value as string
-  if (text.includes("..") || text.startsWith("/") || text.endsWith("/") || text.includes("//")) {
-    refuse(`${name} must be a branch name, with no empty or .. segment`)
+  if (text.startsWith("-") || text.includes("..") || text.startsWith("/") || text.endsWith("/") || text.includes("//")) {
+    refuse(`${name} must be a branch name, with no leading hyphen and no empty or .. segment`)
   }
   return checked
 }
@@ -86,13 +98,22 @@ function line(input: Readonly<Record<string, unknown>>, name: string, max: numbe
   return trimmed
 }
 
-/** Text a person wrote, its ends trimmed and its lines kept. */
+/** The longest text a person writes into one field, in characters. */
+const TEXT_MAX = 24_000
+/**
+ * The most bytes that text may take once JSON encodes it. A plan carries the text twice, once in `input` and once in
+ * `call`, so the plan's own fields and two copies under this cap stay inside the register's 65,536-byte plan limit.
+ */
+const TEXT_BYTES = 26_000
+
+/** Text a person wrote, its ends trimmed and its lines kept, short enough that a plan carrying two copies fits. */
 function block(input: Readonly<Record<string, unknown>>, name: string, max: number, required: boolean): string | undefined {
   const value = input[name]
   if (value === undefined && !required) return undefined
   if (typeof value !== "string") refuse(`${name} must be text`)
   const trimmed = (value as string).trim()
   if (trimmed === "" || trimmed.length > max) refuse(`${name} must be text of 1 to ${max} characters`)
+  if (Buffer.byteLength(JSON.stringify(trimmed)) > TEXT_BYTES) refuse(`${name} must be text that JSON encodes in at most ${TEXT_BYTES} bytes`)
   return trimmed
 }
 
@@ -105,14 +126,17 @@ function count(input: Readonly<Record<string, unknown>>, name: string): number {
   return value as number
 }
 
-/** A list of labels, each one line, at most 50 of them. */
+/** A list of labels, each one line with no control character, at most 50 of them. */
 function labelList(input: Readonly<Record<string, unknown>>, name: string, required: boolean): string[] | undefined {
   const value = input[name]
   if (value === undefined && !required) return undefined
   if (!Array.isArray(value) || (required && value.length === 0) || value.length > 50) refuse(`${name} must be a list of 1 to 50 labels`)
   return (value as unknown[]).map((label) => {
     if (typeof label !== "string" || label.trim() === "" || label.length > 50) refuse(`${name} must hold one line of at most 50 characters per label`)
-    return (label as string).trim()
+    const text = (label as string).trim()
+    // A label GitHub shows on one line: a newline or another control character would split it, so it is refused here.
+    if (/\p{Cc}/u.test(text)) refuse(`${name} must hold one line per label, with no newline or control character`)
+    return text
   })
 }
 
@@ -185,7 +209,7 @@ const COMMENT_INPUT: JsonSchema = {
   properties: {
     ...REPOSITORY_FIELDS,
     number: NUMBER_SCHEMA,
-    body: { type: "string", title: "Comment", minLength: 1, maxLength: 65_536, description: "The comment's text, as Markdown." },
+    body: { type: "string", title: "Comment", minLength: 1, maxLength: TEXT_MAX, description: "The comment's text, as Markdown, in at most 24,000 characters." },
   },
   required: ["owner", "repo", "number", "body"],
   additionalProperties: false,
@@ -198,7 +222,7 @@ const ISSUE_CREATE_INPUT: JsonSchema = {
   properties: {
     ...REPOSITORY_FIELDS,
     title: { type: "string", title: "Title", minLength: 1, maxLength: 256, description: "The issue's title." },
-    body: { type: "string", title: "Description", maxLength: 65_536, description: "The issue's description, as Markdown." },
+    body: { type: "string", title: "Description", maxLength: TEXT_MAX, description: "The issue's description, as Markdown, in at most 24,000 characters." },
     labels: {
       type: "array",
       title: "Labels",
@@ -220,7 +244,7 @@ const ISSUE_UPDATE_INPUT: JsonSchema = {
     ...REPOSITORY_FIELDS,
     number: NUMBER_SCHEMA,
     title: { type: "string", title: "Title", minLength: 1, maxLength: 256, description: "The issue's new title." },
-    body: { type: "string", title: "Description", maxLength: 65_536, description: "The issue's new description, as Markdown." },
+    body: { type: "string", title: "Description", maxLength: TEXT_MAX, description: "The issue's new description, as Markdown, in at most 24,000 characters." },
     state: { type: "string", title: "State", enum: ["open", "closed"], description: "Close the issue, or open it again." },
     labels: {
       type: "array",
@@ -247,7 +271,7 @@ const PR_REVIEW_INPUT: JsonSchema = {
       enum: ["COMMENT", "APPROVE", "REQUEST_CHANGES"],
       description: "Comment without a verdict, approve the change, or ask for changes.",
     },
-    body: { type: "string", title: "Review", maxLength: 65_536, description: "The review's text; an approval may leave it out." },
+    body: { type: "string", title: "Review", maxLength: TEXT_MAX, description: "The review's text, in at most 24,000 characters; an approval may leave it out." },
   },
   required: ["owner", "repo", "number", "event"],
   additionalProperties: false,
@@ -267,7 +291,7 @@ const PR_MERGE_INPUT: JsonSchema = {
       description: "How GitHub merges the commits; merge by default.",
     },
     title: { type: "string", title: "Commit title", maxLength: 256, description: "The merge commit's title, for a merge commit." },
-    message: { type: "string", title: "Commit message", maxLength: 65_536, description: "The merge commit's message, for a merge commit." },
+    message: { type: "string", title: "Commit message", maxLength: TEXT_MAX, description: "The merge commit's message, in at most 24,000 characters, for a merge commit." },
     sha: {
       type: "string",
       title: "Head commit",
@@ -289,16 +313,16 @@ const PR_CREATE_INPUT: JsonSchema = {
     head: {
       type: "string",
       title: "Head branch",
-      pattern: "^[A-Za-z0-9._/@+-]{1,200}$",
+      pattern: "^(?:[A-Za-z0-9][A-Za-z0-9-]{0,38}:)?[A-Za-z0-9._/@+-]{1,200}$",
       description: "The branch the change is on, such as queue-retry, or owner:branch for another fork.",
     },
     base: {
       type: "string",
       title: "Base branch",
       pattern: "^[A-Za-z0-9._/@+-]{1,200}$",
-      description: "The branch the change goes into, such as main.",
+      description: "The branch the change goes into, such as main, in this repository and never another fork.",
     },
-    body: { type: "string", title: "Description", maxLength: 65_536, description: "The pull request's description, as Markdown." },
+    body: { type: "string", title: "Description", maxLength: TEXT_MAX, description: "The pull request's description, as Markdown, in at most 24,000 characters." },
     draft: { type: "boolean", title: "Draft", description: "Open the pull request as a draft." },
   },
   required: ["owner", "repo", "title", "head", "base"],
@@ -354,11 +378,11 @@ const comment: TypedAction = {
   input: COMMENT_INPUT,
   build(input) {
     const target = thread(input)
-    const body = block(input, "body", 65_536, true)!
+    const body = block(input, "body", TEXT_MAX, true)!
     return {
       checked: { owner: target.owner, repo: target.repo, number: target.number, body },
       call: { method: "POST", path: `${target.path}/issues/${target.number}/comments`, body: { body } },
-      changes: [`Post one comment on ${target.where}.`, `Everyone who can read ${target.where} sees the comment.`],
+      changes: [change(`Post one comment on ${target.where}.`), change(`Everyone who can read ${target.where} sees the comment.`)],
       reaches: [reachThread(target)],
     }
   },
@@ -372,7 +396,7 @@ const issueCreate: TypedAction = {
   build(input) {
     const target = repository(input)
     const title = line(input, "title", 256, true)!
-    const body = block(input, "body", 65_536, false)
+    const body = block(input, "body", TEXT_MAX, false)
     const labels = labelList(input, "labels", false)
     return {
       checked: { owner: target.owner, repo: target.repo, title, ...(body === undefined ? {} : { body }), ...(labels === undefined ? {} : { labels }) },
@@ -381,7 +405,7 @@ const issueCreate: TypedAction = {
         path: `${target.path}/issues`,
         body: { title, ...(body === undefined ? {} : { body }), ...(labels === undefined ? {} : { labels }) },
       },
-      changes: [`Open one issue in ${target.where}.`, `Every watcher of ${target.where} sees the new issue.`],
+      changes: [change(`Open one issue in ${target.where}.`), change(`Every watcher of ${target.where} sees the new issue.`)],
       reaches: [reachRepository(target)],
     }
   },
@@ -395,7 +419,7 @@ const issueUpdate: TypedAction = {
   build(input) {
     const target = thread(input)
     const title = line(input, "title", 256, false)
-    const body = block(input, "body", 65_536, false)
+    const body = block(input, "body", TEXT_MAX, false)
     const state = input["state"] === undefined ? undefined : choice(input, "state", ISSUE_STATES)
     const labels = labelList(input, "labels", false)
     if (title === undefined && body === undefined && state === undefined && labels === undefined) {
@@ -427,7 +451,7 @@ const issueUpdate: TypedAction = {
           ...(labels === undefined ? {} : { labels }),
         },
       },
-      changes: [`Change ${fields.join(", ")} on ${target.where}.`, `Everyone who can read ${target.where} sees the change.`],
+      changes: [change(`Change ${fields.join(", ")} on ${target.where}.`), change(`Everyone who can read ${target.where} sees the change.`)],
       reaches: [reachThread(target)],
     }
   },
@@ -441,7 +465,7 @@ const prReview: TypedAction = {
   build(input) {
     const target = thread(input)
     const verdict = choice(input, "event", VERDICTS)
-    const body = block(input, "body", 65_536, verdict !== "APPROVE")
+    const body = block(input, "body", TEXT_MAX, verdict !== "APPROVE")
     if (verdict !== "APPROVE" && body === undefined) refuse("A review that does not approve needs a body")
     return {
       checked: { owner: target.owner, repo: target.repo, number: target.number, event: verdict, ...(body === undefined ? {} : { body }) },
@@ -450,7 +474,7 @@ const prReview: TypedAction = {
         path: `${target.path}/pulls/${target.number}/reviews`,
         body: { event: verdict, ...(body === undefined ? {} : { body }) },
       },
-      changes: [`Submit one ${REVIEW_VERDICTS[verdict]} on ${target.where}.`, `The author and every reviewer of ${target.where} see the review.`],
+      changes: [change(`Submit one ${REVIEW_VERDICTS[verdict]} on ${target.where}.`), change(`The author and every reviewer of ${target.where} see the review.`)],
       reaches: [reachThread(target)],
     }
   },
@@ -465,7 +489,7 @@ const prMerge: TypedAction = {
     const target = thread(input)
     const method = choice(input, "method", MERGE_METHODS, "merge")
     const title = line(input, "title", 256, false)
-    const message = block(input, "message", 65_536, false)
+    const message = block(input, "message", TEXT_MAX, false)
     const sha = input["sha"] === undefined ? undefined : segment("sha", input["sha"], COMMIT, "a lower-case hex commit id of 7 to 40 characters")
     return {
       checked: {
@@ -487,7 +511,7 @@ const prMerge: TypedAction = {
           ...(sha === undefined ? {} : { sha }),
         },
       },
-      changes: [`Merge ${target.where} with a ${method} merge.`, "A merge cannot be undone from this plugin."],
+      changes: [change(`Merge ${target.where} with a ${method} merge.`), "A merge cannot be undone from this plugin."],
       reaches: [reachThread(target)],
     }
   },
@@ -501,11 +525,11 @@ const prCreate: TypedAction = {
   build(input) {
     const target = repository(input)
     const title = line(input, "title", 256, true)!
-    branch("head", input["head"])
-    branch("base", input["base"])
+    branch("head", input["head"], true)
+    branch("base", input["base"], false)
     const head = input["head"] as string
     const base = input["base"] as string
-    const body = block(input, "body", 65_536, false)
+    const body = block(input, "body", TEXT_MAX, false)
     const draft = input["draft"]
     if (draft !== undefined && typeof draft !== "boolean") refuse("draft must be true or false")
     return {
@@ -515,7 +539,7 @@ const prCreate: TypedAction = {
         path: `${target.path}/pulls`,
         body: { title, head, base, ...(body === undefined ? {} : { body }), ...(draft === undefined ? {} : { draft }) },
       },
-      changes: [`Open one pull request from ${head} into ${base} in ${target.where}.`, `The repository's watchers and its reviewers see the new pull request.`],
+      changes: [change(`Open one pull request from ${head} into ${base} in ${target.where}.`), `The repository's watchers and its reviewers see the new pull request.`],
       reaches: [reachRepository(target)],
     }
   },
@@ -532,7 +556,7 @@ const labelAdd: TypedAction = {
     return {
       checked: { owner: target.owner, repo: target.repo, number: target.number, labels },
       call: { method: "POST", path: `${target.path}/issues/${target.number}/labels`, body: { labels } },
-      changes: [`Add ${labels.join(", ")} to ${target.where}.`, `Everyone who can read ${target.where} sees the labels.`],
+      changes: [change(`Add ${labels.join(", ")} to ${target.where}.`), change(`Everyone who can read ${target.where} sees the labels.`)],
       reaches: [reachThread(target)],
     }
   },
@@ -548,7 +572,7 @@ const notificationRead: TypedAction = {
     return {
       checked: { threadId },
       call: { method: "PATCH", path: `/notifications/threads/${threadId}` },
-      changes: [`Mark notification ${threadId} read.`, "This changes the signed-in user's own inbox only."],
+      changes: [change(`Mark notification ${threadId} read.`), "This changes the signed-in user's own inbox only."],
       reaches: [{ id: `github:notification:${threadId}`, label: `Notification ${threadId}` }],
     }
   },

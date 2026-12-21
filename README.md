@@ -164,7 +164,7 @@ The plugin's contract surface, generated from `package.json`.
 | `status` | read | none | none |
 | `accounts_list` | read | none | `users.get` |
 | `plan_revoke` | read | optional | none |
-| `commit_revoke` | write | optional | none |
+| `commit_revoke` | write | none | none |
 | `mcp:actions_get` | read | optional | `actions_get` |
 | `mcp:actions_list` | read | optional | `actions_list` |
 | `mcp:check_dependency_vulnerabilities` | read | optional | `check_dependency_vulnerabilities` |
@@ -264,23 +264,23 @@ The plugin's contract surface, generated from `package.json`.
 | `mcp:update_pull_request` | write | optional | `update_pull_request` |
 | `mcp:update_pull_request_branch` | write | optional | `update_pull_request_branch` |
 | `plan_api` | read | optional | `actions.plan` |
-| `commit_api` | admin | optional | `actions.commit` |
+| `commit_api` | admin | none | `actions.commit` |
 | `plan_comment` | read | optional | `actions.plan` |
-| `commit_comment` | send | optional | `actions.commit` |
+| `commit_comment` | send | none | `actions.commit` |
 | `plan_issue_create` | read | optional | `actions.plan` |
-| `commit_issue_create` | write | optional | `actions.commit` |
+| `commit_issue_create` | write | none | `actions.commit` |
 | `plan_issue_update` | read | optional | `actions.plan` |
-| `commit_issue_update` | write | optional | `actions.commit` |
+| `commit_issue_update` | write | none | `actions.commit` |
 | `plan_pr_review` | read | optional | `actions.plan` |
-| `commit_pr_review` | send | optional | `actions.commit` |
+| `commit_pr_review` | send | none | `actions.commit` |
 | `plan_pr_merge` | read | optional | `actions.plan` |
-| `commit_pr_merge` | write | optional | `actions.commit` |
+| `commit_pr_merge` | write | none | `actions.commit` |
 | `plan_pr_create` | read | optional | `actions.plan` |
-| `commit_pr_create` | write | optional | `actions.commit` |
+| `commit_pr_create` | write | none | `actions.commit` |
 | `plan_label_add` | read | optional | `actions.plan` |
-| `commit_label_add` | write | optional | `actions.commit` |
+| `commit_label_add` | write | none | `actions.commit` |
 | `plan_notification_read` | read | optional | `actions.plan` |
-| `commit_notification_read` | write | optional | `actions.commit` |
+| `commit_notification_read` | write | none | `actions.commit` |
 
 ### Sources
 

@@ -15,7 +15,7 @@ Every method, source, action and bus event the manifest declares.
 | `status` | read | none | none |
 | `accounts_list` | read | none | `users.get` |
 | `plan_revoke` | read | optional | none |
-| `commit_revoke` | write | optional | none |
+| `commit_revoke` | write | none | none |
 | `mcp:actions_get` | read | optional | `actions_get` |
 | `mcp:actions_list` | read | optional | `actions_list` |
 | `mcp:check_dependency_vulnerabilities` | read | optional | `check_dependency_vulnerabilities` |
@@ -115,23 +115,23 @@ Every method, source, action and bus event the manifest declares.
 | `mcp:update_pull_request` | write | optional | `update_pull_request` |
 | `mcp:update_pull_request_branch` | write | optional | `update_pull_request_branch` |
 | `plan_api` | read | optional | `actions.plan` |
-| `commit_api` | admin | optional | `actions.commit` |
+| `commit_api` | admin | none | `actions.commit` |
 | `plan_comment` | read | optional | `actions.plan` |
-| `commit_comment` | send | optional | `actions.commit` |
+| `commit_comment` | send | none | `actions.commit` |
 | `plan_issue_create` | read | optional | `actions.plan` |
-| `commit_issue_create` | write | optional | `actions.commit` |
+| `commit_issue_create` | write | none | `actions.commit` |
 | `plan_issue_update` | read | optional | `actions.plan` |
-| `commit_issue_update` | write | optional | `actions.commit` |
+| `commit_issue_update` | write | none | `actions.commit` |
 | `plan_pr_review` | read | optional | `actions.plan` |
-| `commit_pr_review` | send | optional | `actions.commit` |
+| `commit_pr_review` | send | none | `actions.commit` |
 | `plan_pr_merge` | read | optional | `actions.plan` |
-| `commit_pr_merge` | write | optional | `actions.commit` |
+| `commit_pr_merge` | write | none | `actions.commit` |
 | `plan_pr_create` | read | optional | `actions.plan` |
-| `commit_pr_create` | write | optional | `actions.commit` |
+| `commit_pr_create` | write | none | `actions.commit` |
 | `plan_label_add` | read | optional | `actions.plan` |
-| `commit_label_add` | write | optional | `actions.commit` |
+| `commit_label_add` | write | none | `actions.commit` |
 | `plan_notification_read` | read | optional | `actions.plan` |
-| `commit_notification_read` | write | optional | `actions.commit` |
+| `commit_notification_read` | write | none | `actions.commit` |
 
 ### Sources
 
@@ -182,9 +182,12 @@ copy of the table. It is a sample, not a total.
 
 `notifications` reads the signed-in user's newest GitHub notifications, read and unread, newest first, as an `inbox`
 snapshot: each item carries `id`, `title`, `from` (the repository), `at`, `url` and a `preview` of the subject's type and
-reason, and an unread thread is marked `important`. It takes an optional `limit` of 1 to 30, default 20. `unread` counts
-the inbox only when the read saw all of it, and is null for a sample, because a sample cannot count a total. The answer is
-the snapshot envelope `{ account, data, asOf, trust }` with the contract's `inbox` output in `data`.
+reason, and an unread thread is marked `important`. It takes an optional `limit` of 1 to 30, default 20. An item's `url`
+is an `https` address of at most 2048 characters, or it is left out: a page is never cut to fit. A thread whose `at` is
+not a datetime with an offset, or that carries what looks like a secret in its id, title, repository or page, becomes no
+item at all. `unread` counts the inbox only when the read saw all of it and every thread in it became an item, and is null
+otherwise, so a dropped thread never shortens the count. The answer is the snapshot envelope
+`{ account, data, asOf, trust }` with the contract's `inbox` output in `data`.
 
 `api` is GitHub's REST and GraphQL API. It reads with GET and HEAD and the two Markdown renders, and every other request
 changes GitHub. A successful change emits `changed`; a read does not. The method declares its whole reach as operations
@@ -244,9 +247,15 @@ what changes and which resource it reaches.
 | `github.notification-read` | One notification thread marked read, in the user's own inbox | local |
 
 Every path segment is checked against the characters GitHub sends as themselves, so a value such as `..`, `owner/repo` or
-a branch that is not one is refused before any request. A typed action's commit rebuilds the call from the plan's checked
+a branch that is not one is refused before any request. A branch name refuses a leading hyphen and an empty or `..`
+segment; a pull request's `head` may carry one `owner:` prefix for another fork, and its `base` may not carry a colon. A
+label refuses a newline or another control character, because GitHub shows each one on a line. Each sentence a person
+reads is at most 500 characters, and a long list of labels is cut in the sentence while the checked input keeps every
+label whole. A body or a commit message is at most 24,000 characters, so the plan, which carries the text twice, stays
+inside the register's 65,536-byte plan limit. A typed action's commit rebuilds the call from the plan's checked
 input rather than trusting the plan's path, so nothing the plan carries reaches GitHub unchecked. A change emits
-`changed` for each source the action names in `appliesTo`.
+`changed` for each source the action names in `appliesTo`; an action that can reach a pull request names `github.pulls`
+as well as `github.issues`.
 
 In an agent session every action still asks through the access rules, because it can change GitHub. At `read-only` each
 is off.

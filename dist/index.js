@@ -25878,17 +25878,22 @@ var REPO = /^[A-Za-z0-9._-]{1,100}$/;
 var NUMBER_MAX = 2147483647;
 var THREAD = /^[0-9]{1,20}$/;
 var COMMIT = /^[0-9a-f]{7,40}$/;
-var REF = /^[A-Za-z0-9._/@+-]{1,200}$/;
+var HEAD_REF = /^(?:[A-Za-z0-9][A-Za-z0-9-]{0,38}:)?[A-Za-z0-9._/@+-]{1,200}$/;
+var BASE_REF = /^[A-Za-z0-9._/@+-]{1,200}$/;
+var CHANGE_MAX = 500;
+function change(text5) {
+  return text5.length <= CHANGE_MAX ? text5 : `${text5.slice(0, CHANGE_MAX - 3)}...`;
+}
 function segment(name, value, pattern, describe3) {
   if (typeof value !== "string" || !pattern.test(value)) refuse2(`${name} must be ${describe3}`);
   if (value === "." || value === "..") refuse2(`${name} must be ${describe3}`);
   return encodeURIComponent(value);
 }
-function branch(name, value) {
-  const checked2 = segment(name, value, REF, "a branch name, or owner:branch for another fork");
+function branch(name, value, fork) {
+  const checked2 = fork ? segment(name, value, HEAD_REF, "a branch name, or owner:branch for another fork") : segment(name, value, BASE_REF, "a branch name, with no colon");
   const text5 = value;
-  if (text5.includes("..") || text5.startsWith("/") || text5.endsWith("/") || text5.includes("//")) {
-    refuse2(`${name} must be a branch name, with no empty or .. segment`);
+  if (text5.startsWith("-") || text5.includes("..") || text5.startsWith("/") || text5.endsWith("/") || text5.includes("//")) {
+    refuse2(`${name} must be a branch name, with no leading hyphen and no empty or .. segment`);
   }
   return checked2;
 }
@@ -25900,12 +25905,15 @@ function line(input, name, max, required2) {
   if (trimmed === "" || trimmed.length > max) refuse2(`${name} must be one line of text of at most ${max} characters`);
   return trimmed;
 }
+var TEXT_MAX = 24e3;
+var TEXT_BYTES = 26e3;
 function block(input, name, max, required2) {
   const value = input[name];
   if (value === void 0 && !required2) return void 0;
   if (typeof value !== "string") refuse2(`${name} must be text`);
   const trimmed = value.trim();
   if (trimmed === "" || trimmed.length > max) refuse2(`${name} must be text of 1 to ${max} characters`);
+  if (Buffer.byteLength(JSON.stringify(trimmed)) > TEXT_BYTES) refuse2(`${name} must be text that JSON encodes in at most ${TEXT_BYTES} bytes`);
   return trimmed;
 }
 function count(input, name) {
@@ -25921,7 +25929,9 @@ function labelList(input, name, required2) {
   if (!Array.isArray(value) || required2 && value.length === 0 || value.length > 50) refuse2(`${name} must be a list of 1 to 50 labels`);
   return value.map((label) => {
     if (typeof label !== "string" || label.trim() === "" || label.length > 50) refuse2(`${name} must hold one line of at most 50 characters per label`);
-    return label.trim();
+    const text5 = label.trim();
+    if (new RegExp("\\p{Cc}", "u").test(text5)) refuse2(`${name} must hold one line per label, with no newline or control character`);
+    return text5;
   });
 }
 function choice(input, name, options, fallback) {
@@ -25969,7 +25979,7 @@ var COMMENT_INPUT = {
   properties: {
     ...REPOSITORY_FIELDS,
     number: NUMBER_SCHEMA,
-    body: { type: "string", title: "Comment", minLength: 1, maxLength: 65536, description: "The comment's text, as Markdown." }
+    body: { type: "string", title: "Comment", minLength: 1, maxLength: TEXT_MAX, description: "The comment's text, as Markdown, in at most 24,000 characters." }
   },
   required: ["owner", "repo", "number", "body"],
   additionalProperties: false
@@ -25981,7 +25991,7 @@ var ISSUE_CREATE_INPUT = {
   properties: {
     ...REPOSITORY_FIELDS,
     title: { type: "string", title: "Title", minLength: 1, maxLength: 256, description: "The issue's title." },
-    body: { type: "string", title: "Description", maxLength: 65536, description: "The issue's description, as Markdown." },
+    body: { type: "string", title: "Description", maxLength: TEXT_MAX, description: "The issue's description, as Markdown, in at most 24,000 characters." },
     labels: {
       type: "array",
       title: "Labels",
@@ -26002,7 +26012,7 @@ var ISSUE_UPDATE_INPUT = {
     ...REPOSITORY_FIELDS,
     number: NUMBER_SCHEMA,
     title: { type: "string", title: "Title", minLength: 1, maxLength: 256, description: "The issue's new title." },
-    body: { type: "string", title: "Description", maxLength: 65536, description: "The issue's new description, as Markdown." },
+    body: { type: "string", title: "Description", maxLength: TEXT_MAX, description: "The issue's new description, as Markdown, in at most 24,000 characters." },
     state: { type: "string", title: "State", enum: ["open", "closed"], description: "Close the issue, or open it again." },
     labels: {
       type: "array",
@@ -26028,7 +26038,7 @@ var PR_REVIEW_INPUT = {
       enum: ["COMMENT", "APPROVE", "REQUEST_CHANGES"],
       description: "Comment without a verdict, approve the change, or ask for changes."
     },
-    body: { type: "string", title: "Review", maxLength: 65536, description: "The review's text; an approval may leave it out." }
+    body: { type: "string", title: "Review", maxLength: TEXT_MAX, description: "The review's text, in at most 24,000 characters; an approval may leave it out." }
   },
   required: ["owner", "repo", "number", "event"],
   additionalProperties: false
@@ -26047,7 +26057,7 @@ var PR_MERGE_INPUT = {
       description: "How GitHub merges the commits; merge by default."
     },
     title: { type: "string", title: "Commit title", maxLength: 256, description: "The merge commit's title, for a merge commit." },
-    message: { type: "string", title: "Commit message", maxLength: 65536, description: "The merge commit's message, for a merge commit." },
+    message: { type: "string", title: "Commit message", maxLength: TEXT_MAX, description: "The merge commit's message, in at most 24,000 characters, for a merge commit." },
     sha: {
       type: "string",
       title: "Head commit",
@@ -26068,16 +26078,16 @@ var PR_CREATE_INPUT = {
     head: {
       type: "string",
       title: "Head branch",
-      pattern: "^[A-Za-z0-9._/@+-]{1,200}$",
+      pattern: "^(?:[A-Za-z0-9][A-Za-z0-9-]{0,38}:)?[A-Za-z0-9._/@+-]{1,200}$",
       description: "The branch the change is on, such as queue-retry, or owner:branch for another fork."
     },
     base: {
       type: "string",
       title: "Base branch",
       pattern: "^[A-Za-z0-9._/@+-]{1,200}$",
-      description: "The branch the change goes into, such as main."
+      description: "The branch the change goes into, such as main, in this repository and never another fork."
     },
-    body: { type: "string", title: "Description", maxLength: 65536, description: "The pull request's description, as Markdown." },
+    body: { type: "string", title: "Description", maxLength: TEXT_MAX, description: "The pull request's description, as Markdown, in at most 24,000 characters." },
     draft: { type: "boolean", title: "Draft", description: "Open the pull request as a draft." }
   },
   required: ["owner", "repo", "title", "head", "base"],
@@ -26127,11 +26137,11 @@ var comment = {
   input: COMMENT_INPUT,
   build(input) {
     const target = thread2(input);
-    const body = block(input, "body", 65536, true);
+    const body = block(input, "body", TEXT_MAX, true);
     return {
       checked: { owner: target.owner, repo: target.repo, number: target.number, body },
       call: { method: "POST", path: `${target.path}/issues/${target.number}/comments`, body: { body } },
-      changes: [`Post one comment on ${target.where}.`, `Everyone who can read ${target.where} sees the comment.`],
+      changes: [change(`Post one comment on ${target.where}.`), change(`Everyone who can read ${target.where} sees the comment.`)],
       reaches: [reachThread(target)]
     };
   }
@@ -26143,7 +26153,7 @@ var issueCreate = {
   build(input) {
     const target = repository(input);
     const title = line(input, "title", 256, true);
-    const body = block(input, "body", 65536, false);
+    const body = block(input, "body", TEXT_MAX, false);
     const labels = labelList(input, "labels", false);
     return {
       checked: { owner: target.owner, repo: target.repo, title, ...body === void 0 ? {} : { body }, ...labels === void 0 ? {} : { labels } },
@@ -26152,7 +26162,7 @@ var issueCreate = {
         path: `${target.path}/issues`,
         body: { title, ...body === void 0 ? {} : { body }, ...labels === void 0 ? {} : { labels } }
       },
-      changes: [`Open one issue in ${target.where}.`, `Every watcher of ${target.where} sees the new issue.`],
+      changes: [change(`Open one issue in ${target.where}.`), change(`Every watcher of ${target.where} sees the new issue.`)],
       reaches: [reachRepository(target)]
     };
   }
@@ -26164,7 +26174,7 @@ var issueUpdate = {
   build(input) {
     const target = thread2(input);
     const title = line(input, "title", 256, false);
-    const body = block(input, "body", 65536, false);
+    const body = block(input, "body", TEXT_MAX, false);
     const state = input["state"] === void 0 ? void 0 : choice(input, "state", ISSUE_STATES);
     const labels = labelList(input, "labels", false);
     if (title === void 0 && body === void 0 && state === void 0 && labels === void 0) {
@@ -26196,7 +26206,7 @@ var issueUpdate = {
           ...labels === void 0 ? {} : { labels }
         }
       },
-      changes: [`Change ${fields.join(", ")} on ${target.where}.`, `Everyone who can read ${target.where} sees the change.`],
+      changes: [change(`Change ${fields.join(", ")} on ${target.where}.`), change(`Everyone who can read ${target.where} sees the change.`)],
       reaches: [reachThread(target)]
     };
   }
@@ -26208,7 +26218,7 @@ var prReview = {
   build(input) {
     const target = thread2(input);
     const verdict = choice(input, "event", VERDICTS);
-    const body = block(input, "body", 65536, verdict !== "APPROVE");
+    const body = block(input, "body", TEXT_MAX, verdict !== "APPROVE");
     if (verdict !== "APPROVE" && body === void 0) refuse2("A review that does not approve needs a body");
     return {
       checked: { owner: target.owner, repo: target.repo, number: target.number, event: verdict, ...body === void 0 ? {} : { body } },
@@ -26217,7 +26227,7 @@ var prReview = {
         path: `${target.path}/pulls/${target.number}/reviews`,
         body: { event: verdict, ...body === void 0 ? {} : { body } }
       },
-      changes: [`Submit one ${REVIEW_VERDICTS[verdict]} on ${target.where}.`, `The author and every reviewer of ${target.where} see the review.`],
+      changes: [change(`Submit one ${REVIEW_VERDICTS[verdict]} on ${target.where}.`), change(`The author and every reviewer of ${target.where} see the review.`)],
       reaches: [reachThread(target)]
     };
   }
@@ -26230,7 +26240,7 @@ var prMerge = {
     const target = thread2(input);
     const method = choice(input, "method", MERGE_METHODS, "merge");
     const title = line(input, "title", 256, false);
-    const message2 = block(input, "message", 65536, false);
+    const message2 = block(input, "message", TEXT_MAX, false);
     const sha = input["sha"] === void 0 ? void 0 : segment("sha", input["sha"], COMMIT, "a lower-case hex commit id of 7 to 40 characters");
     return {
       checked: {
@@ -26252,7 +26262,7 @@ var prMerge = {
           ...sha === void 0 ? {} : { sha }
         }
       },
-      changes: [`Merge ${target.where} with a ${method} merge.`, "A merge cannot be undone from this plugin."],
+      changes: [change(`Merge ${target.where} with a ${method} merge.`), "A merge cannot be undone from this plugin."],
       reaches: [reachThread(target)]
     };
   }
@@ -26264,11 +26274,11 @@ var prCreate = {
   build(input) {
     const target = repository(input);
     const title = line(input, "title", 256, true);
-    branch("head", input["head"]);
-    branch("base", input["base"]);
+    branch("head", input["head"], true);
+    branch("base", input["base"], false);
     const head = input["head"];
     const base2 = input["base"];
-    const body = block(input, "body", 65536, false);
+    const body = block(input, "body", TEXT_MAX, false);
     const draft = input["draft"];
     if (draft !== void 0 && typeof draft !== "boolean") refuse2("draft must be true or false");
     return {
@@ -26278,7 +26288,7 @@ var prCreate = {
         path: `${target.path}/pulls`,
         body: { title, head, base: base2, ...body === void 0 ? {} : { body }, ...draft === void 0 ? {} : { draft } }
       },
-      changes: [`Open one pull request from ${head} into ${base2} in ${target.where}.`, `The repository's watchers and its reviewers see the new pull request.`],
+      changes: [change(`Open one pull request from ${head} into ${base2} in ${target.where}.`), `The repository's watchers and its reviewers see the new pull request.`],
       reaches: [reachRepository(target)]
     };
   }
@@ -26293,7 +26303,7 @@ var labelAdd = {
     return {
       checked: { owner: target.owner, repo: target.repo, number: target.number, labels },
       call: { method: "POST", path: `${target.path}/issues/${target.number}/labels`, body: { labels } },
-      changes: [`Add ${labels.join(", ")} to ${target.where}.`, `Everyone who can read ${target.where} sees the labels.`],
+      changes: [change(`Add ${labels.join(", ")} to ${target.where}.`), change(`Everyone who can read ${target.where} sees the labels.`)],
       reaches: [reachThread(target)]
     };
   }
@@ -26307,7 +26317,7 @@ var notificationRead = {
     return {
       checked: { threadId },
       call: { method: "PATCH", path: `/notifications/threads/${threadId}` },
-      changes: [`Mark notification ${threadId} read.`, "This changes the signed-in user's own inbox only."],
+      changes: [change(`Mark notification ${threadId} read.`), "This changes the signed-in user's own inbox only."],
       reaches: [{ id: `github:notification:${threadId}`, label: `Notification ${threadId}` }]
     };
   }
@@ -27180,16 +27190,40 @@ async function issuesSnapshot(call, request, now) {
 var MAX_ITEMS = 30;
 var DEFAULT_ITEMS = 20;
 var ITEMS_BUDGET = 56e3;
+var URL_MAX = 2048;
 var cut2 = (value, max) => {
   if (typeof value !== "string") return void 0;
   const text5 = value.replace(/\s+/g, " ").trim();
   if (text5 === "") return void 0;
   return text5.length <= max ? text5 : `${text5.slice(0, max - 3)}...`;
 };
+function webUrl(candidate) {
+  if (typeof candidate !== "string" || candidate === "" || candidate.length > URL_MAX) return void 0;
+  try {
+    return new URL(candidate).protocol === "https:" ? candidate : void 0;
+  } catch {
+    return void 0;
+  }
+}
 var record4 = (value) => typeof value === "object" && value !== null && !Array.isArray(value) ? value : void 0;
+function patternOf(schema, arrayName, property) {
+  const root = record4(schema);
+  const properties = record4(root?.["properties"]);
+  const array2 = record4(properties?.[arrayName]);
+  const items = record4(array2?.["items"]);
+  const itemProperties = record4(items?.["properties"]);
+  const pattern = record4(itemProperties?.[property])?.["pattern"];
+  return typeof pattern === "string" ? new RegExp(pattern) : void 0;
+}
+var AT = inboxAt();
+function inboxAt() {
+  const pattern = patternOf(outputValidator("inbox")?.jsonSchema(), "items", "at");
+  if (pattern === void 0) throw new Error("the contract's inbox output names no pattern for an item's at");
+  return pattern;
+}
 function pagePath(apiPath) {
   if (typeof apiPath !== "string") return void 0;
-  const match = /^https:\/\/[^/]+\/repos\/([^/]+)\/([^/]+)\/(issues|pulls)\/([0-9]{1,12})$/.exec(apiPath);
+  const match = /^https:\/\/[^/]+(?:\/api\/v3)?\/repos\/([^/]+)\/([^/]+)\/(issues|pulls)\/([0-9]{1,12})$/.exec(apiPath);
   if (match === null) return void 0;
   const [, owner, repo, kind, number3] = match;
   return `/${owner}/${repo}/${kind === "pulls" ? "pull" : "issues"}/${number3}`;
@@ -27200,15 +27234,18 @@ function item2(raw, web) {
   const subject = record4(thread3["subject"]);
   const repository2 = record4(thread3["repository"]);
   const id = cut2(thread3["id"], 128);
-  const at = cut2(thread3["updated_at"], 64);
-  if (id === void 0 || at === void 0 || !Number.isFinite(Date.parse(at))) return void 0;
+  const updated = thread3["updated_at"];
+  const at = typeof updated === "string" && AT.test(updated) && Number.isFinite(Date.parse(updated)) ? updated : void 0;
+  if (id === void 0 || at === void 0) return void 0;
   const type = cut2(subject?.["type"], 40);
   const title = cut2(subject?.["title"], 120) ?? type ?? "A GitHub notification";
   const from = cut2(repository2?.["full_name"], 60);
   const reason = cut2(thread3["reason"], 40);
   const path = pagePath(subject?.["url"]);
-  const landing = cut2(repository2?.["html_url"], 2048);
-  const url2 = path !== void 0 ? `${web}${path}` : landing !== void 0 && landing.startsWith("https://") ? landing : void 0;
+  const url2 = path !== void 0 ? webUrl(`${web}${path}`) : webUrl(repository2?.["html_url"]);
+  for (const value of [id, title, from, url2]) {
+    if (value !== void 0 && secretKinds(value).length > 0) return void 0;
+  }
   const preview = [type, reason === void 0 ? void 0 : reason.replaceAll("_", " ")].filter((part) => part !== void 0).join(", ");
   const shown = cut2(preview, 200);
   return {
@@ -27248,12 +27285,16 @@ async function notificationsSnapshot(get, request, web, now) {
   }
   const raws = output.data;
   const items = [];
+  let whole = !output.truncated && raws.length < limit;
   for (const raw of raws.slice(0, limit)) {
     const built = item2(raw, web);
-    if (built !== void 0) items.push(built);
+    if (built === void 0) whole = false;
+    else items.push(built);
   }
-  while (items.length > 0 && Buffer.byteLength(JSON.stringify({ unread: null, items })) > ITEMS_BUDGET) items.pop();
-  const whole = !output.truncated && raws.length < limit;
+  while (items.length > 0 && Buffer.byteLength(JSON.stringify({ unread: null, items })) > ITEMS_BUDGET) {
+    items.pop();
+    whole = false;
+  }
   const unread = whole ? items.filter((held) => held.important === true).length : null;
   return {
     data: { unread, items, unit: "unread", label: "GitHub notifications" },

@@ -1,6 +1,7 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
 import { checkManifest } from "@we-the-rebel-alliance/plugin-contract/manifest"
+import { COMMIT_INPUT } from "@we-the-rebel-alliance/plugin-contract/register"
 import { manifest, packageName, version } from "../../src/manifest.ts"
 
 const methods = Object.entries(manifest.methods)
@@ -32,9 +33,9 @@ test("every callable is declared once: 125 methods, the inventory's classes", ()
   assert.equal(new Set(methods.map(([name]) => name)).size, methods.length)
 })
 
-test("the methods that take an account say so, and only status and accounts_list take none", () => {
+test("the methods that take an account say so, and only status, accounts_list and a commit take none", () => {
   for (const [name, item] of methods) {
-    if (name === "status" || name === "accounts_list") assert.equal(item.accounts, "none", name)
+    if (name === "status" || name === "accounts_list" || item.commits !== undefined) assert.equal(item.accounts, "none", name)
     else assert.equal(item.accounts, "optional", name)
   }
   assert.equal(manifest.methods["probe"]?.class, "read")
@@ -221,6 +222,27 @@ test("every typed action names its own preview and commit, with a titled input, 
   }
   for (const id of ["github.comment", "github.pr-review"]) {
     assert.equal(manifest.actions.find((held) => held.id === id)?.effect, "notify", id)
+  }
+})
+
+test("every commit takes only { planId }, so it is declared accounts: none and refuses an account", () => {
+  const commits = methods.filter(([, item]) => item.commits !== undefined)
+  assert.equal(commits.length, 10)
+  for (const [name, item] of commits) {
+    assert.equal(item.accounts, "none", name)
+    // The register's commit input is { planId } alone, so an account in it is a bad input, not an ignored field.
+    assert.deepEqual(Object.keys(COMMIT_INPUT.properties ?? {}), ["planId"], name)
+  }
+})
+
+test("a pull request action names github.pulls as well as github.issues, so a PR write nudges both", () => {
+  const pulls = manifest.sources.find((item) => item.id === "github.pulls")
+  assert.ok(pulls !== undefined)
+  for (const id of ["github.pr-review", "github.pr-merge", "github.pr-create", "github.label-add", "github.issue-update", "github.comment"]) {
+    const action = manifest.actions.find((held) => held.id === id)
+    assert.ok(action !== undefined, id)
+    assert.ok((action.appliesTo?.sources ?? []).includes("github.pulls"), `${id}: github.pulls`)
+    assert.ok((action.appliesTo?.sources ?? []).includes("github.issues"), `${id}: github.issues`)
   }
 })
 

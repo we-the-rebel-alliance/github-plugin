@@ -76,8 +76,13 @@ check each phase against the same declaration.
 The other eight actions are typed. `src/typed-actions.ts` holds, for each one, its input schema as JSON Schema 2020-12
 and one builder that checks the input and answers the one REST call it sends, with the sentences a person reads. A
 builder does no I/O, so a preview cannot write. Every path segment is checked against the characters GitHub sends as
-themselves and then encoded, and a branch name refuses an empty or `..` segment, so nothing a caller supplies becomes
-another path. A typed commit does not send the plan's own path: it rebuilds the call from the plan's checked `input`,
+themselves and then encoded, and a branch name refuses a leading hyphen and an empty or `..` segment, so nothing a caller
+supplies becomes another path. A pull request's `head` may carry one `owner:` prefix for another fork; its `base` may not
+carry a colon, so a base branch never names a fork. A label refuses a newline or another control character. Every sentence
+a person reads is cut to the register's 500-character limit, while the checked input keeps a whole label list. A body or
+a commit message is at most 24,000 characters, and at most 26,000 bytes of JSON, so the plan, which carries the text
+twice, stays inside the register's 65,536-byte plan limit. A typed commit does not send the plan's own path: it rebuilds
+the call from the plan's checked `input`,
 so a plan that a caller tampered with still reaches only the resource its fields name. A typed action answers the result
 `{ ok, status, data?, truncated, nextStep?, url? }` marked `trust: "untrusted"`, and a change emits `changed` for each
 source the action names in `appliesTo`.
