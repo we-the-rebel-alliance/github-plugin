@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- Move the plugin onto `plugin-contract` `v0.0.0-beta`, commit `06404083bb6a9f201e05c95410afefcbee0ca570`.
+  The plugin stays at version 0.0.11, because this change upgrades the contract and no release is cut with it.
+
 ## 0.0.11 (2026-12-21)
 
 - **A notifications inbox source.** `notifications` reads the signed-in user's newest GitHub notifications as the

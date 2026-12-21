@@ -59,7 +59,8 @@ function pagesIn(directory: string): string[] {
 
 test("package.json pins the contract at a release tag over git+https", () => {
   const { spec } = pinned()
-  assert.match(spec, /^git\+https:\/\/github\.com\/we-the-rebel-alliance\/plugin-contract\.git#v\d+\.\d+\.\d+$/)
+  // A release tag is vX.Y.Z, and a prerelease such as v0.0.0-beta adds one hyphenated suffix.
+  assert.match(spec, /^git\+https:\/\/github\.com\/we-the-rebel-alliance\/plugin-contract\.git#v\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/)
 })
 
 test("the lockfile resolves the contract at the pinned tag, over git+https, at a commit", () => {
