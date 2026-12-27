@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.0.0-beta.7 (2026-12-27)
+
+- Updates `@we-the-rebel-alliance/plugin-contract` to `v0.0.0-beta.5` (`3081bcae078bbaa07cdee097e6dc96427004bce5`, runtime account guard and tool prompting updates) and rebuilds the bundle.
+
 ## 0.0.0-beta.6 (2026-12-27)
 
 - **Contract:** moves to `plugin-contract` v0.0.0-beta.4, commit `df67af905f984eb7d88ec2eae63bedfa25e61bc2`, preserving `retryAfterSec` across contract error helpers and RPC failures.

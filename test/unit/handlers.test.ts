@@ -24,7 +24,7 @@ test("status reports the plugin, the host, both aliases and a ready state", asyn
   const sent: Sent[] = []
   const answer = (await run(runtime, "status", {}, "work", sent)) as Record<string, unknown>
   assert.equal(answer["name"], "github")
-  assert.equal(answer["version"], "0.0.0-beta.6")
+  assert.equal(answer["version"], "0.0.0-beta.7")
   assert.deepEqual(answer["host"], {
     version: "2.6.7",
     range: "2.6.7",
