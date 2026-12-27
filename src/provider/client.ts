@@ -52,6 +52,7 @@ export interface Provider {
     readonly credential: Credential
     readonly input: ApiInput
     readonly repositories?: readonly string[] | undefined
+    readonly follow?: "never" | undefined
     readonly root: string
     readonly signal?: AbortSignal | undefined
   }): Promise<ApiAnswer>
@@ -81,6 +82,7 @@ export function createProvider(options: ProviderOptions): Provider {
       maxReadBytes?: number
       maxInlineBytes?: number
       repositories?: ReadonlySet<string> | undefined
+      follow?: "never" | undefined
       now?: () => number
     },
   ): CallDeps => {
@@ -97,6 +99,7 @@ export function createProvider(options: ProviderOptions): Provider {
       root: input.root,
       ...(credential.host === undefined ? {} : { enterprise: true }),
       ...(input.repositories === undefined ? {} : { repositories: input.repositories }),
+      ...(input.follow === undefined ? {} : { follow: input.follow }),
       ...(input.maxReadBytes === undefined ? {} : { maxReadBytes: input.maxReadBytes }),
       ...(input.maxInlineBytes === undefined ? {} : { maxInlineBytes: input.maxInlineBytes }),
       ...(input.now === undefined ? {} : { now: input.now }),
@@ -126,6 +129,7 @@ export function createProvider(options: ProviderOptions): Provider {
         ...(input.signal === undefined ? {} : { signal: input.signal }),
         root: input.root,
         ...(repositories === undefined ? {} : { repositories }),
+        ...(input.follow === undefined ? {} : { follow: input.follow }),
       })
       const described = describeCall(input.input, endpoints)
       const output = "graphql" in input.input ? await callGraphql(input.input, deps) : await callRest(input.input, restTarget(input.input, endpoints), deps)

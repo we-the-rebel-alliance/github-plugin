@@ -676,6 +676,8 @@ const TYPED_CASES = [
   { id: "github.pr-create", input: { owner: "example", repo: "work", title: "A granted pull request", head: "queue-retry", base: "main" } },
   { id: "github.label-add", input: { owner: "example", repo: "work", number: 7, labels: ["ops"] } },
   { id: "github.notification-read", input: { threadId: "101" } },
+  { id: "github.pr-automerge", input: { owner: "example", repo: "work", number: 8, method: "squash" } },
+  { id: "github.assign", input: { owner: "example", repo: "work", number: 7, assignees: ["ana-work"], operation: "add" } },
 ] as const
 
 test("every typed action previews and commits through act, under a host-signed grant", async () => {

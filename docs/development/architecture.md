@@ -10,7 +10,7 @@ The plugin is one `Plugin.define` entry, one `register` call, and one provider d
 | Manifest | `src/manifest.ts` | reads `package.json` `capabilities`, checks it with the contract's manifest module |
 | Accounts | `src/accounts.ts` | the `mcp` mechanism per alias, the Enterprise integration, the sign-in methods, credential resolution, status states |
 | Actions | `src/actions.ts` | every action's plan and commit: `github.api`'s API answer, `github.revoke`'s local forget, and the typed actions built from `src/typed-actions.ts` |
-| Typed actions | `src/typed-actions.ts` | one input schema, one checked call and the words a person reads for each of the eight typed actions; a builder does no I/O |
+| Typed actions | `src/typed-actions.ts` | one input schema, one checked call and the words a person reads for each of the ten typed actions; a builder does no I/O |
 | Grants | `src/grant.ts` | the host's published Ed25519 action key, and the durable `grant:jti:` single-use ledger over OpenCode storage |
 | Skills | `src/skills.ts` | reads every `skills/<name>/SKILL.md`, parses its YAML frontmatter (including `>` and `\|` block scalars), checks it and registers it through `ctx.skill.transform` |
 | Handlers | `src/handlers/` | one file per method: `status`, `probe`, `events_list`, `issues`, `notifications`, `api`; the action methods come from `src/actions.ts` |
@@ -89,9 +89,9 @@ the same declaration. Pass-through `mcp:` methods work by class, and `src/mcp-cl
 the Actions and Copilot quota-spending tools; `plan_*` and `commit_*` methods ask for explicit confirmation at `all`
 and `ask-changes`, and commits are denied under `read-only`.
 
-The other eight actions are typed. `src/typed-actions.ts` holds, for each one, its input schema as JSON Schema 2020-12
-and one builder that checks the input and answers the one REST call it sends, with the sentences a person reads. A
-builder does no I/O, so a preview cannot write. Every path segment is checked against the characters GitHub sends as
+The other ten actions are typed. `src/typed-actions.ts` holds, for each one, its input schema as JSON Schema 2020-12
+and one builder that checks the input and answers the one REST call or GraphQL mutation it sends, with the sentences a person reads. A
+builder does no I/O, so a preview cannot write (for `github.pr-automerge`, the pull request node id is resolved at commit time). Every path segment is checked against the characters GitHub sends as
 themselves and then encoded, and a branch name refuses a leading hyphen and an empty or `..` segment, so nothing a caller
 supplies becomes another path. A pull request's `head` may carry one `owner:` prefix for another fork; its `base` may not
 carry a colon, so a base branch never names a fork. A label refuses a newline or another control character. Every sentence

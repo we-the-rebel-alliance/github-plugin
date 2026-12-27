@@ -262,6 +262,8 @@ export type CallDeps = {
   readonly repositories?: ReadonlySet<string> | undefined
   /** Clock for parsing HTTP-date Retry-After headers; defaults to Date.now. */
   readonly now?: () => number
+  /** Override redirect policy for REST reads; defaults to "api" for GET/HEAD and "never" for writes. */
+  readonly follow?: Follow | undefined
 }
 
 /** How a request may follow redirects: never for a change; for a read, within the API base; a download also to storage hosts. */
@@ -451,7 +453,7 @@ export async function callRest(input: RestInput, target: RestTarget, deps: CallD
     return { ...base(response), download: saved, truncated: false, trust: TRUST }
   }
 
-  const follow: Follow = input.method === "GET" || input.method === "HEAD" ? "api" : "never"
+  const follow: Follow = deps.follow ?? (input.method === "GET" || input.method === "HEAD" ? "api" : "never")
   const response = await send(target.url, { method: input.method, headers, body }, deps, { follow, what: `${input.method} ${target.path}`, write })
   let first: Body
   try {

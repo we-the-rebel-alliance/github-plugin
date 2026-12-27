@@ -39,7 +39,7 @@ test("the installed manifest is v2, private, exact-host and carries complete act
   const checked = checkManifest(manifest)
   assert.equal(checked.ok, true, checked.ok ? "" : checked.problems.join("; "))
   assert.equal(manifest.version, 2)
-  assert.equal(version, "0.0.0-beta.4")
+  assert.equal(version, "0.0.0-beta.5")
   assert.deepEqual(manifest.plugin.host, { opencode: "2.6.7", tested: [] })
   assert.equal(manifest.sources.length, 4)
   for (const source of manifest.sources) {
@@ -68,7 +68,7 @@ test("the installed manifest is v2, private, exact-host and carries complete act
   assert.equal(findSource(manifest, "github.activity")?.scope, undefined)
   assert.equal(findSource(manifest, "github.notifications")?.scope, undefined)
 
-  assert.equal(manifest.actions.length, 10)
+  assert.equal(manifest.actions.length, 12)
   for (const action of manifest.actions) {
     assert.ok(action.title.length > 0 && action.title.length <= 80, action.id)
     assert.ok(action.description.length > 0 && action.description.length <= 300, action.id)
@@ -90,6 +90,8 @@ test("the installed manifest is v2, private, exact-host and carries complete act
     "github.pr-create": ["notify"],
     "github.label-add": ["notify"],
     "github.notification-read": ["local"],
+    "github.pr-automerge": ["notify", "irreversible"],
+    "github.assign": ["notify"],
   })
 })
 
@@ -514,6 +516,18 @@ test("every appliesTo.events mapping names emitted kinds and ids the action inpu
   ])
   const notificationRead = manifest.actions.find((action) => action.id === "github.notification-read")
   assert.deepEqual(notificationRead?.appliesTo?.events, [{ kind: "event", input: { threadId: "ids.threadId" } }])
+  const issueUpdate = manifest.actions.find((action) => action.id === "github.issue-update")
+  assert.deepEqual(issueUpdate?.appliesTo?.events, [
+    { kinds: ["issue", "pr"], input: { owner: "ids.owner", repo: "ids.repo", number: "ids.number" } },
+  ])
+  const assign = manifest.actions.find((action) => action.id === "github.assign")
+  assert.deepEqual(assign?.appliesTo?.events, [
+    { kinds: ["issue", "pr"], input: { owner: "ids.owner", repo: "ids.repo", number: "ids.number" } },
+  ])
+  const automerge = manifest.actions.find((action) => action.id === "github.pr-automerge")
+  assert.deepEqual(automerge?.appliesTo?.events, [
+    { kind: "pr", input: { owner: "ids.owner", repo: "ids.repo", number: "ids.number" }, promptField: "message" },
+  ])
 })
 
 test("unhosted status, events and probe claim no verified issuer, person, project or grant", async () => {

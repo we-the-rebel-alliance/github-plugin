@@ -33,6 +33,9 @@ const MERGE = { owner: "example", repo: "work", number: 8, method: "squash" }
 const PULL_CREATE = { owner: "example", repo: "work", title: "Retry the webhook delivery", head: "queue-retry", base: "main" }
 const LABELS = { owner: "example", repo: "work", number: 7, labels: ["ops"] }
 const NOTIFICATION = { threadId: "101" }
+const ASSIGN_ADD = { owner: "example", repo: "work", number: 7, assignees: ["ana-work"], operation: "add" }
+const ASSIGN_REMOVE = { owner: "example", repo: "work", number: 7, assignees: ["ana-work"], operation: "remove" }
+const AUTOMERGE = { owner: "example", repo: "work", number: 8, method: "squash" }
 
 const CASES = [
   { id: "github.comment", input: COMMENT, method: "POST", path: "/repos/example/work/issues/7/comments", status: 201 },
@@ -43,6 +46,7 @@ const CASES = [
   { id: "github.pr-create", input: PULL_CREATE, method: "POST", path: "/repos/example/work/pulls", status: 201 },
   { id: "github.label-add", input: LABELS, method: "POST", path: "/repos/example/work/issues/7/labels", status: 200 },
   { id: "github.notification-read", input: NOTIFICATION, method: "PATCH", path: "/notifications/threads/101", status: 205 },
+  { id: "github.assign", input: ASSIGN_ADD, method: "POST", path: "/repos/example/work/issues/7/assignees", status: 201 },
 ] as const
 
 test("every typed action's preview writes nothing, and names its one call in words a person reads", async () => {
@@ -145,6 +149,12 @@ test("every path segment is checked, so a traversal or a nested path is refused 
     { id: "github.label-add", input: { ...LABELS, labels: ["ops", ""] } },
     { id: "github.notification-read", input: { threadId: "../101" } },
     { id: "github.notification-read", input: { threadId: "101/comments" } },
+    { id: "github.assign", input: { ...ASSIGN_ADD, assignees: [] } },
+    { id: "github.assign", input: { ...ASSIGN_ADD, assignees: ["bad/login"] } },
+    { id: "github.assign", input: { ...ASSIGN_ADD, operation: "replace" } },
+    { id: "github.pr-automerge", input: { ...AUTOMERGE, method: "octopus" } },
+    { id: "github.pr-automerge", input: { ...AUTOMERGE, sha: "not-a-commit" } },
+    { id: "github.pr-automerge", input: { ...AUTOMERGE, owner: ".." } },
   ]
   for (const held of injections) {
     const { plan } = handlers(runtime, held.id)
@@ -186,6 +196,8 @@ test("each typed action answers a named title and an input schema whose properti
     "github.pr-create",
     "github.label-add",
     "github.notification-read",
+    "github.pr-automerge",
+    "github.assign",
   ])
   for (const action of TYPED_ACTIONS) {
     assert.ok(action.title.length > 0, action.id)
@@ -381,6 +393,7 @@ test("the longest body of escapes plus multi-byte title and labels stays inside 
       ["plan_issue_update", { owner, repo, number: 2_147_483_647, title, body, state: "closed", labels }],
       ["plan_pr_review", { owner, repo, number: 2_147_483_647, event: "COMMENT", body }],
       ["plan_pr_merge", { owner, repo, number: 2_147_483_647, method: "squash", title, message: body }],
+      ["plan_pr_automerge", { owner, repo, number: 2_147_483_647, method: "squash", title, message: body }],
       ["plan_pr_create", { owner, repo, title, head, base, body }],
     ]
     for (const [method, input] of inputs) {
@@ -427,4 +440,256 @@ test("a label with a newline or another control character is refused before any 
     )
   }
   assert.deepEqual(fake.calls, [])
+})
+
+test("github.assign supports removing assignees and defaults operation to add", async () => {
+  const { runtime, fake } = setup()
+  const { plan, commit } = handlers(runtime, "github.assign")
+  const defaultPlan = (await plan.run({ owner: "example", repo: "work", number: 7, assignees: ["ana-work"] }, callFor("work"))) as {
+    output: { input: { operation: string }; call: { method: string; path: string; body: { assignees: string[] } } }
+  }
+  assert.equal(defaultPlan.output.input.operation, "add")
+  assert.equal(defaultPlan.output.call.method, "POST")
+  assert.equal(defaultPlan.output.call.path, "/repos/example/work/issues/7/assignees")
+  assert.deepEqual(defaultPlan.output.call.body, { assignees: ["ana-work"] })
+
+  const removePlan = (await plan.run(ASSIGN_REMOVE, callFor("work"))) as Record<string, unknown>
+  assert.deepEqual(fake.calls, [], "preview performs no I/O")
+  const removeOut = removePlan["output"] as { call: { method: string; path: string; body: { assignees: string[] } } }
+  assert.equal(removeOut.call.method, "DELETE")
+  assert.equal(removeOut.call.path, "/repos/example/work/issues/7/assignees")
+  assert.deepEqual(removeOut.call.body, { assignees: ["ana-work"] })
+
+  const sent: Sent[] = []
+  const committed = (await commit.run({}, { ...callFor("work", sent), plan: removePlan })) as { trust: string; output: { ok: boolean; status: number; url?: string } }
+  assert.equal(committed.trust, "untrusted")
+  assert.equal(committed.output.ok, true)
+  assert.equal(committed.output.status, 200)
+  assert.equal(committed.output.url, "https://github.com/example/work/issues/7")
+  assert.deepEqual(fake.calls, ["DELETE /repos/example/work/issues/7/assignees"])
+  assert.deepEqual(
+    sent.map((item) => item.data),
+    ["github.activity", "github.issues", "github.pulls"].map((capability) => ({ capability, account: "work", reason: "write" })),
+  )
+})
+
+test("github.pr-automerge previews without I/O, resolves node_id, runs GraphQL, and reports disabled auto-merge cleanly", async () => {
+  const { runtime, fake } = setup()
+  const { plan, commit } = handlers(runtime, "github.pr-automerge")
+  const fullSha = "1a2b3c4d5e6f7a8b9c0d1e2f3a4b5c6d7e8f9a0b"
+  const preview = (await plan.run({ ...AUTOMERGE, title: "Auto squash", message: "Merge when green.", sha: fullSha }, callFor("work"))) as Record<string, unknown>
+  assert.equal(preview["method"], "commit_pr_automerge")
+  assert.equal(preview["trust"], "untrusted")
+  assert.deepEqual(fake.calls, [], "preview performs no I/O")
+  const previewCall = (preview["output"] as { call: { graphql: { query: string; variables: Record<string, unknown> } } }).call
+  assert.match(previewCall.graphql.query, /enablePullRequestAutoMerge/)
+  assert.deepEqual(previewCall.graphql.variables, {
+    mergeMethod: "SQUASH",
+    commitHeadline: "Auto squash",
+    commitBody: "Merge when green.",
+    expectedHeadOid: fullSha,
+  })
+
+  const sent: Sent[] = []
+  const committed = (await commit.run({}, { ...callFor("work", sent), plan: preview })) as {
+    trust: string
+    output: { ok: boolean; status: number; url?: string }
+  }
+  assert.equal(committed.trust, "untrusted")
+  assert.equal(committed.output.ok, true)
+  assert.equal(committed.output.status, 200)
+  assert.equal(committed.output.url, "https://github.com/example/work/pull/8")
+  assert.deepEqual(fake.calls, ["GET /repos/example/work/pulls/8", "POST /graphql"])
+  assert.equal(fake.graphqlRequests[0]?.["pullRequestId"], "PR_fixture_8")
+  assert.equal(fake.graphqlRequests[0]?.["mergeMethod"], "SQUASH")
+  assert.deepEqual(
+    sent.map((item) => item.data),
+    ["github.activity", "github.issues", "github.pulls"].map((capability) => ({ capability, account: "work", reason: "write" })),
+  )
+
+  // When a repository disallows auto-merge, commit returns ok: false with a clear nextStep and emits no changed event.
+  const disabledPreview = (await plan.run({ owner: "example", repo: "work", number: 999 }, callFor("work"))) as Record<string, unknown>
+  const disabledSent: Sent[] = []
+  const disabled = (await commit.run({}, { ...callFor("work", disabledSent), plan: disabledPreview })) as {
+    output: { ok: boolean; status: number; nextStep?: string }
+  }
+  assert.equal(disabled.output.ok, false)
+  assert.equal(disabled.output.status, 200)
+  assert.match(disabled.output.nextStep ?? "", /Allow auto-merge/i)
+  assert.deepEqual(disabledSent, [])
+
+  // A commit without its plan is refused with PLAN_INVALID.
+  await assert.rejects(
+    () => commit.run({}, callFor("work")),
+    (error: unknown) => error instanceof SourceError && error.code === "PLAN_INVALID",
+  )
+})
+
+test("github.pr-automerge respects the configured repositories ceiling", async () => {
+  const fake = createFakeGitHub()
+  const runtime = runtimeFor({
+    overrides: {
+      provider: createProvider({ deviceSignIn: true, fetch: fake.fetch }),
+      repositories: () => ["example/work"],
+    },
+  })
+  const { plan, commit } = handlers(runtime, "github.pr-automerge")
+  const allowed = (await plan.run(AUTOMERGE, callFor("work"))) as Record<string, unknown>
+  const result = (await commit.run({}, { ...callFor("work"), plan: allowed })) as { output: { ok: boolean } }
+  assert.equal(result.output.ok, true)
+
+  await assert.rejects(
+    () => plan.run({ ...AUTOMERGE, repo: "other" }, callFor("work")),
+    (error: unknown) => error instanceof SourceError && error.code === "PERMISSION_DENIED",
+  )
+})
+
+test("github.pr-review supports APPROVE, REQUEST_CHANGES and COMMENT from a pull request card", async () => {
+  const { runtime, fake } = setup()
+  const { plan, commit } = handlers(runtime, "github.pr-review")
+  for (const input of [
+    { owner: "example", repo: "work", number: 8, event: "APPROVE" },
+    { owner: "example", repo: "work", number: 8, event: "APPROVE", body: "Looks good." },
+    { owner: "example", repo: "work", number: 8, event: "REQUEST_CHANGES", body: "Please add a test." },
+    { owner: "example", repo: "work", number: 8, event: "COMMENT", body: "One small question." },
+  ]) {
+    const preview = (await plan.run(input, callFor("work"))) as Record<string, unknown>
+    const result = (await commit.run({}, { ...callFor("work"), plan: preview })) as { output: { ok: boolean; status: number } }
+    assert.equal(result.output.ok, true, JSON.stringify(input))
+    assert.equal(result.output.status, 200, JSON.stringify(input))
+  }
+  assert.equal(fake.calls.filter((call) => call === "POST /repos/example/work/pulls/8/reviews").length, 4)
+})
+
+test("github.pr-automerge requires a full 40-char SHA and omits commit text on rebase", async () => {
+  const { runtime, fake } = setup()
+  const automerge = handlers(runtime, "github.pr-automerge")
+  const merge = handlers(runtime, "github.pr-merge")
+
+  await assert.rejects(
+    () => automerge.plan.run({ ...AUTOMERGE, sha: "1a2b3c4d5e6f" }, callFor("work")),
+    (error: unknown) => error instanceof SourceError && error.code === "INPUT_INVALID",
+  )
+  // REST github.pr-merge still accepts abbreviated SHAs.
+  const mergePreview = (await merge.plan.run({ ...MERGE, sha: "1a2b3c4d5e6f" }, callFor("work"))) as Record<string, unknown>
+  assert.equal(mergePreview["method"], "commit_pr_merge")
+
+  const rebasePreview = (await automerge.plan.run(
+    { ...AUTOMERGE, method: "rebase", title: "Ignored headline", message: "Ignored body." },
+    callFor("work"),
+  )) as { output: { call: { graphql: { variables: Record<string, unknown> } } } }
+  assert.deepEqual(rebasePreview.output.call.graphql.variables, { mergeMethod: "REBASE" })
+  assert.deepEqual(fake.calls, [])
+})
+
+test("github.pr-automerge refuses redirects and mismatched PR number or repository without calling GraphQL", async () => {
+  const cases: readonly { name: string; respond: () => Response }[] = [
+    {
+      name: "301 redirect",
+      respond: () => new Response(null, { status: 301, headers: { location: "https://api.github.com/repos/other/repo/pulls/8" } }),
+    },
+    {
+      name: "mismatched number",
+      respond: () =>
+        new Response(JSON.stringify({ number: 9, node_id: "PR_wrong_num", base: { repo: { full_name: "example/work" } } }), {
+          status: 200,
+          headers: { "content-type": "application/json" },
+        }),
+    },
+    {
+      name: "mismatched base.repo.full_name",
+      respond: () =>
+        new Response(JSON.stringify({ number: 8, node_id: "PR_wrong_repo", base: { repo: { full_name: "example/other" } } }), {
+          status: 200,
+          headers: { "content-type": "application/json" },
+        }),
+    },
+    {
+      name: "missing base.repo.full_name",
+      respond: () =>
+        new Response(JSON.stringify({ number: 8, node_id: "PR_no_repo" }), {
+          status: 200,
+          headers: { "content-type": "application/json" },
+        }),
+    },
+  ]
+
+  for (const item of cases) {
+    const calls: string[] = []
+    const customFetch: typeof fetch = async (input, init) => {
+      const url = new URL(String(input))
+      calls.push(`${init?.method ?? "GET"} ${url.pathname}`)
+      if (url.pathname === "/repos/example/work/pulls/8") return item.respond()
+      throw new Error(`unexpected request for ${item.name}: ${init?.method ?? "GET"} ${url.pathname}`)
+    }
+    const runtime = runtimeFor({ overrides: { provider: createProvider({ deviceSignIn: true, fetch: customFetch }) } })
+    const { plan, commit } = handlers(runtime, "github.pr-automerge")
+    const preview = (await plan.run(AUTOMERGE, callFor("work"))) as Record<string, unknown>
+    await assert.rejects(
+      () => commit.run({}, { ...callFor("work"), plan: preview }),
+      (error: unknown) => error instanceof SourceError && (item.name === "301 redirect" ? error.code === "INPUT_INVALID" : error.code === "PLAN_INVALID"),
+      item.name,
+    )
+    assert.deepEqual(calls, ["GET /repos/example/work/pulls/8"], item.name)
+  }
+})
+
+test("graphqlFailureStep runs only on GraphQL actions, narrows branch-protection matching, and maps GraphQL error types", async () => {
+  const rest422Fetch: typeof fetch = async () =>
+    new Response(JSON.stringify({ message: "Validation Failed", errors: [{ message: "Title is required" }] }), {
+      status: 422,
+      headers: { "content-type": "application/json" },
+    })
+  const restRuntime = runtimeFor({ overrides: { provider: createProvider({ deviceSignIn: true, fetch: rest422Fetch }) } })
+  const comment = handlers(restRuntime, "github.comment")
+  const commentPlan = (await comment.plan.run(COMMENT, callFor("work"))) as Record<string, unknown>
+  const commentResult = (await comment.commit.run({}, { ...callFor("work"), plan: commentPlan })) as {
+    output: { ok: boolean; status: number; nextStep?: string }
+  }
+  assert.equal(commentResult.output.ok, false)
+  assert.equal(commentResult.output.status, 422)
+  assert.equal(commentResult.output.nextStep, undefined)
+
+  const gqlCases: readonly { name: string; errors: readonly Record<string, unknown>[]; expect: RegExp | undefined }[] = [
+    { name: "bare required word", errors: [{ message: "expectedHeadOid is required" }], expect: undefined },
+    { name: "protected branch message", errors: [{ message: "Protected branch rules must be configured" }], expect: /branch protection/i },
+    { name: "RATE_LIMITED type", errors: [{ type: "RATE_LIMITED", message: "API rate limit exceeded" }], expect: /rate-limited/i },
+    { name: "FORBIDDEN type", errors: [{ type: "FORBIDDEN", message: "Resource not accessible" }], expect: /refused this call/i },
+    { name: "NOT_FOUND type", errors: [{ type: "NOT_FOUND", message: "Could not resolve" }], expect: /did not find/i },
+  ]
+  for (const item of gqlCases) {
+    const customFetch: typeof fetch = async (input) => {
+      const url = new URL(String(input))
+      if (url.pathname === "/repos/example/work/pulls/8") {
+        return new Response(JSON.stringify({ number: 8, node_id: "PR_fixture_8", base: { repo: { full_name: "example/work" } } }), {
+          status: 200,
+          headers: { "content-type": "application/json" },
+        })
+      }
+      if (url.pathname === "/graphql") {
+        return new Response(
+          JSON.stringify({
+            data: { enablePullRequestAutoMerge: { pullRequest: { url: "https://github.com/example/work/pull/8" } } },
+            errors: item.errors,
+          }),
+          { status: 200, headers: { "content-type": "application/json" } },
+        )
+      }
+      throw new Error(`unexpected ${url.pathname}`)
+    }
+    const runtime = runtimeFor({ overrides: { provider: createProvider({ deviceSignIn: true, fetch: customFetch }) } })
+    const automerge = handlers(runtime, "github.pr-automerge")
+    const preview = (await automerge.plan.run(AUTOMERGE, callFor("work"))) as Record<string, unknown>
+    const result = (await automerge.commit.run({}, { ...callFor("work"), plan: preview })) as {
+      output: { ok: boolean; status: number; nextStep?: string; url?: string }
+    }
+    assert.equal(result.output.ok, false, item.name)
+    assert.equal(result.output.status, 200, item.name)
+    assert.equal(result.output.url, undefined, `${item.name}: url omitted when ok is false`)
+    if (item.expect === undefined) {
+      assert.equal(result.output.nextStep, undefined, item.name)
+    } else {
+      assert.match(result.output.nextStep ?? "", item.expect, item.name)
+    }
+  }
 })

@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.0.0-beta.5 (2026-12-27)
+
+- Bind `github.comment`, `github.issue-update`, `github.pr-review`, `github.pr-merge`, `github.label-add`, `github.pr-automerge` and `github.assign` to `github.activity` (alongside `github.issues` and `github.pulls`), and omit `promptField` from `github.issue-update` because its fields are structured rather than one free-text message.
+- Add typed actions `github.pr-automerge` (enables GitHub auto-merge via `enablePullRequestAutoMerge`, resolving the pull request node id at commit time so preview performs no I/O) and `github.assign` (adds or removes assignees on an issue or pull request, `reversible: false`), bringing the manifest to twelve actions and 129 methods.
+- Document every action's placement and event bindings in `docs/capabilities.md`, including why `github.api`, `github.revoke`, `github.issue-create` and `github.pr-create` bind to no event.
+
 ## 0.0.0-beta.4 (2026-12-27)
 
 - `events_list` parses `Retry-After` (delta seconds or HTTP date) and `X-RateLimit-Reset` (when `X-RateLimit-Remaining` is `0`) on HTTP 429 and 403 rate-limit responses, reporting `RATE_LIMITED` with `retryAfterSec` in `failed[]` instead of `UNAVAILABLE`.
