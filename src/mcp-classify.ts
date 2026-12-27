@@ -4,9 +4,10 @@
  *
  * Triggering Actions workflow work uses Actions minutes, and Copilot assignments or reviews use Copilot capacity.
  * `merge_pull_request`, `create_pull_request` and `issue_write` overlap declared GitHub actions (which use the API
- * directly) and ask freshly every time without refusing their broader raw inputs. `create_gist` asks every time
- * because anyone with the link can open a secret gist. `create_repository` asks every time unless `private: true`.
- * `label_write` and `projects_write` ask as `delete` when `method` starts with `delete`.
+ * directly) and ask freshly every time without refusing their broader raw inputs. `create_or_update_file` and
+ * `push_files` write directly to a branch, so they ask every time too. `create_gist` asks every time because anyone
+ * with the link can open a secret gist. `create_repository` asks every time unless `private: true`. `label_write` and
+ * `projects_write` ask as `delete` when `method` starts with `delete`.
  */
 type MethodClass = "read" | "write" | "send" | "share" | "delete" | "admin" | "export"
 
@@ -19,6 +20,8 @@ const FORCED_WRITE_TOOLS: ReadonlySet<string> = new Set([
   "merge_pull_request",
   "create_pull_request",
   "issue_write",
+  "create_or_update_file",
+  "push_files",
 ])
 
 const FORCED_SHARE_TOOLS: ReadonlySet<string> = new Set(["create_gist"])

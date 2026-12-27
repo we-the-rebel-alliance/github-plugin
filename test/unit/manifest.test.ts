@@ -19,9 +19,9 @@ const REPOSITORIES_SCOPE = {
   describe: "Repositories to read, each written as owner/repo.",
 }
 
-test("the package is the github plugin at 0.0.0-beta.2", () => {
+test("the package is the github plugin at 0.0.0-beta.3", () => {
   assert.equal(packageName, "@we-the-rebel-alliance/github-plugin")
-  assert.equal(version, "0.0.0-beta.2")
+  assert.equal(version, "0.0.0-beta.3")
   assert.equal(manifest.plugin.name, "github")
   assert.equal(manifest.plugin.title, "GitHub")
   assert.equal(manifest.plugin.vendor.id, "github")

@@ -87,9 +87,13 @@ its commit ends, or at the next preview or start after its 15 minutes if nobody 
 answer of a successful commit stay for at least seven days, and a commit with an unknown outcome stays on record without
 the content, so nothing is sent twice. An ambiguous commit failure (for example a dropped connection after dispatch) is
 reported as uncertain with `UNAVAILABLE`, is not retried automatically, and leaves the plan used. Raw pass-through
-`mcp:` mutations work by class: strict classes and the quota-spending Actions and Copilot tools ask every time, ordinary
-writes follow the person's rules, and `read-only` denies every non-read call while registering the hosted MCP server
-read-only. A `repositories` ceiling is checked before every provider call on every repository-scoped route, including
+`mcp:` mutations work by class: strict classes ask every time, and so do these tools even when a saved rule allows the
+plugin: `actions_run_trigger`, `assign_copilot_to_issue`, `assign_copilot_to_issue_with_intent`,
+`create_pull_request_with_copilot`, `request_copilot_review`, `merge_pull_request`, `create_pull_request`,
+`issue_write`, `create_or_update_file`, `push_files`, `create_gist`, `create_repository` (unless `private: true`), and
+`label_write` or `projects_write` when `method` starts with `delete`. Other ordinary writes (such as `create_branch`,
+`fork_repository` and `add_comment_to_pending_review`) follow the person's rules, and `read-only` denies every non-read
+call while registering the hosted MCP server read-only. A `repositories` ceiling is checked before every provider call on every repository-scoped route, including
 raw `api` redirects, pagination links and uploads; GraphQL, whole-account feeds and pass-through MCP tools are refused
 for an alias when such a ceiling is set because they cannot be restricted to it. Malformed or off-API pagination links
 fail explicitly rather than returning a partial page as if it were complete.
