@@ -114,10 +114,10 @@ Show only the scopes the current connection requests, then the scopes the provid
 OpenCode `2.6.7` as the supported beta target, and a GitHub account.
 
 ```sh
-opencode plugin add github:we-the-rebel-alliance/github-plugin#v0.0.0-beta.3
+opencode plugin add github:we-the-rebel-alliance/github-plugin#v0.0.0-beta.4
 ```
 
-`v0.0.0-beta.3` is a beta release for OpenCode 2.6.7. Start a new session, open `/mcps`, choose `github` (or `github-<alias>`)
+`v0.0.0-beta.4` is a beta release for OpenCode 2.6.7. Start a new session, open `/mcps`, choose `github` (or `github-<alias>`)
 and sign in, or run `opencode mcp auth github`. In an app that has no `/mcps`, open its list of MCP servers in the settings and sign in there.
 For a GitHub Enterprise or repository-restricted alias (which has no MCP server), run `/connect` and choose `GitHub` (or `GitHub (<alias>)`). Ask the agent to call the plugin's `status` tool. It reports each alias, its state and one next step.
 [Quick start](docs/getting-started/quickstart.md) reads a repository and a page of activity.
@@ -155,7 +155,7 @@ python3 -m venv .cache/docs-venv
 A release is prepared in one pull request, `chore(release): prepare vX.Y.Z`, with the version and the changelog section.
 An annotated tag `v<version>` on a green commit of `master` starts the Release workflow. It checks the tag, runs the gate and
 publishes a GitHub release with the packed tarball, the conformance report and `SHA256SUMS`. A host installs it as
-`github:we-the-rebel-alliance/github-plugin#v0.0.0-beta.3`. The steps are in [Release](docs/development/release.md).
+`github:we-the-rebel-alliance/github-plugin#v0.0.0-beta.4`. The steps are in [Release](docs/development/release.md).
 
 ## Licence
 

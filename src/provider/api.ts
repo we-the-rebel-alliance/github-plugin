@@ -79,6 +79,164 @@ export interface ApiOutput {
   readonly pagination?: { readonly pages: number; readonly items: number; readonly more: boolean }
   readonly download?: { readonly path: string; readonly bytes: number; readonly sha256: string }
   readonly trust: typeof TRUST
+  /** Internal: true when GitHub answered with a primary or secondary rate limit. Stripped by provider.api(). */
+  readonly rateLimited?: boolean
+  /** Internal: whole seconds to wait before retrying, from Retry-After or X-RateLimit-Reset. Stripped by provider.api(). */
+  readonly retryAfterSec?: number
+  /** Internal: true when a 403 indicates a missing OAuth scope or token/App permission. Stripped by provider.api(). */
+  readonly missingPermission?: boolean
+}
+
+/** Strips internal provider metadata so the public api tool output matches its declared schema. */
+export function publicApiOutput(output: ApiOutput): ApiOutput {
+  if (output.rateLimited === undefined && output.retryAfterSec === undefined && output.missingPermission === undefined) return output
+  const { rateLimited: _rateLimited, retryAfterSec: _retryAfterSec, missingPermission: _missingPermission, ...rest } = output
+  return rest
+}
+
+/** Upper bound for parsed retry delays (24 hours), preventing unsafe or unbounded wait values. */
+const MAX_RETRY_AFTER_SEC = 86_400
+
+const MONTHS: Readonly<Record<string, number>> = {
+  Jan: 0,
+  Feb: 1,
+  Mar: 2,
+  Apr: 3,
+  May: 4,
+  Jun: 5,
+  Jul: 6,
+  Aug: 7,
+  Sep: 8,
+  Oct: 9,
+  Nov: 10,
+  Dec: 11,
+}
+
+// RFC 9110 §5.6.7 HTTP-date formats (all defined in GMT/UTC), plus ISO-8601 date-time with timezone offset.
+const IMF_FIXDATE = /^(?:Mon|Tue|Wed|Thu|Fri|Sat|Sun), (\d{2}) (Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) (\d{4}) (\d{2}):(\d{2}):(\d{2}) GMT$/
+const RFC850_DATE = /^(?:Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday), (\d{2})-(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)-(\d{2}) (\d{2}):(\d{2}):(\d{2}) GMT$/
+const ASCTIME_DATE = /^(?:Mon|Tue|Wed|Thu|Fri|Sat|Sun) (Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) ( \d|\d{2}) (\d{2}):(\d{2}):(\d{2}) (\d{4})$/
+const ISO_DATE_TIME = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2})(?:\.(\d+))?)?(Z|([+-])(\d{2}):(\d{2}))$/
+
+/** Builds a UTC timestamp only when every date/time component is valid and does not roll over. */
+function strictUtcMs(year: number, month: number, day: number, hour: number, minute: number, second: number, ms = 0): number | undefined {
+  if (month < 0 || month > 11 || day < 1 || day > 31 || hour < 0 || hour > 23 || minute < 0 || minute > 59 || second < 0 || second > 59) return undefined
+  const at = Date.UTC(year, month, day, hour, minute, second, ms)
+  const check = new Date(at)
+  if (
+    !Number.isFinite(at) ||
+    check.getUTCFullYear() !== year ||
+    check.getUTCMonth() !== month ||
+    check.getUTCDate() !== day ||
+    check.getUTCHours() !== hour ||
+    check.getUTCMinutes() !== minute ||
+    check.getUTCSeconds() !== second
+  ) {
+    return undefined
+  }
+  return at
+}
+
+function parseDateHeaderMs(trimmed: string, nowMs: number): number | undefined {
+  const imf = IMF_FIXDATE.exec(trimmed)
+  if (imf !== null) {
+    const month = MONTHS[imf[2]!]
+    return month === undefined ? undefined : strictUtcMs(Number(imf[3]), month, Number(imf[1]), Number(imf[4]), Number(imf[5]), Number(imf[6]))
+  }
+  const rfc850 = RFC850_DATE.exec(trimmed)
+  if (rfc850 !== null) {
+    const month = MONTHS[rfc850[2]!]
+    if (month === undefined) return undefined
+    const twoDigit = Number(rfc850[3])
+    const nowYear = new Date(nowMs).getUTCFullYear()
+    let year = Math.floor(nowYear / 100) * 100 + twoDigit
+    if (year - nowYear > 50) year -= 100
+    else if (nowYear - year > 50) year += 100
+    return strictUtcMs(year, month, Number(rfc850[1]), Number(rfc850[4]), Number(rfc850[5]), Number(rfc850[6]))
+  }
+  const asctime = ASCTIME_DATE.exec(trimmed)
+  if (asctime !== null) {
+    const month = MONTHS[asctime[1]!]
+    return month === undefined ? undefined : strictUtcMs(Number(asctime[6]), month, Number(asctime[2]!.trim()), Number(asctime[3]), Number(asctime[4]), Number(asctime[5]))
+  }
+  const iso = ISO_DATE_TIME.exec(trimmed)
+  if (iso !== null) {
+    const year = Number(iso[1])
+    const month = Number(iso[2]) - 1
+    const day = Number(iso[3])
+    const hour = Number(iso[4])
+    const minute = Number(iso[5])
+    const second = iso[6] === undefined ? 0 : Number(iso[6])
+    const ms = iso[7] === undefined ? 0 : Number(iso[7].padEnd(3, "0").slice(0, 3))
+    const wall = strictUtcMs(year, month, day, hour, minute, second, ms)
+    if (wall === undefined) return undefined
+    if (iso[8] === "Z") return wall
+    const offsetHour = Number(iso[10])
+    const offsetMin = Number(iso[11])
+    if (offsetHour > 23 || offsetMin > 59) return undefined
+    const offsetMs = (offsetHour * 60 + offsetMin) * 60_000 * (iso[9] === "+" ? 1 : -1)
+    return wall - offsetMs
+  }
+  return undefined
+}
+
+function clampRetryAfterSec(seconds: number): number | undefined {
+  if (!Number.isFinite(seconds) || seconds < 0) return undefined
+  const rounded = Math.ceil(seconds)
+  const normalized = rounded === 0 ? 0 : rounded
+  return Math.min(normalized, MAX_RETRY_AFTER_SEC)
+}
+
+/** Parses a Retry-After header (delta seconds or HTTP date) into a bounded non-negative whole number of seconds. */
+export function parseRetryAfterSec(value: string | null, nowMs = Date.now()): number | undefined {
+  if (value === null) return undefined
+  const trimmed = value.trim()
+  if (trimmed === "") return undefined
+  if (/^\d+(?:\.\d+)?$/.test(trimmed)) return clampRetryAfterSec(Number(trimmed))
+  const at = parseDateHeaderMs(trimmed, nowMs)
+  if (at === undefined) return undefined
+  return clampRetryAfterSec(Math.max(0, (at - nowMs) / 1000))
+}
+
+const RATE_LIMIT_MESSAGE = /secondary rate limit|api rate limit exceeded|abuse detection/i
+
+/** Whether a GitHub response is a primary or secondary rate limit. */
+function isRateLimitResponse(status: number, headers: Headers, data: unknown): boolean {
+  if (status === 429) return true
+  if (status !== 403) return false
+  if (headers.get("x-ratelimit-remaining") === "0") return true
+  if (headers.has("retry-after") && (headers.get("retry-after")?.trim() ?? "") !== "") return true
+  const message = (data as { message?: unknown } | undefined)?.message
+  return typeof message === "string" && RATE_LIMIT_MESSAGE.test(message)
+}
+
+/** Extracts rate-limit status and Retry-After / X-RateLimit-Reset wait seconds from a response. */
+function rateLimitFrom(response: Response, data: unknown, nowMs: number): { rateLimited?: boolean; retryAfterSec?: number } {
+  if (!isRateLimitResponse(response.status, response.headers, data)) return {}
+  let retryAfterSec = parseRetryAfterSec(response.headers.get("retry-after"), nowMs)
+  if (retryAfterSec === undefined && response.headers.get("x-ratelimit-remaining") === "0") {
+    const rawReset = response.headers.get("x-ratelimit-reset")?.trim() ?? ""
+    if (/^\d+(?:\.\d+)?$/.test(rawReset)) {
+      const reset = Number(rawReset)
+      if (Number.isFinite(reset) && reset > 0) retryAfterSec = clampRetryAfterSec(Math.max(0, reset - nowMs / 1000))
+    }
+  }
+  return { rateLimited: true, ...(retryAfterSec !== undefined ? { retryAfterSec } : {}) }
+}
+
+/** Whether a non-rate-limited 403 indicates a missing OAuth scope, fine-grained PAT permission, or App permission. */
+function isMissingPermission(response: Response, deps: CallDeps, data: unknown): boolean {
+  if (response.status !== 403) return false
+  if ((response.headers.get("x-github-sso")?.trim() ?? "") !== "") return false
+  const message = (data as { message?: unknown } | undefined)?.message
+  const said = (pattern: RegExp) => typeof message === "string" && pattern.test(message)
+  const app = isAppToken(deps.token)
+  const rawPermissions = response.headers.get("x-accepted-github-permissions")?.trim() ?? ""
+  if (said(/not accessible by integration/i) || (app && rawPermissions !== "" && acceptedPermissions(rawPermissions).length > 0)) return true
+  const accepted = scopes(response.headers.get("x-accepted-oauth-scopes"))
+  const grantedHeader = response.headers.get("x-oauth-scopes")
+  if (!app && grantedHeader !== null && accepted.length > 0 && !accepted.some((scope) => scopes(grantedHeader).includes(scope))) return true
+  return said(/not accessible by personal access token/i)
 }
 
 export type CallDeps = {
@@ -102,6 +260,8 @@ export type CallDeps = {
   readonly maxInlineBytes?: number
   /** The repositories every hop of this call may touch; undefined when no repository ceiling is active. */
   readonly repositories?: ReadonlySet<string> | undefined
+  /** Clock for parsing HTTP-date Retry-After headers; defaults to Date.now. */
+  readonly now?: () => number
 }
 
 /** How a request may follow redirects: never for a change; for a read, within the API base; a download also to storage hosts. */
@@ -556,8 +716,11 @@ function base(response: Response): Omit<ApiOutput, "truncated" | "trust"> {
 
 /** The output for a response: status, rate limit, a capped body, and a next step for failures. */
 function finish(response: Response, body: Body, deps: CallDeps, path?: string): ApiOutput {
-  const output: ApiOutput = { ...base(response), ...(body.contentType ? { contentType: body.contentType } : {}), truncated: body.truncated, trust: TRUST }
-  const nextStep = failureStep(response, deps, body.data, path)
+  const nowMs = deps.now?.() ?? Date.now()
+  const rate = response.ok ? {} : rateLimitFrom(response, body.data, nowMs)
+  const missingPermission = !response.ok && rate.rateLimited !== true && isMissingPermission(response, deps, body.data) ? { missingPermission: true } : {}
+  const output: ApiOutput = { ...base(response), ...(body.contentType ? { contentType: body.contentType } : {}), truncated: body.truncated, trust: TRUST, ...rate, ...missingPermission }
+  const nextStep = failureStep(response, deps, body.data, path, nowMs)
   if (body.binary !== undefined) {
     const save = "pass download: { path } to save it"
     return { ...output, truncated: false, nextStep: nextStep ?? `The response is ${body.binary} bytes of ${body.contentType}; ${save}.` }
@@ -578,7 +741,7 @@ function finish(response: Response, body: Body, deps: CallDeps, path?: string): 
   }
 }
 
-function failureStep(response: Response, deps: CallDeps, data: unknown, path: string | undefined): string | undefined {
+function failureStep(response: Response, deps: CallDeps, data: unknown, path: string | undefined, nowMs: number): string | undefined {
   if (response.ok) return undefined
   if (response.status === 401) return `GitHub rejected the saved sign-in. ${signInStep(deps.service)}`
   if (response.headers.get("x-ratelimit-remaining") === "0") {
@@ -587,10 +750,12 @@ function failureStep(response: Response, deps: CallDeps, data: unknown, path: st
   }
   const message = (data as { message?: unknown } | undefined)?.message
   const said = (pattern: RegExp) => typeof message === "string" && pattern.test(message)
-  // A secondary rate limit: a 403 or 429 with Retry-After, or GitHub's message, whatever the token.
-  if ((response.status === 403 || response.status === 429) && (response.headers.has("retry-after") || said(/secondary rate limit/i))) {
-    const wait = Number(response.headers.get("retry-after"))
-    return `GitHub's secondary rate limit stopped this call. Wait ${Number.isFinite(wait) && wait > 0 ? `${wait} seconds` : "a minute"}, then try again, and make fewer calls at once.`
+  // A rate limit: a 429, or a 403 with Retry-After or GitHub's rate-limit message.
+  if (isRateLimitResponse(response.status, response.headers, data)) {
+    const wait = parseRetryAfterSec(response.headers.get("retry-after"), nowMs)
+    const secondary = said(/secondary rate limit|abuse detection/i) || (response.status === 403 && response.headers.get("x-ratelimit-remaining") !== "0")
+    const label = secondary ? "GitHub's secondary rate limit stopped this call." : "GitHub rate-limited this call."
+    return `${label} Wait ${wait !== undefined ? `${wait} seconds` : "a minute"}, then try again, and make fewer calls at once.`
   }
   // An organization's SAML single sign-on, which the sign-in has not passed yet.
   const sso = response.headers.get("x-github-sso")

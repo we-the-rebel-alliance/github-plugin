@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.0.0-beta.4 (2026-12-27)
+
+- `events_list` parses `Retry-After` (delta seconds or HTTP date) and `X-RateLimit-Reset` (when `X-RateLimit-Remaining` is `0`) on HTTP 429 and 403 rate-limit responses, reporting `RATE_LIMITED` with `retryAfterSec` in `failed[]` instead of `UNAVAILABLE`.
+- `/notifications` distinguishes permanent unsupported responses (HTTP 404, 422, and non-rate-limited 403 missing scope or permission) from rate limits, transient 401, other 403, and 5xx errors, emitting `failed[]` with `more: true` so the cursor retries them instead of marking the stream complete.
+- Large `events_list` search windows split date ranges when GitHub returns `incomplete_results: true` (keeping whole-second boundaries and preserving earlier completed sub-windows), and pull request review requests not already matched by `involves:<login>` are read in their own cursor stream (`r`, cursor format `k=4`) so dense-second walks, held reads and retries stay independent. Inside a dense-second offset walk, items are ordered by provider offset while keeping each event's exact `occurred_at` timestamp (whole-second `oldestFirst`).
+
 ## 0.0.0-beta.3 (2026-12-27)
 
 - **Contract:** moves to `plugin-contract` v0.0.0-beta.3, commit `adf52f959f68bab604d8a28c457f7d60a1517986`.

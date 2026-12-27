@@ -361,8 +361,13 @@ export function createFakeGitHub(options: FakeOptions = {}): FakeGitHub {
     if (pathname === "/search/issues") {
       const query = url.searchParams.get("q") ?? ""
       const pullRequest = query.includes("is:pull-request")
+      const excluded = /-involves:(\S+)/.exec(query)?.[1]
       const issues = account.issues
         .filter((issue) => (issue.pull_request !== undefined) === pullRequest)
+        .filter((issue) => {
+          if (excluded === undefined) return true
+          return issue.user.login !== excluded && !issue.assignees.some((assignee) => assignee.login === excluded)
+        })
         .filter((issue) => between(issue.updated_at, range(query, "updated").from, range(query, "updated").to))
         .sort((left, right) => left.updated_at.localeCompare(right.updated_at))
       const page = pageOf(issues, url)
