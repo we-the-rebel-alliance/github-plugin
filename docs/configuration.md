@@ -13,6 +13,7 @@ The options and their defaults, generated from `capabilities.options`.
 | `clientId` | string | none | An OAuth App or GitHub App client ID for device sign-in; without one only a fine-grained personal access token can be used. |
 | `appSlug` | string | none | The GitHub App's URL name, for the install link when a sign-in reaches no installation. |
 | `scopes` | array | `["repo","read:org"]` | OAuth scopes requested by device sign-in. |
+| `oauth` | object | none | OAuth client options accepted for host compatibility; GitHub sign-in uses device flow or a personal access token. |
 | `repositories` | array | none | Optional allow-list of repositories the account may reach, each written owner/repo. Repository-scoped methods must stay inside it; whole-account feeds and pass-through MCP tools are refused for that alias. |
 <!-- /generated:configuration -->
 

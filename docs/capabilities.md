@@ -14,6 +14,8 @@ Every method, source, action and bus event the manifest declares.
 | `probe` | read | optional | `users.get` |
 | `status` | read | none | none |
 | `accounts_list` | read | none | `users.get` |
+| `accounts_add` | admin | none | `accounts.add` |
+| `accounts_remove` | admin | none | `accounts.remove` |
 | `plan_revoke` | read | optional | none |
 | `commit_revoke` | write | none | none |
 | `mcp:actions_get` | read | optional | `actions_get` |

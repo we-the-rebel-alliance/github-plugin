@@ -160,6 +160,19 @@ const fixture = {
     required: { method: "events_list", code: "ACCOUNT_REQUIRED" },
     unknown: { method: "events_list", account: "nobodyhere", code: "ACCOUNT_UNKNOWN" },
     cursors: [{ method: "events_list", account: "work", other: "personal", code: "CURSOR_INVALID" }],
+    ownerSwap: {
+      method: "events_list",
+      account: "work",
+      previousOwner: "github:4242001",
+      nextOwner: "github:9999003",
+      code: "CURSOR_INVALID",
+    },
+    isolation: {
+      method: "events_list",
+      first: "work",
+      second: "personal",
+      isolated: true,
+    },
   },
   sources: {
     [activitySource.id]: {

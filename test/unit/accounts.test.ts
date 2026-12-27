@@ -3,9 +3,11 @@ import { test } from "node:test"
 import type { Plugin } from "@opencode/plugin"
 import { SourceError } from "@we-the-rebel-alliance/plugin-contract/events"
 import { loadOptions, registerGithubAccounts } from "../../src/accounts.ts"
+import { handlersFor } from "../../src/handlers/index.ts"
 import { createProvider } from "../../src/provider/client.ts"
 import { manifest } from "../../src/manifest.ts"
 import { WORK_ACCESS } from "../support/github-fake.ts"
+import { callFor, runtimeFor } from "../support/runtime.ts"
 
 interface FakeIntegration {
   id: string
@@ -20,6 +22,11 @@ function fakeContext() {
   const connections = new Map<string, unknown>()
   const resolved = new Map<string, unknown>()
   const statuses = new Map<string, unknown>()
+  const store = new Map<string, unknown>()
+  const removedServers: string[] = []
+  const removedIntegrations: string[] = []
+  let mcpReloads = 0
+  let integrationReloads = 0
   const identities = new Map<string, { id: number; login: string }>([[WORK_ACCESS, { id: 4242001, login: "ana-work" }]])
   const fetch = async (url: string, init: RequestInit): Promise<Response> => {
     if (!url.endsWith("/user")) return Response.json({ message: "Not Found" }, { status: 404 })
@@ -39,6 +46,10 @@ function fakeContext() {
       const held = integrations.get(id) ?? { id, name: id, methods: [] }
       update(held)
       integrations.set(id, held)
+    },
+    remove(id: string) {
+      removedIntegrations.push(id)
+      integrations.delete(id)
     },
   }
   const integrationEditor = {
@@ -64,13 +75,27 @@ function fakeContext() {
       servers.set(name, { name, integrationID: name, config })
       if (!integrations.has(name)) integrations.set(name, { id: name, name, methods: [{ id: "host-oauth", type: "oauth" }] })
     },
+    remove(name: string) {
+      removedServers.push(name)
+      servers.delete(name)
+      integrations.delete(name)
+    },
   }
   const context = {
     options: {},
+    storage: {
+      get: async (key: string) => structuredClone(store.get(key)),
+      set: async (key: string, value: unknown) => {
+        store.set(key, structuredClone(value))
+      },
+    },
     mcp: {
       transform: async (callback: (editor: typeof mcpEditor) => void) => {
         callback(mcpEditor)
         return { dispose: async () => undefined }
+      },
+      reload: async () => {
+        mcpReloads += 1
       },
       list: async () => ({ data: [...servers.values()] }),
     },
@@ -78,6 +103,9 @@ function fakeContext() {
       transform: async (callback: (editor: typeof integrationEditor) => void) => {
         callback(integrationEditor)
         return { dispose: async () => undefined }
+      },
+      reload: async () => {
+        integrationReloads += 1
       },
       get: async ({ integrationID }: { integrationID: string }) => ({ data: integrations.get(integrationID) }),
       connection: {
@@ -101,7 +129,20 @@ function fakeContext() {
         }) as AsyncIterable<never>,
     },
   }
-  return { context: context as unknown as Plugin.Context, integrations, servers, connections, resolved, statuses, identities, fetch }
+  return {
+    context: context as unknown as Plugin.Context,
+    integrations,
+    servers,
+    connections,
+    resolved,
+    statuses,
+    store,
+    removedServers,
+    removedIntegrations,
+    reloads: () => ({ mcp: mcpReloads, integration: integrationReloads }),
+    identities,
+    fetch,
+  }
 }
 
 const wait = (ms = 30) => new Promise((resolve) => setTimeout(resolve, ms))
@@ -373,6 +414,518 @@ test("a hosted server that is still connecting is not ready, and a local integra
     assert.equal((await wiring.state("restricted")).state, "ready")
     server.status = { status: "connected" }
     assert.equal((await wiring.state("work")).state, "ready")
+  } finally {
+    await wiring.dispose()
+  }
+})
+
+test("options.oauth is accepted and validated while hosted MCP server config keeps oauth empty", async () => {
+  const fake = fakeContext()
+  const wiring = await registerGithubAccounts(fake.context, {
+    manifest,
+    options: loadOptions({
+      accounts: { work: {} },
+      oauth: {
+        clientId: "https://app.example.com/oauth/client.json",
+        redirectUri: "https://app.example.com/connected",
+      },
+    }),
+    fetch: fake.fetch,
+  })
+  try {
+    const config = fake.servers.get("github-work")?.config as { oauth?: Record<string, unknown> }
+    assert.deepEqual(config.oauth, {})
+    assert.equal(Object.hasOwn(config.oauth ?? {}, "client_id"), false)
+    assert.equal(Object.hasOwn(config.oauth ?? {}, "redirect_uri"), false)
+    assert.equal(Object.hasOwn(config.oauth ?? {}, "client_secret"), false)
+    assert.equal(Object.hasOwn(config.oauth ?? {}, "callback_port"), false)
+  } finally {
+    await wiring.dispose()
+  }
+})
+
+test("dynamic accounts_add and accounts_remove update live registrations without disturbing sibling accounts", async () => {
+  const fake = fakeContext()
+  const wiring = await registerGithubAccounts(fake.context, {
+    manifest,
+    options: loadOptions({ accounts: { work: {} } }),
+    fetch: fake.fetch,
+  })
+  try {
+    const runtime = runtimeFor({ overrides: { accounts: wiring } })
+    const handlers = handlersFor(runtime)
+
+    // Add a hosted github.com account with an auto-generated opaque alias.
+    const added = (await handlers["accounts_add"]!.run({ label: "Second account", ownerId: "github:4242002" }, callFor("work"))) as {
+      alias: string
+      name: string
+      problems: string[]
+    }
+    assert.match(added.alias, /^a[0-9a-f]{12}$/)
+    assert.equal(added.name, `github-${added.alias}`)
+    assert.deepEqual(added.problems, [])
+    assert.deepEqual(wiring.accounts.map((a) => a.alias), ["work", added.alias])
+    assert.ok(fake.servers.has("github-work"))
+    assert.ok(fake.servers.has(`github-${added.alias}`))
+    assert.ok(fake.reloads().mcp >= 2)
+
+    // Add a local Enterprise account: integration only, no hosted MCP server.
+    const enterprise = (await handlers["accounts_add"]!.run(
+      { alias: "corp", profile: { host: "github.example.com" }, label: "Corp GHE" },
+      callFor("work"),
+    )) as { alias: string; name: string }
+    assert.equal(enterprise.alias, "corp")
+    assert.equal(fake.servers.has("github-corp"), false)
+    await wait()
+    assert.ok(fake.integrations.has("github-corp"))
+    assert.equal(wiring.repositories?.("corp"), undefined)
+
+    // Refuse invalid hosts, static alias removal and unknown alias removal.
+    await assert.rejects(
+      () => handlers["accounts_add"]!.run({ alias: "badhost", profile: { host: "github.com" } }, callFor("work")),
+      (error: unknown) => error instanceof SourceError && error.code === "INPUT_INVALID",
+    )
+    await assert.rejects(
+      () => handlers["accounts_remove"]!.run({ alias: "work" }, callFor("work")),
+      (error: unknown) => error instanceof SourceError && error.code === "INPUT_INVALID",
+    )
+    await assert.rejects(
+      () => handlers["accounts_remove"]!.run({ alias: "missing" }, callFor("work")),
+      (error: unknown) => error instanceof SourceError && error.code === "ACCOUNT_UNKNOWN",
+    )
+
+    // Remove the dynamic hosted account: sibling `work` and `corp` stay live.
+    const removed = (await handlers["accounts_remove"]!.run({ alias: added.alias }, callFor("work"))) as {
+      alias: string
+      removed: boolean
+    }
+    assert.equal(removed.alias, added.alias)
+    assert.equal(removed.removed, true)
+    assert.equal(fake.servers.has(`github-${added.alias}`), false)
+    assert.equal(fake.servers.has("github-work"), true, "sibling MCP server stays live")
+    assert.ok(fake.integrations.has("github-corp"), "sibling Enterprise integration stays live")
+    assert.deepEqual(wiring.accounts.map((a) => a.alias), ["work", "corp"])
+
+    // Remove the local Enterprise account: sibling `work` stays live.
+    await handlers["accounts_remove"]!.run({ alias: "corp" }, callFor("work"))
+    assert.equal(fake.integrations.has("github-corp"), false)
+    assert.equal(fake.servers.has("github-work"), true)
+    assert.deepEqual(wiring.accounts.map((a) => a.alias), ["work"])
+    assert.ok(Array.isArray(fake.store.get("accounts.dynamic.v1")))
+    assert.equal((fake.store.get("accounts.dynamic.v1") as unknown[]).length, 0)
+  } finally {
+    await wiring.dispose()
+  }
+})
+
+test("signing in a third user under an existing alias updates owner.id and refuses old cursors", async () => {
+  const fake = fakeContext()
+  const thirdAccess = "fixture-third-access"
+  const personalAccess = "fixture-personal-access"
+  fake.identities.set(personalAccess, { id: 4242002, login: "ana-personal" })
+  fake.identities.set(thirdAccess, { id: 9999003, login: "carol-third" })
+  fake.connections.set("github-work", { id: "cred-1", label: "ana-work" })
+  fake.resolved.set("cred-1", { type: "oauth", access: WORK_ACCESS, metadata: { login: "ana-work" } })
+  fake.connections.set("github-personal", { id: "cred-p", label: "ana-personal" })
+  fake.resolved.set("cred-p", { type: "oauth", access: personalAccess, metadata: { login: "ana-personal" } })
+  const wiring = await registerGithubAccounts(fake.context, {
+    manifest,
+    options: loadOptions({ accounts: { work: {}, personal: {} } }),
+    fetch: fake.fetch,
+  })
+  try {
+    const provider = createProvider({
+      deviceSignIn: true,
+      fetch: async (url) => {
+        if (url.includes("/search/")) return Response.json({ total_count: 0, incomplete_results: false, items: [] })
+        if (url.includes("/notifications")) return Response.json([])
+        return Response.json({ message: "Not Found" }, { status: 404 })
+      },
+    })
+    const runtime = runtimeFor({ overrides: { accounts: wiring, provider } })
+    const handlers = handlersFor(runtime)
+    const beforeState = await wiring.state("work")
+    assert.deepEqual(beforeState, { state: "ready", owner: { id: "github:4242001", label: "ana-work" } })
+
+    const firstPage = (await handlers["events_list"]!.run({ since: "2026-11-01T00:00:00.000Z" }, callFor("work"))) as { cursor: string }
+
+    // Cross-account cursor refusal.
+    await assert.rejects(
+      () => handlers["events_list"]!.run({ cursor: firstPage.cursor }, callFor("personal")),
+      (error: unknown) => error instanceof SourceError && error.code === "CURSOR_INVALID",
+    )
+
+    // Third user signs in under the same alias `work`.
+    fake.connections.set("github-work", { id: "cred-2", label: "carol-third" })
+    fake.resolved.set("cred-2", { type: "oauth", access: thirdAccess, metadata: { login: "carol-third" } })
+    const afterState = await wiring.state("work")
+    assert.deepEqual(afterState, { state: "ready", owner: { id: "github:9999003", label: "carol-third" } })
+
+    // Old cursor bound to github:4242001 is refused for github:9999003.
+    await assert.rejects(
+      () => handlers["events_list"]!.run({ cursor: firstPage.cursor }, callFor("work")),
+      (error: unknown) => error instanceof SourceError && error.code === "CURSOR_INVALID",
+    )
+  } finally {
+    await wiring.dispose()
+  }
+})
+
+function deferred() {
+  let resolve!: () => void
+  const promise = new Promise<void>((res) => {
+    resolve = res
+  })
+  return { promise, resolve }
+}
+
+test("attach() re-checks alias activity inside integration.transform so remove() cannot be undone", async () => {
+  const fake = fakeContext()
+  let emit: (() => void) | undefined
+  let gateNextTransform = false
+  let deferredDisposed = false
+  const entered = deferred()
+  const release = deferred()
+  const finished = deferred()
+  const rawContext = fake.context as unknown as {
+    integration: {
+      transform: (callback: (editor: never) => void) => Promise<{ dispose(): Promise<void> }>
+      reload: () => Promise<void>
+    }
+    event: { subscribe: () => AsyncIterable<never> }
+  }
+  const originalTransform = rawContext.integration.transform
+  rawContext.integration.transform = async (callback) => {
+    if (!gateNextTransform) return originalTransform(callback)
+    gateNextTransform = false
+    entered.resolve()
+    await release.promise
+    await originalTransform(callback)
+    finished.resolve()
+    return {
+      dispose: async () => {
+        deferredDisposed = true
+      },
+    }
+  }
+  rawContext.event.subscribe = () =>
+    ({
+      async *[Symbol.asyncIterator]() {
+        while (true) {
+          const tick = deferred()
+          emit = () => tick.resolve()
+          await tick.promise
+          yield { type: "integration.updated" as const }
+        }
+      },
+    }) as AsyncIterable<never>
+
+  const wiring = await registerGithubAccounts(fake.context, {
+    manifest,
+    options: loadOptions({ accounts: { work: {} } }),
+    fetch: fake.fetch,
+  })
+  try {
+    const added = await wiring.add!({ alias: "corp", profile: { host: "github.example.com" } })
+    assert.equal(added.ok, true)
+    assert.ok(fake.integrations.has("github-corp"))
+
+    // Simulate the generic OAuth method reappearing so the next check() re-runs attach() for `corp`.
+    gateNextTransform = true
+    fake.integrations.get("github-corp")!.methods.push({ id: "host-oauth", type: "oauth" })
+    assert.ok(emit !== undefined)
+    emit()
+    await entered.promise
+
+    // Complete remove("corp") while attach()'s transform callback is still waiting to run.
+    const removed = await wiring.remove!({ alias: "corp" })
+    assert.equal(removed.ok, true)
+    assert.equal(fake.integrations.has("github-corp"), false)
+
+    // Let the deferred attach() callback execute; it must bail out and dispose without re-creating github-corp.
+    release.resolve()
+    await finished.promise
+    await wait()
+    assert.equal(fake.integrations.has("github-corp"), false)
+    assert.equal(deferredDisposed, true)
+    assert.deepEqual(wiring.accounts.map((account) => account.alias), ["work"])
+  } finally {
+    release.resolve()
+    await wiring.dispose()
+  }
+})
+
+test("per-alias serialization prevents concurrent add() and remove() from orphaning or tearing down a local Enterprise alias", async () => {
+  const fake = fakeContext()
+  const rawContext = fake.context as unknown as {
+    integration: {
+      transform: (callback: (editor: never) => void) => Promise<{ dispose(): Promise<void> }>
+      reload: () => Promise<void>
+    }
+  }
+  const originalReload = rawContext.integration.reload
+  const originalTransform = rawContext.integration.transform
+  let gateReload: { entered: ReturnType<typeof deferred>; release: ReturnType<typeof deferred> } | undefined
+  let gateTransform: { entered: ReturnType<typeof deferred>; release: ReturnType<typeof deferred> } | undefined
+
+  rawContext.integration.reload = async () => {
+    if (gateReload !== undefined) {
+      const gate = gateReload
+      gateReload = undefined
+      gate.entered.resolve()
+      await gate.release.promise
+    }
+    await originalReload()
+  }
+  rawContext.integration.transform = async (callback) => {
+    if (gateTransform !== undefined) {
+      const gate = gateTransform
+      gateTransform = undefined
+      gate.entered.resolve()
+      await gate.release.promise
+    }
+    return originalTransform(callback)
+  }
+
+  const wiring = await registerGithubAccounts(fake.context, {
+    manifest,
+    options: loadOptions({ accounts: { work: {} } }),
+    fetch: fake.fetch,
+  })
+  try {
+    // Case 1: add("corp") is mid-flight when remove("corp") arrives; remove must wait, observe wasLocal=true, and delete github-corp.
+    const addReloadGate = { entered: deferred(), release: deferred() }
+    gateReload = addReloadGate
+    const firstAdd = wiring.add!({ alias: "corp", profile: { host: "github.example.com" } })
+    await addReloadGate.entered.promise
+    assert.ok(fake.integrations.has("github-corp"))
+    const firstRemove = wiring.remove!({ alias: "corp" })
+    await wait(10)
+    assert.equal(fake.integrations.has("github-corp"), true, "remove() waits for in-flight add() on the same alias")
+    addReloadGate.release.resolve()
+    const [firstAdded, firstRemoved] = await Promise.all([firstAdd, firstRemove])
+    assert.equal(firstAdded.ok, true)
+    assert.equal(firstRemoved.ok, true)
+    assert.equal(fake.integrations.has("github-corp"), false, "no orphaned local integration remains")
+    assert.deepEqual(wiring.accounts.map((account) => account.alias), ["work"])
+
+    // Case 2: remove("corp") is mid-flight when add("corp") re-adds the same alias; add must wait so the earlier remove cannot tear it down.
+    const seed = await wiring.add!({ alias: "corp", profile: { host: "github.example.com" } })
+    assert.equal(seed.ok, true)
+    assert.ok(fake.integrations.has("github-corp"))
+
+    const removeTransformGate = { entered: deferred(), release: deferred() }
+    gateTransform = removeTransformGate
+    const secondRemove = wiring.remove!({ alias: "corp" })
+    await removeTransformGate.entered.promise
+    const reAdd = wiring.add!({ alias: "corp", profile: { host: "github.example.com" } })
+    await wait(10)
+    assert.equal(
+      wiring.accounts.some((account) => account.alias === "corp"),
+      false,
+      "re-add waits until in-flight remove() completes",
+    )
+    removeTransformGate.release.resolve()
+    const [secondRemoved, reAdded] = await Promise.all([secondRemove, reAdd])
+    assert.equal(secondRemoved.ok, true)
+    assert.equal(reAdded.ok, true)
+    assert.deepEqual(wiring.accounts.map((account) => account.alias), ["work", "corp"])
+    assert.ok(fake.integrations.has("github-corp"), "re-added Enterprise integration stays live")
+    assert.deepEqual(
+      fake.integrations.get("github-corp")?.methods.map((method) => method.id).sort(),
+      ["github-token"],
+    )
+  } finally {
+    await wiring.dispose()
+  }
+})
+
+test("wiring.add({ profile: null }) returns ACCOUNT_INVALID instead of throwing", async () => {
+  const fake = fakeContext()
+  const wiring = await registerGithubAccounts(fake.context, {
+    manifest,
+    options: loadOptions({ accounts: { work: {} } }),
+    fetch: fake.fetch,
+  })
+  try {
+    const nullResult = await wiring.add!({ alias: "badnull", profile: null as unknown as Record<string, unknown> })
+    assert.ok(!nullResult.ok)
+    assert.equal(nullResult.code, "ACCOUNT_INVALID")
+
+    const arrayResult = await wiring.add!({ alias: "badarr", profile: [] as unknown as Record<string, unknown> })
+    assert.ok(!arrayResult.ok)
+    assert.equal(arrayResult.code, "ACCOUNT_INVALID")
+  } finally {
+    await wiring.dispose()
+  }
+})
+
+test("attach() generation check prevents ABA race when remove() and add() replace an alias mid-transform", async () => {
+  const fake = fakeContext()
+  let emit: (() => void) | undefined
+  let gateNextTransform = false
+  let deferredDisposed = false
+  let recordAttaches = false
+  let onMcpReload: (() => void) | undefined
+  const attachedUrls: string[] = []
+  let liveCorpAuthorize: (() => Promise<{ url: string }>) | undefined
+  const currentAuthorize = () => liveCorpAuthorize
+  const entered = deferred()
+  const release = deferred()
+  const finished = deferred()
+  const rawContext = fake.context as unknown as {
+    mcp: { reload: () => Promise<void> }
+    integration: {
+      transform: (callback: (editor: {
+        method: {
+          update: (input: { integrationID: string; method: { id: string; type: string }; authorize?: () => Promise<{ url: string }> }) => void
+        }
+      }) => void) => Promise<{ dispose(): Promise<void> }>
+    }
+    event: { subscribe: () => AsyncIterable<never> }
+  }
+  const originalMcpReload = rawContext.mcp.reload
+  rawContext.mcp.reload = async () => {
+    await originalMcpReload()
+    onMcpReload?.()
+  }
+  const originalTransform = rawContext.integration.transform
+  const runObserved = async (
+    callback: (editor: {
+      method: {
+        update: (input: { integrationID: string; method: { id: string; type: string }; authorize?: () => Promise<{ url: string }> }) => void
+      }
+    }) => void,
+  ) => {
+    const pending: Promise<void>[] = []
+    const handle = await originalTransform((editor) => {
+      const originalUpdate = editor.method.update
+      const wrappedEditor = {
+        ...editor,
+        method: {
+          ...editor.method,
+          update(input: { integrationID: string; method: { id: string; type: string }; authorize?: () => Promise<{ url: string }> }) {
+            if (input.integrationID === "github-corp" && input.method.id === "github-token" && input.authorize !== undefined) {
+              const authorize = input.authorize
+              liveCorpAuthorize = authorize
+              if (recordAttaches) {
+                pending.push(
+                  authorize().then((auth) => {
+                    attachedUrls.push(auth.url)
+                  }),
+                )
+              }
+            }
+            originalUpdate(input)
+          },
+        },
+      }
+      callback(wrappedEditor)
+    })
+    await Promise.all(pending)
+    return handle
+  }
+  rawContext.integration.transform = async (callback) => {
+    if (!gateNextTransform) return runObserved(callback)
+    gateNextTransform = false
+    entered.resolve()
+    await release.promise
+    await runObserved(callback)
+    finished.resolve()
+    return {
+      dispose: async () => {
+        deferredDisposed = true
+      },
+    }
+  }
+  rawContext.event.subscribe = () =>
+    ({
+      async *[Symbol.asyncIterator]() {
+        while (true) {
+          const tick = deferred()
+          emit = () => tick.resolve()
+          await tick.promise
+          yield { type: "integration.updated" as const }
+        }
+      },
+    }) as AsyncIterable<never>
+
+  const wiring = await registerGithubAccounts(fake.context, {
+    manifest,
+    options: loadOptions({ accounts: { work: {} } }),
+    fetch: fake.fetch,
+  })
+  try {
+    const added = await wiring.add!({ alias: "corp", profile: { host: "a.example.com" } })
+    assert.equal(added.ok, true)
+    assert.ok(fake.integrations.has("github-corp"))
+    const initialAuthorize = currentAuthorize()
+    assert.ok(initialAuthorize !== undefined)
+    assert.match((await initialAuthorize()).url, /^https:\/\/a\.example\.com\//)
+
+    // Suspend check()'s attach() for `corp` (a.example.com) inside ctx.integration.transform.
+    gateNextTransform = true
+    fake.integrations.get("github-corp")!.methods.push({ id: "host-oauth", type: "oauth" })
+    assert.ok(emit !== undefined)
+    emit()
+    await entered.promise
+
+    // Complete remove("corp") while attach() is suspended, then re-add `corp` for b.example.com.
+    const removed = await wiring.remove!({ alias: "corp" })
+    assert.equal(removed.ok, true)
+    assert.equal(fake.integrations.has("github-corp"), false)
+    liveCorpAuthorize = undefined
+    recordAttaches = true
+
+    const reAddReloaded = deferred()
+    onMcpReload = () => {
+      onMcpReload = undefined
+      reAddReloaded.resolve()
+    }
+    const reAddPromise = wiring.add!({ alias: "corp", profile: { host: "b.example.com" } })
+    await reAddReloaded.promise
+    // Let manager.add() resolve, bump generation, and call schedule() (setting again = true).
+    await wait(10)
+
+    // Resume the stale a.example.com callback; it must bail out and never attach a.example.com.
+    release.resolve()
+    await finished.promise
+    const reAdded = await reAddPromise
+    assert.equal(reAdded.ok, true)
+    assert.equal(deferredDisposed, true)
+    assert.equal(
+      attachedUrls.some((url) => url.startsWith("https://a.example.com/")),
+      false,
+      "stale a.example.com must never be attached to github-corp",
+    )
+    assert.equal(
+      attachedUrls.some((url) => url.startsWith("https://b.example.com/")),
+      true,
+      "follow-up check() must attach b.example.com",
+    )
+    const finalAuthorize = currentAuthorize()
+    assert.ok(finalAuthorize !== undefined)
+    assert.match((await finalAuthorize()).url, /^https:\/\/b\.example\.com\//)
+    assert.deepEqual(wiring.accounts.map((account) => account.alias), ["work", "corp"])
+  } finally {
+    release.resolve()
+    await wiring.dispose()
+  }
+})
+
+test("wiring.add rejects owner/. and owner/.. repositories with ACCOUNT_INVALID", async () => {
+  const fake = fakeContext()
+  const wiring = await registerGithubAccounts(fake.context, {
+    manifest,
+    options: loadOptions({ accounts: { work: {} } }),
+    fetch: fake.fetch,
+  })
+  try {
+    for (const bad of [["owner/."], ["owner/.."], []]) {
+      const result = await wiring.add!({ alias: "badrepo", profile: { repositories: bad } })
+      assert.ok(!result.ok, `expected rejection for ${JSON.stringify(bad)}`)
+      assert.equal(result.code, "ACCOUNT_INVALID")
+    }
   } finally {
     await wiring.dispose()
   }

@@ -19,9 +19,9 @@ const REPOSITORIES_SCOPE = {
   describe: "Repositories to read, each written as owner/repo.",
 }
 
-test("the package is the github plugin at 0.0.0-beta.5", () => {
+test("the package is the github plugin at 0.0.0-beta.6", () => {
   assert.equal(packageName, "@we-the-rebel-alliance/github-plugin")
-  assert.equal(version, "0.0.0-beta.5")
+  assert.equal(version, "0.0.0-beta.6")
   assert.equal(manifest.plugin.name, "github")
   assert.equal(manifest.plugin.title, "GitHub")
   assert.equal(manifest.plugin.vendor.id, "github")
@@ -35,20 +35,20 @@ test("the manifest is the contract's, and the namespace line fits its budget", (
   assert.deepEqual(manifest.plugin.host.tested, [])
 })
 
-test("every callable is declared once: 129 methods, the inventory's classes", () => {
-  assert.equal(methods.length, 129)
+test("every callable is declared once: 131 methods, the inventory's classes", () => {
+  assert.equal(methods.length, 131)
   const classes = methods.reduce<Record<string, number>>((counts, [, item]) => {
     counts[item.class] = (counts[item.class] ?? 0) + 1
     return counts
   }, {})
-  assert.deepEqual(classes, { read: 79, write: 37, send: 7, delete: 2, admin: 4 })
+  assert.deepEqual(classes, { read: 79, write: 37, send: 7, delete: 2, admin: 6 })
   assert.equal(methods.filter(([name]) => name.startsWith("mcp:")).length, 98)
   assert.equal(new Set(methods.map(([name]) => name)).size, methods.length)
 })
 
-test("the methods that take an account say so, and only status, accounts_list and a commit take none", () => {
+test("the methods that take an account say so, and only status, accounts_list, accounts_add, accounts_remove and a commit take none", () => {
   for (const [name, item] of methods) {
-    if (name === "status" || name === "accounts_list" || item.commits !== undefined) assert.equal(item.accounts, "none", name)
+    if (name === "status" || name === "accounts_list" || name === "accounts_add" || name === "accounts_remove" || item.commits !== undefined) assert.equal(item.accounts, "none", name)
     else assert.equal(item.accounts, "optional", name)
   }
   assert.equal(manifest.methods["probe"]?.class, "read")
@@ -316,6 +316,7 @@ test("the options carry access, accounts and the plugin's own settings, each wit
   assert.equal(options.properties["access"]?.default, "all")
   assert.equal((options.properties["allowUntestedHost"] as { default?: unknown } | undefined)?.default, false)
   assert.ok(options.properties["accounts"] !== undefined)
+  assert.ok(options.properties["oauth"] !== undefined)
   assert.ok(options.properties["repositories"] !== undefined)
   const profile = (options.properties["accounts"] as { additionalProperties?: { properties?: Record<string, unknown> } }).additionalProperties
   assert.ok(profile?.properties?.["host"] !== undefined)

@@ -8,7 +8,7 @@
 import { randomUUID } from "node:crypto"
 import { Plugin } from "@opencode/plugin"
 import { serverOf } from "@we-the-rebel-alliance/plugin-contract/access"
-import { createAccountTelemetry, redactReason } from "@we-the-rebel-alliance/plugin-contract/accounts"
+import { createAccountTelemetry, createQuietSurface, hasConnectedAccount, redactReason, type AccountStatus, type QuietSurface } from "@we-the-rebel-alliance/plugin-contract/accounts"
 import { assertHost, register } from "@we-the-rebel-alliance/plugin-contract/register"
 import { accessFor, loadOptions, registerGithubAccounts, repositoriesFor, type Access, type Options } from "./accounts.ts"
 import { handlersFor, type HandlerRuntime } from "./handlers/index.ts"
@@ -57,21 +57,21 @@ interface AccountRule {
 async function installAccountAccessGuard(
   context: Plugin.Context,
   options: Options,
-  aliases: readonly string[],
+  getAliases: () => readonly string[],
+  getAccess: (alias: string) => Access,
 ): Promise<{ dispose(): Promise<void> }> {
-  const restricted: AccountRule[] = []
-  for (const alias of aliases) {
-    const level = accessFor(options, alias)
-    if (level === "all") continue
-    if (level === "ask-changes" && options.access !== "all") continue
-    const server = serverOf(manifest.plugin.name, alias, aliases)
-    if (!server.ok) continue
-    restricted.push({ alias, prefix: `${server.value.replaceAll(".", "_")}_`, access: level })
-  }
-  if (restricted.length === 0) return { async dispose() {} }
-  restricted.sort((left, right) => right.prefix.length - left.prefix.length)
-
   const matchAction = (action: string): { readonly rule: AccountRule; readonly toolName: string } | undefined => {
+    const aliases = getAliases()
+    const restricted: AccountRule[] = []
+    for (const alias of aliases) {
+      const level = getAccess(alias)
+      if (level === "all") continue
+      if (level === "ask-changes" && options.access !== "all") continue
+      const server = serverOf(manifest.plugin.name, alias, aliases)
+      if (!server.ok) continue
+      restricted.push({ alias, prefix: `${server.value.replaceAll(".", "_")}_`, access: level })
+    }
+    restricted.sort((left, right) => right.prefix.length - left.prefix.length)
     for (const rule of restricted) {
       if (action.startsWith(rule.prefix)) {
         const toolName = action.slice(rule.prefix.length)
@@ -189,6 +189,7 @@ export default Plugin.define({
     // sign-in methods on each. A failure is recorded for status, never thrown from here.
     const accounts = await registerGithubAccounts(context, { manifest, options })
 
+    let skillSurface: QuietSurface | undefined
     const runtime: HandlerRuntime = {
       plugin: manifest.plugin.name,
       manifest,
@@ -201,8 +202,8 @@ export default Plugin.define({
         deviceSignIn: options.clientId !== undefined,
         ...(options.appSlug === undefined ? {} : { appSlug: options.appSlug }),
       }),
-      repositories: (alias) => repositoriesFor(options, alias),
-      access: (alias) => accessFor(options, alias),
+      repositories: (alias) => accounts.repositories?.(alias) ?? repositoriesFor(options, alias),
+      access: (alias) => accounts.access?.(alias) ?? accessFor(options, alias),
       root: context.location.directory,
       clock: Date.now,
       nextStep: () => {
@@ -210,30 +211,51 @@ export default Plugin.define({
         return problem === undefined ? null : redactReason(problem)
       },
       statusState: { last: undefined, lastAccounts: new Map() },
+      onStatuses: async (statuses) => {
+        await skillSurface?.setConnected(hasConnectedAccount(statuses))
+      },
     }
 
+    let registration: Awaited<ReturnType<typeof register>> | undefined
+    let accountGuard: Awaited<ReturnType<typeof installAccountAccessGuard>> | undefined
     try {
       // A host-signed grant is verified with the host's published key and a durable single-use ledger; a host that
       // publishes neither leaves every commit behind a permission ask, never behind a grant it did not sign.
       const grant = grantWiring(context, packageName)
-      const registration = await register(context, manifest, handlersFor(runtime), {
+      registration = await register(context, manifest, handlersFor(runtime), {
         ...(grant === undefined ? {} : { grant }),
         telemetry: { version },
         mcpGuard: { classifyMcpCall },
+        getAccounts: () => accounts.accounts,
       })
-      const accountGuard = await installAccountAccessGuard(
+      accountGuard = await installAccountAccessGuard(
         context,
         options,
-        accounts.accounts.map((account) => account.alias),
+        () => accounts.accounts.map((account) => account.alias),
+        (alias) => accounts.access?.(alias) ?? accessFor(options, alias),
       )
-      const skillRegistration = await registerSkills(context, skills)
+      const initialStatuses: AccountStatus[] = []
+      for (const account of accounts.accounts) {
+        const signal = await accounts.state(account.alias)
+        initialStatuses.push({ alias: account.alias, ...signal })
+      }
+      skillSurface = await createQuietSurface({
+        connected: hasConnectedAccount(initialStatuses),
+        register: async () => {
+          const registeredSkills = await registerSkills(context, skills)
+          return () => registeredSkills.dispose()
+        },
+      })
       return async () => {
-        await skillRegistration.dispose()
-        await accountGuard.dispose()
-        await registration.dispose()
+        await skillSurface?.dispose()
+        await accountGuard?.dispose()
+        await registration?.dispose()
         await accounts.dispose()
       }
     } catch (error) {
+      await skillSurface?.dispose().catch(() => undefined)
+      await accountGuard?.dispose().catch(() => undefined)
+      await registration?.dispose().catch(() => undefined)
       await accounts.dispose()
       throw error
     }
