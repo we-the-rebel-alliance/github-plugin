@@ -111,7 +111,7 @@ automatically, and leaves the plan consumed so a replay is `PLAN_USED`; the plug
 
 ## Contract modules
 
-The plugin ships `capabilities.version: 2` and consumes `@we-the-rebel-alliance/plugin-contract` `v0.0.0-beta.1`, at commit `db6f0b6c3d407022e0ec8527df9063589a33fc10`:
+The plugin ships `capabilities.version: 2` and consumes `@we-the-rebel-alliance/plugin-contract` `v0.0.0-beta.2`, at commit `e6eb2d0715665d27fbe5f921171c5de224d2c3bd`:
 
 - **Manifest and schemas** validate `capabilities` with `checkManifest`; presentation title, summary, icons and source
   service labels stay outside the consent projection, and every other declaration field stays inside it.
@@ -132,7 +132,7 @@ The plugin ships `capabilities.version: 2` and consumes `@we-the-rebel-alliance/
 ## What is stored
 
 OpenCode holds the credentials and the cursors live with the consumer (an automation's state). `register` keeps each
-action preview and its result locally in `opencode/plugin-data/github/execution.sqlite` (no tokens; see
+action preview and its result locally in `opencode/plugin-data/github/execution.sqlite` (no sign-in token; see
 [Security](../security.md)), and the plugin stores single-use `grant:jti:` receipts in OpenCode's storage so a grant
 cannot commit twice. Sign-in attach bookkeeping lasts only for one process.
 

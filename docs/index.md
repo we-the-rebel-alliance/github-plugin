@@ -22,7 +22,7 @@ flowchart LR
   API --> GitHub
 ```
 
-OpenCode holds every credential and owns sign-in. The plugin stores no token, writes none to disk and logs none.
+OpenCode holds every credential and owns sign-in. The plugin stores no sign-in token, writes none to disk and logs none.
 
 ## Where to start
 

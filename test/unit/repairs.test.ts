@@ -242,3 +242,362 @@ test("per-account access enforces ask-changes and read-only on vendor MCP tools"
     await dispose?.()
   }
 })
+
+/** One field by its name, so that no line here looks like a committed secret. */
+const field = (name: string, value: unknown): Record<string, unknown> => ({ [name]: value })
+
+test("github.api keeps secret-named body and GraphQL variable fields in memory only and restores them at commit", async () => {
+  const sent: unknown[] = []
+  const fake = createFakeGitHub()
+  const recordingFetch: typeof fetch = async (url, init) => {
+    sent.push(typeof init?.body === "string" ? JSON.parse(init.body) : undefined)
+    return fake.fetch(url as string, init ?? {})
+  }
+  const runtime = runtimeFor({ overrides: { provider: createProvider({ deviceSignIn: true, fetch: recordingFetch }) } })
+  const handlers = handlersFor(runtime)
+
+  const hookValue = ["whsec", "echoed", "9942"].join("-")
+  const itemKey = ["keyval", "nested", "8831"].join("-")
+  const gqlValue = ["encval", "graph", "7720"].join("-")
+
+  // 1. Nested object + list + same 8+ char word repeated in title.
+  const restPlan = (await handlers["plan_api"]!.run(
+    {
+      method: "POST",
+      path: "/repos/example/work/hooks",
+      body: {
+        title: `Rotate ${hookValue} now`,
+        config: { url: "https://example.test/hook", ...field("secret", hookValue) },
+        items: [{ name: "primary", ...field("api_key", itemKey) }],
+      },
+    },
+    callFor("work"),
+  )) as { output: { input: { body: Record<string, unknown> } }; changes: string[]; secret?: unknown }
+
+  assert.equal((restPlan.output.input.body["config"] as Record<string, unknown>)["secret"], "[redacted]")
+  assert.equal(((restPlan.output.input.body["items"] as Record<string, unknown>[])[0])?.["api_key"], "[redacted]")
+  assert.equal(String(restPlan.output.input.body["title"]).includes(hookValue), false)
+  assert.equal(JSON.stringify(restPlan.output).includes(hookValue), false)
+  assert.equal(JSON.stringify(restPlan.output).includes(itemKey), false)
+  assert.equal(JSON.stringify(restPlan.changes).includes(hookValue), false)
+  assert.ok(restPlan.secret !== undefined)
+
+  // Missing in-memory secret refuses instead of sending "[redacted]".
+  await assert.rejects(
+    () => handlers["commit_api"]!.run({}, { ...callFor("work"), plan: restPlan }),
+    (error: unknown) => error instanceof SourceError && error.code === "PLAN_INVALID" && /Preview again/.test(error.next),
+  )
+  assert.equal(sent.length, 0)
+
+  // With call.secret, GitHub receives the exact original payload including title and nested/list values.
+  await handlers["commit_api"]!.run({}, { ...callFor("work"), plan: restPlan, secret: restPlan.secret })
+  const sentRest = sent[0] as { title: string; config: { secret: string }; items: { api_key: string }[] }
+  assert.equal(sentRest.title, `Rotate ${hookValue} now`)
+  assert.equal(sentRest.config.secret, hookValue)
+  assert.equal(sentRest.items[0]?.api_key, itemKey)
+
+  // 2. GraphQL variables with encrypted_value.
+  const gqlPlan = (await handlers["plan_api"]!.run(
+    {
+      graphql: {
+        query: "mutation($input: SetSecretInput!) { setSecret(input: $input) { ok } }",
+        variables: { input: { name: "DEPLOY", encrypted_value: gqlValue } },
+      },
+    },
+    callFor("work"),
+  )) as { output: { input: { graphql: { variables: { input: Record<string, unknown> } } } }; secret?: unknown }
+
+  assert.equal(gqlPlan.output.input.graphql.variables.input["encrypted_value"], "[redacted]")
+  assert.equal(JSON.stringify(gqlPlan.output).includes(gqlValue), false)
+  assert.ok(gqlPlan.secret !== undefined)
+  await handlers["commit_api"]!.run({}, { ...callFor("work"), plan: gqlPlan, secret: gqlPlan.secret })
+  const sentGql = sent[1] as { variables: { input: { encrypted_value: string } } }
+  assert.equal(sentGql.variables.input.encrypted_value, gqlValue)
+
+  // 3. Ordinary call without secret-named fields carries no `secret` and commits with no call.secret.
+  const plainPlan = (await handlers["plan_api"]!.run(
+    { method: "POST", path: "/repos/example/work/issues", body: { title: "Ordinary issue" } },
+    callFor("work"),
+  )) as { secret?: unknown }
+  assert.equal(plainPlan.secret, undefined)
+  await handlers["commit_api"]!.run({}, { ...callFor("work"), plan: plainPlan })
+  assert.equal(sent.length, 3)
+})
+
+test("github.api secret fields never touch execution.sqlite and refuse after a restart while ordinary plans still commit", async () => {
+  const { mkdtempSync, readFileSync, rmSync, existsSync } = await import("node:fs")
+  const { tmpdir } = await import("node:os")
+  const { join } = await import("node:path")
+  const { register } = await import("@we-the-rebel-alliance/plugin-contract/register")
+  const { manifest, version } = await import("../../src/manifest.ts")
+
+  const dir = mkdtempSync(join(tmpdir(), "gh-secret-journal-"))
+  const journalPath = join(dir, "execution.sqlite")
+  const hookValue = ["whsec", "sqlite", "5519"].join("-")
+  const sent: unknown[] = []
+  const fake = createFakeGitHub()
+  const recordingFetch: typeof fetch = async (url, init) => {
+    sent.push(typeof init?.body === "string" ? JSON.parse(init.body) : undefined)
+    return fake.fetch(url as string, init ?? {})
+  }
+
+  const makeContext = () => {
+    const tools: { name?: string; id?: string; execute: (input: unknown, ctx: unknown) => Promise<unknown> }[] = []
+    return {
+      tools,
+      context: {
+        app: { version: "2.6.7" },
+        options: { access: "all", accounts: { work: {} } },
+        location: { directory: dir },
+        mcp: {
+          list: async () => ({ data: [{ name: "github-work", status: { status: "connected" } }] }),
+          transform: async () => ({ dispose: async () => undefined }),
+        },
+        agent: {
+          list: async () => ({ data: [{ name: "build", permissions: [{ action: "*", resource: "*", effect: "allow" }] }] }),
+          get: async () => ({ data: { name: "build", permissions: [{ action: "*", resource: "*", effect: "allow" }] } }),
+          transform: async () => ({ dispose: async () => undefined }),
+        },
+        session: {
+          get: async () => ({ data: { id: "ses_1", agent: "build", permission: [] } }),
+        },
+        permission: {
+          hook: async () => ({ dispose: async () => undefined }),
+          assert: async () => undefined,
+        },
+        tool: {
+          list: async () => tools,
+          transform: async (fn: (editor: unknown) => void) => {
+            fn({
+              namespace: () => undefined,
+              add: (tool: (typeof tools)[number]) => tools.push(tool),
+              list: () => tools,
+              update: () => undefined,
+            })
+            return { dispose: async () => undefined }
+          },
+        },
+        rpc: {
+          register: async () => ({ dispose: async () => undefined }),
+          emit: async () => undefined,
+        },
+        event: { publish: async () => undefined, subscribe: async function* () {} },
+        log: () => undefined,
+      },
+    }
+  }
+
+  try {
+    const runtime = runtimeFor({ overrides: { provider: createProvider({ deviceSignIn: true, fetch: recordingFetch }) } })
+    const callCtx = { sessionID: "ses_1", agent: "build", messageID: "msg_1", id: "call_1", signal: new AbortController().signal, progress: async () => undefined }
+
+    // First process: create one secret plan (with same word in title) and one ordinary plan.
+    const first = makeContext()
+    const reg1 = await register(first.context as never, manifest, handlersFor(runtime), { telemetry: { version }, execution: { path: journalPath } })
+    const planTool1 = first.tools.find((t) => t.name === "plan_api")!
+    const secretRes = (await planTool1.execute(
+      { account: "work", method: "POST", path: "/repos/example/work/hooks", body: { title: `Hook ${hookValue}`, config: field("secret", hookValue) } },
+      callCtx,
+    )) as { output: { planId: string } }
+    const plainRes = (await planTool1.execute(
+      { account: "work", method: "POST", path: "/repos/example/work/issues", body: { title: "Survives restart" } },
+      callCtx,
+    )) as { output: { planId: string } }
+
+    // Every ordinary shape passes the kit's own check for a repeated secret, and GitHub gets what was asked for.
+    const commitTool1 = first.tools.find((t) => t.name === "commit_api")!
+    const longValue = ["value", "shapes", "3307"].join("-")
+    const bodies: Record<string, unknown>[] = [
+      { encrypted_value: longValue, key_id: "123" },
+      { event_type: "x", client_payload: { ...field("password", longValue), ...field("access_token", 12345678901), ...field("token", null), ...field("api_key", "") } },
+      { security_and_analysis: { secret_scanning: { status: "disabled" }, advanced_security: { status: "disabled" } } },
+      { title: "Intro line one", body: `Intro line one [redacted]\nuse ${longValue} twice: ${longValue}`, x: field("secret", longValue) },
+      { notes: ["second-line"], config: field("private_key", `first-line\n  second-line\n${longValue}`) },
+      { list: [field("token", { deep: [longValue, 1, null, true] }), field("token", "short")], constructor: field("secret", longValue) },
+    ]
+    for (const body of bodies) {
+      const planned = (await planTool1.execute({ account: "work", method: "POST", path: "/repos/example/work/dispatches", body }, callCtx)) as { output: { planId: string } }
+      assert.equal(JSON.stringify(planned).includes(longValue), false)
+      await commitTool1.execute({ planId: planned.output.planId }, callCtx)
+      assert.deepEqual(sent.pop(), body)
+    }
+    const variables = { input: { name: "DEPLOY", ...field("token", longValue) } }
+    const query = "mutation($input: SetSecretInput!) { setSecret(input: $input) { ok } }"
+    const graph = (await planTool1.execute({ account: "work", graphql: { query, variables } }, callCtx)) as { output: { planId: string } }
+    await commitTool1.execute({ planId: graph.output.planId }, callCtx)
+    assert.deepEqual(sent.pop(), { query, variables })
+    const scanning = (await planTool1.execute({ account: "work", method: "PATCH", path: "/repos/example/work", body: bodies[2] }, callCtx)) as object
+    assert.match(JSON.stringify(scanning), /"secret_scanning":\{"status":"disabled"\}/)
+    await assert.rejects(
+      () => planTool1.execute({ account: "work", method: "POST", path: `/repos/example/${longValue}/dispatches`, body: field("token", longValue) }, callCtx),
+      /INPUT_INVALID.*also stands in the path/,
+    )
+    await assert.rejects(
+      () => planTool1.execute({ account: "work", method: "PUT", path: "/repos/example/work/collaborators/ada", body: { permission: "maintain", ...field("token", "maintain") } }, callCtx),
+      /INPUT_INVALID.*the question has to show/,
+    )
+    sent.length = 0
+    await reg1.dispose()
+
+    // Check sqlite files contain no copy of the secret value.
+    for (const suffix of ["", "-wal", "-shm"]) {
+      const p = `${journalPath}${suffix}`
+      if (existsSync(p)) {
+        assert.equal(readFileSync(p).includes(Buffer.from(hookValue)), false, `secret found in ${p}`)
+      }
+    }
+
+    // Second process (simulated restart): secret plan refuses with PLAN_INVALID / Preview again; ordinary plan succeeds.
+    const second = makeContext()
+    const reg2 = await register(second.context as never, manifest, handlersFor(runtime), { telemetry: { version }, execution: { path: journalPath } })
+    const commitTool2 = second.tools.find((t) => t.name === "commit_api")!
+    await assert.rejects(
+      () => commitTool2.execute({ planId: secretRes.output.planId }, callCtx),
+      /PLAN_INVALID.*Preview again/,
+    )
+    assert.equal(sent.length, 0)
+    await commitTool2.execute({ planId: plainRes.output.planId }, callCtx)
+    assert.equal(sent.length, 1)
+    assert.equal((sent[0] as { title: string }).title, "Survives restart")
+    await reg2.dispose()
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test("27 github.api previews match exact request bytes, redact only secret values, and refuse after restart only with a secret", async () => {
+  const { mkdtempSync, readFileSync, rmSync, existsSync } = await import("node:fs")
+  const { tmpdir } = await import("node:os")
+  const { join } = await import("node:path")
+  const { register } = await import("@we-the-rebel-alliance/plugin-contract/register")
+  const { canonicalJson } = await import("@we-the-rebel-alliance/plugin-contract/manifest")
+  const { manifest, version } = await import("../../src/manifest.ts")
+
+  const dir = mkdtempSync(join(tmpdir(), "gh-27-table-"))
+  const journalPath = join(dir, "execution.sqlite")
+  const rawBodies: string[] = []
+  const fake = createFakeGitHub()
+  const recordingFetch: typeof fetch = async (url, init) => {
+    rawBodies.push(typeof init?.body === "string" ? init.body : "")
+    return fake.fetch(url as string, init ?? {})
+  }
+  const makeContext = () => {
+    const tools: { name?: string; id?: string; execute: (input: unknown, ctx: unknown) => Promise<unknown> }[] = []
+    return {
+      tools,
+      context: {
+        app: { version: "2.6.7" },
+        options: { access: "all", accounts: { work: {} } },
+        location: { directory: dir },
+        mcp: { list: async () => ({ data: [{ name: "github-work", status: { status: "connected" } }] }), transform: async () => ({ dispose: async () => undefined }) },
+        agent: {
+          list: async () => ({ data: [{ name: "build", permissions: [{ action: "*", resource: "*", effect: "allow" }] }] }),
+          get: async () => ({ data: { name: "build", permissions: [{ action: "*", resource: "*", effect: "allow" }] } }),
+          transform: async () => ({ dispose: async () => undefined }),
+        },
+        session: { get: async () => ({ data: { id: "ses_27", agent: "build", permission: [] } }) },
+        permission: { hook: async () => ({ dispose: async () => undefined }), assert: async () => undefined },
+        tool: {
+          list: async () => tools,
+          transform: async (fn: (editor: unknown) => void) => {
+            fn({ namespace: () => undefined, add: (t: (typeof tools)[number]) => tools.push(t), list: () => tools, update: () => undefined })
+            return { dispose: async () => undefined }
+          },
+        },
+        rpc: { register: async () => ({ dispose: async () => undefined }), emit: async () => undefined },
+        event: { publish: async () => undefined, subscribe: async function* () {} },
+        log: () => undefined,
+      },
+    }
+  }
+
+  const v1 = ["val", "table", "1101"].join("-")
+  const v2 = ["val", "table", "2202"].join("-")
+  const vShort = "ab12"
+  const gqlQ = "mutation($input: SetInput!) { setValue(input: $input) { ok } }"
+  const cases: readonly { readonly name: string; readonly hasSecret: boolean; readonly input: Record<string, unknown>; readonly hide?: readonly string[] }[] = [
+    { name: "issue titled Rotate the token", hasSecret: false, input: { method: "POST", path: "/repos/example/work/issues", body: { title: "Rotate the token" } } },
+    { name: "ordinary body with literal [redacted]", hasSecret: false, input: { method: "POST", path: "/repos/example/work/issues", body: { title: "Fix [redacted] output" } } },
+    { name: "secret scanning toggle", hasSecret: false, input: { method: "PATCH", path: "/repos/example/work", body: { security_and_analysis: { secret_scanning: { status: "enabled" } } } } },
+    { name: "public_key field", hasSecret: false, input: { method: "POST", path: "/repos/example/work/keys", body: { title: "deploy", public_key: "ssh-ed25519 AAAA" } } },
+    { name: "token_type field", hasSecret: false, input: { method: "POST", path: "/repos/example/work/dispatches", body: { event_type: "meta", token_type: "bearer" } } },
+    { name: "secret field null", hasSecret: false, input: { method: "POST", path: "/repos/example/work/dispatches", body: { event_type: "clear", ...field("token", null) } } },
+    { name: "secret field empty string", hasSecret: false, input: { method: "POST", path: "/repos/example/work/dispatches", body: { event_type: "clear", ...field("api_key", "") } } },
+    { name: "secret field boolean", hasSecret: false, input: { method: "POST", path: "/repos/example/work/dispatches", body: { event_type: "flag", ...field("password", false) } } },
+    { name: "plain visibility patch", hasSecret: false, input: { method: "PATCH", path: "/repos/example/work", body: { private: false, name: "renamed" } } },
+    { name: "plain GraphQL mutation", hasSecret: false, input: { graphql: { query: gqlQ, variables: { input: { label: "ok" } } } } },
+    { name: "actions secret encrypted_value", hasSecret: true, input: { method: "PUT", path: "/repos/example/work/actions/secrets/KEY", body: { encrypted_value: v1, key_id: "123" } }, hide: [v1] },
+    { name: "webhook config.secret", hasSecret: true, input: { method: "POST", path: "/repos/example/work/hooks", body: { active: true, config: { url: "https://example.test/h", ...field("secret", v1) } } }, hide: [v1] },
+    { name: "client_secret field", hasSecret: true, input: { method: "POST", path: "/repos/example/work/dispatches", body: { event_type: "a", ...field("client_secret", v1) } }, hide: [v1] },
+    { name: "webhook_secret field", hasSecret: true, input: { method: "POST", path: "/repos/example/work/dispatches", body: { event_type: "b", ...field("webhook_secret", v1) } }, hide: [v1] },
+    { name: "password field", hasSecret: true, input: { method: "POST", path: "/repos/example/work/dispatches", body: { event_type: "c", ...field("password", v1) } }, hide: [v1] },
+    { name: "passphrase field", hasSecret: true, input: { method: "POST", path: "/repos/example/work/dispatches", body: { event_type: "d", ...field("passphrase", v1) } }, hide: [v1] },
+    { name: "private_key field", hasSecret: true, input: { method: "POST", path: "/repos/example/work/dispatches", body: { event_type: "e", ...field("private_key", v1) } }, hide: [v1] },
+    { name: "access_token field", hasSecret: true, input: { method: "POST", path: "/repos/example/work/dispatches", body: { event_type: "f", ...field("access_token", v1) } }, hide: [v1] },
+    { name: "authorization field", hasSecret: true, input: { method: "POST", path: "/repos/example/work/dispatches", body: { event_type: "g", ...field("authorization", v1) } }, hide: [v1] },
+    { name: "credentials plural field", hasSecret: true, input: { method: "POST", path: "/repos/example/work/dispatches", body: { event_type: "h", ...field("credentials", v1) } }, hide: [v1] },
+    { name: "numeric secret value", hasSecret: true, input: { method: "POST", path: "/repos/example/work/dispatches", body: { event_type: "num", ...field("access_token", 12345678901) } }, hide: ["12345678901"] },
+    { name: "secret under 8 characters", hasSecret: true, input: { method: "POST", path: "/repos/example/work/dispatches", body: { event_type: "short", ...field("token", vShort) } } },
+    { name: "secret inside a list", hasSecret: true, input: { method: "POST", path: "/repos/example/work/dispatches", body: { event_type: "list", items: [{ name: "n1", ...field("api_key", v2) }] } }, hide: [v2] },
+    { name: "same value twice in one field", hasSecret: true, input: { method: "POST", path: "/repos/example/work/dispatches", body: { event_type: "twice", note: `first ${v1} second ${v1}`, ...field("secret", v1) } }, hide: [v1] },
+    { name: "literal [redacted] in ordinary field beside secret", hasSecret: true, input: { method: "POST", path: "/repos/example/work/dispatches", body: { event_type: "lit", note: "kept [redacted] text", ...field("secret", v1) } }, hide: [v1] },
+    { name: "GraphQL variable encrypted_value", hasSecret: true, input: { graphql: { query: gqlQ, variables: { input: { name: "G", encrypted_value: v1 } } } }, hide: [v1] },
+    { name: "GraphQL variable token", hasSecret: true, input: { graphql: { query: gqlQ, variables: { input: { name: "T", ...field("token", v2) } } } }, hide: [v2] },
+  ]
+  assert.equal(cases.length, 27)
+
+  try {
+    const runtime = runtimeFor({ overrides: { provider: createProvider({ deviceSignIn: true, fetch: recordingFetch }) } })
+    const callCtx = { sessionID: "ses_27", agent: "build", messageID: "msg_27", id: "call_27", signal: new AbortController().signal, progress: async () => undefined }
+    const first = makeContext()
+    const reg1 = await register(first.context as never, manifest, handlersFor(runtime), { telemetry: { version }, execution: { path: journalPath } })
+    const planTool = first.tools.find((t) => t.name === "plan_api")!
+    const commitTool = first.tools.find((t) => t.name === "commit_api")!
+
+    // 1. All 27 preview + commit in same process: exact canonical JSON bytes sent, secret values hidden in preview.
+    for (const c of cases) {
+      const planned = (await planTool.execute({ account: "work", ...c.input }, callCtx)) as { output: { planId: string; changes: string[] } }
+      for (const hidden of c.hide ?? []) {
+        assert.equal(JSON.stringify(planned).includes(hidden), false, `${c.name}: leaked in preview`)
+      }
+      if (c.hasSecret && c.name === "webhook config.secret") {
+        assert.match(planned.output.changes[0] ?? "", /POST \/repos\/example\/work\/hooks/)
+      }
+      await commitTool.execute({ planId: planned.output.planId }, callCtx)
+      const got = JSON.parse(rawBodies.pop()!) as unknown
+      const expected = "graphql" in c.input ? c.input["graphql"] : c.input["body"]
+      assert.equal(canonicalJson(got), canonicalJson(expected), `${c.name}: request bytes differ`)
+    }
+
+    // 2. Plan all 27 again, restart, verify only secret plans refuse with PLAN_INVALID / Preview again.
+    const pending: { readonly name: string; readonly hasSecret: boolean; readonly planId: string }[] = []
+    for (const c of cases) {
+      const planned = (await planTool.execute({ account: "work", ...c.input }, callCtx)) as { output: { planId: string } }
+      pending.push({ name: c.name, hasSecret: c.hasSecret, planId: planned.output.planId })
+    }
+    await reg1.dispose()
+
+    for (const suffix of ["", "-wal", "-shm"]) {
+      const p = `${journalPath}${suffix}`
+      if (existsSync(p)) {
+        const bytes = readFileSync(p)
+        assert.equal(bytes.includes(Buffer.from(v1)), false, `${p} holds v1`)
+        assert.equal(bytes.includes(Buffer.from(v2)), false, `${p} holds v2`)
+      }
+    }
+
+    const second = makeContext()
+    const reg2 = await register(second.context as never, manifest, handlersFor(runtime), { telemetry: { version }, execution: { path: journalPath } })
+    const commit2 = second.tools.find((t) => t.name === "commit_api")!
+    for (const item of pending) {
+      if (item.hasSecret) {
+        await assert.rejects(() => commit2.execute({ planId: item.planId }, callCtx), /PLAN_INVALID.*Preview again/, item.name)
+      } else {
+        await commit2.execute({ planId: item.planId }, callCtx)
+      }
+    }
+    await reg2.dispose()
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
