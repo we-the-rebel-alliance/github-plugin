@@ -9,6 +9,7 @@ import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "nod
 import { SourceError } from "@we-the-rebel-alliance/plugin-contract/events"
 import type { Endpoints } from "./endpoints.ts"
 import { installStep, isAppToken, ownerOf } from "./github-app.ts"
+import { signInStep } from "./identity.ts"
 import { permissionName } from "./token-permissions.ts"
 import { graphqlKind, restKind, type Kind } from "./classify.ts"
 import { assertRepositoryAllowed, repositoryOfPath } from "../repositories.ts"
@@ -83,7 +84,7 @@ export interface ApiOutput {
 export type CallDeps = {
   readonly token: string
   readonly endpoints: Endpoints
-  /** The name /connect shows for the sign-in: GitHub, or GitHub Enterprise. */
+  /** The name /mcps or /connect shows for the sign-in: `github-work`, or `GitHub (work)`. */
   readonly service: string
   /** Whether device sign-in is offered (a clientId is set), so a token problem can point to it. */
   readonly deviceSignIn?: boolean
@@ -579,7 +580,7 @@ function finish(response: Response, body: Body, deps: CallDeps, path?: string): 
 
 function failureStep(response: Response, deps: CallDeps, data: unknown, path: string | undefined): string | undefined {
   if (response.ok) return undefined
-  if (response.status === 401) return `GitHub rejected the saved sign-in. Run /connect and choose ${deps.service} to sign in again.`
+  if (response.status === 401) return `GitHub rejected the saved sign-in. ${signInStep(deps.service)}`
   if (response.headers.get("x-ratelimit-remaining") === "0") {
     const reset = Number(response.headers.get("x-ratelimit-reset"))
     return `The rate limit is used up. Try again after ${Number.isFinite(reset) ? new Date(reset * 1000).toISOString() : "the reset time"}.`
@@ -612,15 +613,17 @@ function failureStep(response: Response, deps: CallDeps, data: unknown, path: st
     const scope = accepted.join(" or ")
     // The scopes option only shapes device sign-in; a pasted token carries the scopes it was created with.
     return deps.deviceSignIn
-      ? `The sign-in lacks the scope ${scope}. Add it to the plugin option scopes, then run /connect and choose ${deps.service} to sign in again.`
-      : `The token lacks the scope ${scope}. Create a token with it on GitHub (Settings, Developer settings, Personal access tokens), then run /connect and choose ${deps.service} to replace it.`
+      ? `The sign-in lacks the scope ${scope}. Add it to the plugin option scopes, then sign in again. ${signInStep(deps.service)}`
+      : `The token lacks the scope ${scope}. Create a token with it on GitHub (Settings, Developer settings, Personal access tokens), then replace it. ${signInStep(deps.service)}`
   }
   // A fine-grained token without the permission an endpoint needs. GitHub names it in X-Accepted-GitHub-Permissions.
   if (response.status === 403 && typeof message === "string" && /not accessible by personal access token/i.test(message)) {
     const needed = acceptedPermissions(response.headers.get("x-accepted-github-permissions"))
     const what = needed.length > 0 ? `the fine-grained permission ${needed.join(" or ")}` : "a fine-grained permission this endpoint needs"
-    const instead = deps.deviceSignIn ? `, or run /connect, choose ${deps.service} and sign in with GitHub instead of a token` : ""
-    return `The token lacks ${what}. Add it to the token on GitHub (Settings, Developer settings, Personal access tokens)${instead}.`
+    const instead = deps.deviceSignIn
+      ? `, or sign in with GitHub instead of a token. ${signInStep(deps.service)}`
+      : "."
+    return `The token lacks ${what}. Add it to the token on GitHub (Settings, Developer settings, Personal access tokens)${instead}`
   }
   if (response.status === 404 && app) {
     return `GitHub answers 404 for a wrong path, for one the account cannot see, and for a repository the GitHub App you signed in with is not installed on. Check the path; if it is right, the App may not be installed on ${owner ?? "that account or organization"}: ${installStep(deps.endpoints, deps.appSlug).replace(/^I/, "i")}.`

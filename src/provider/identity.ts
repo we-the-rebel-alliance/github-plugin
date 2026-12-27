@@ -38,6 +38,13 @@ export function verifiedUserOf(value: unknown): VerifiedUser | undefined {
 const TIMEOUT_MS = 10_000
 
 /**
+ * The next step for a sign-in, from its name: an MCP server such as `github-work` signs in from /mcps, and an
+ * integration of the plugin's own, such as `GitHub (work)`, from /connect.
+ */
+export const signInStep = (service: string): string =>
+  service.startsWith("github") ? `Open /mcps, choose ${service} and sign in, or run: opencode mcp auth ${service}.` : `Run /connect and choose ${service} to sign in.`
+
+/**
  * Reads GET /user on the credential's exact host with redirects refused, and requires GitHub's numeric id and login.
  * A 401 is NEEDS_SIGN_IN; a timeout, transport failure, non-2xx or malformed answer is UNAVAILABLE. No caller value,
  * label or cached login is ever used as a fallback.
@@ -81,7 +88,7 @@ export async function fetchVerifiedUser(input: {
     throw new SourceError({
       code: "NEEDS_SIGN_IN",
       what: "GitHub rejected the saved sign-in",
-      next: `Run /connect and choose ${input.service} to sign in again.`,
+      next: signInStep(input.service),
     })
   }
   if (!response.ok) {
@@ -111,19 +118,21 @@ export function credentialIdentity(credential: {
   readonly host?: string | undefined
   readonly issuer?: string | undefined
   readonly revision?: string | undefined
+  readonly service?: string | undefined
 }): { readonly id: string; readonly login: string; readonly host: string; readonly issuer: string; readonly revision: string } {
+  const next = signInStep(credential.service ?? (credential.host === undefined ? "github" : "GitHub"))
   if (typeof credential.id !== "string" || !NUMERIC_ID.test(credential.id)) {
     throw new SourceError({
       code: "NEEDS_SIGN_IN",
       what: "The GitHub account has no verified numeric user id",
-      next: "Run /connect and choose GitHub to sign in again.",
+      next,
     })
   }
   if (!LOGIN.test(credential.login)) {
     throw new SourceError({
       code: "NEEDS_SIGN_IN",
       what: "The GitHub account has no verified login",
-      next: "Run /connect and choose GitHub to sign in again.",
+      next,
     })
   }
   const host = credential.host ?? "github.com"
@@ -133,7 +142,7 @@ export function credentialIdentity(credential: {
     throw new SourceError({
       code: "NEEDS_SIGN_IN",
       what: `The GitHub issuer ${issuer} does not match host ${host}`,
-      next: "Run /connect and choose GitHub to sign in again.",
+      next,
     })
   }
   const revision = credential.revision ?? `${host}|${issuer}|${credential.id}|${credential.login}`

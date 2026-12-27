@@ -225,7 +225,7 @@ export function apiHandler(runtime: HandlerRuntime): MethodHandler {
         root: runtime.root,
         signal: call.signal,
       })
-      // Keep /connect and status in step with the credential: a rejected token is a sign-in problem, a working one clears it.
+      // Keep /mcps (or /connect for local integrations) and status in step with the credential.
       if (answer.output.status === 401) await runtime.accounts.mark(call.account, "GitHub rejected the saved sign-in")
       else if (answer.output.ok) await runtime.accounts.clear(call.account)
       return answer.output

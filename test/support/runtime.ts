@@ -29,8 +29,8 @@ export function fakeAccounts(options: Readonly<Record<string, unknown>> = OPTION
   if (!plan.ok) throw new Error(plan.problems.join("; "))
   const marked = new Set<string>()
   const credentials = (alias: string) => {
-    if (missing.includes(alias)) throw new SourceError({ code: "NEEDS_SIGN_IN", what: `the ${alias} account is not signed in`, next: `Run /connect and choose GitHub to sign in as ${alias}.` })
-    if (marked.has(alias)) throw new SourceError({ code: "NEEDS_SIGN_IN", what: "GitHub rejected the saved sign-in", next: `Run /connect and choose GitHub to sign in as ${alias}.` })
+    if (missing.includes(alias)) throw new SourceError({ code: "NEEDS_SIGN_IN", what: `the ${alias} account is not signed in`, next: `Open /mcps, choose github-${alias} and sign in, or run: opencode mcp auth github-${alias}.` })
+    if (marked.has(alias)) throw new SourceError({ code: "NEEDS_SIGN_IN", what: "GitHub rejected the saved sign-in", next: `Open /mcps, choose github-${alias} and sign in, or run: opencode mcp auth github-${alias}.` })
     const credential = ACCOUNTS[alias]
     if (credential === undefined) throw new SourceError({ code: "ACCOUNT_UNKNOWN", what: `${alias} is not an account of github`, next: "Use one of the aliases in the plugin's accounts option." })
     return credential

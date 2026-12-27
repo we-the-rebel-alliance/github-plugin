@@ -10,7 +10,7 @@ import { createAccountTelemetry, type AccountTelemetry } from "@we-the-rebel-all
 import { createEventLog, type TelemetryEvent } from "@we-the-rebel-alliance/plugin-contract/telemetry"
 import { handlersFor } from "../../src/handlers/index.ts"
 import { manifest, version } from "../../src/manifest.ts"
-import { callFor, fakeAccounts, run, runtimeFor } from "../support/runtime.ts"
+import { callFor, fakeAccounts, run, runtimeFor, type Sent } from "../support/runtime.ts"
 
 const temp = mkdtempSync(join(tmpdir(), "github-account-telemetry-"))
 after(() => rmSync(temp, { recursive: true, force: true }))
@@ -99,4 +99,29 @@ test("a status carries the call's trace context into its account events", async 
     assert.equal(event.traceparent, call.traceparent)
     assert.equal(event.tracestate, "vendor=value")
   }
+})
+
+test("a server that reconnects writes no further account event and no nudge, and status says to ask again", async () => {
+  const base = fakeAccounts()
+  let connecting = false
+  const { telemetry, path } = recorder()
+  const runtime = runtimeFor({
+    overrides: {
+      accounts: {
+        ...base,
+        state: async (alias: string) => (connecting && alias === "work" ? { state: "error", reason: "the server is still connecting" } : base.state(alias)),
+      },
+      accountEvents: telemetry,
+    },
+  })
+  await run(runtime, "status", {}, "work")
+  const before = events(path).length
+  const sent: Sent[] = []
+  connecting = true
+  const answer = (await run(runtime, "status", {}, "work", sent)) as Record<string, unknown>
+  assert.deepEqual([answer["state"], answer["nextStep"]], ["error", "Ask again in a few seconds."])
+  connecting = false
+  assert.equal(((await run(runtime, "status", {}, "work", sent)) as Record<string, unknown>)["state"], "ready")
+  assert.equal(events(path).length, before)
+  assert.deepEqual(sent, [])
 })

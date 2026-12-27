@@ -10,6 +10,7 @@
 import { outputValidator } from "@we-the-rebel-alliance/plugin-contract/outputs"
 import { secretKinds, SourceError } from "@we-the-rebel-alliance/plugin-contract/events"
 import type { Get } from "./events.ts"
+import { signInStep } from "./identity.ts"
 
 /** The method's input after the contract checked it; every field the source's params supply. */
 export interface NotificationsRequest {
@@ -141,14 +142,14 @@ function item(raw: unknown, web: string): InboxItem | undefined {
 }
 
 /** The inbox from GitHub's answer; throws a contract SourceError on a failed read. */
-export async function notificationsSnapshot(get: Get, request: NotificationsRequest, web: string, now: number): Promise<NotificationsSnapshot> {
+export async function notificationsSnapshot(get: Get, request: NotificationsRequest, web: string, now: number, service = "github"): Promise<NotificationsSnapshot> {
   const limit = Math.max(1, Math.min(MAX_ITEMS, request.limit ?? DEFAULT_ITEMS))
   const output = await get("/notifications", { all: true, per_page: limit, page: 1 }, 900_000)
   if (output.status === 401) {
     throw new SourceError({
       code: "NEEDS_SIGN_IN",
       what: "GitHub answered the notifications read with 401",
-      next: "Run /connect and choose GitHub, and give the token the notifications scope.",
+      next: `${signInStep(service)} Give the token the notifications scope.`,
     })
   }
   if (!output.ok) {

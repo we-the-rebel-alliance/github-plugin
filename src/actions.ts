@@ -16,7 +16,7 @@ import { PLAN_OUTPUT, type HandlerTable, type MethodHandler } from "@we-the-rebe
 import { describeCall, restTarget, type ApiInput } from "./provider/api.ts"
 import { graphqlKind, graphqlMutationFields } from "./provider/classify.ts"
 import { GITHUB_COM } from "./provider/endpoints.ts"
-import { NUMERIC_ID } from "./provider/identity.ts"
+import { NUMERIC_ID, signInStep } from "./provider/identity.ts"
 import { assertApiAllowed, checkedApiInput } from "./handlers/api.ts"
 import { credentialFor, refuseInput, repositoriesForCall, type HandlerRuntime } from "./handlers/shared.ts"
 import { assertRepositoryAllowed, repositoryOfPath } from "./repositories.ts"
@@ -287,12 +287,12 @@ function assertAccountWritable(runtime: HandlerRuntime, action: ActionItem, acco
 }
 
 /** The verified numeric GitHub user id from the alias's current credential. */
-function verifiedUserId(credential: { readonly id?: string | undefined }): string {
+function verifiedUserId(credential: { readonly id?: string | undefined; readonly service?: string | undefined }): string {
   if (typeof credential.id !== "string" || !NUMERIC_ID.test(credential.id)) {
     throw new SourceError({
       code: "NEEDS_SIGN_IN",
       what: "The GitHub account has no verified numeric user id",
-      next: "Run /connect and choose GitHub to sign in again.",
+      next: signInStep(credential.service ?? "github"),
     })
   }
   return credential.id

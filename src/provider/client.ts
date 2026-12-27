@@ -26,6 +26,8 @@ export interface Credential {
   readonly revision?: string | undefined
   /** A GitHub Enterprise host, such as github.example.com; absent on github.com. */
   readonly host?: string | undefined
+  /** The name this account's sign-in has: its MCP server in /mcps, or its own integration in /connect. */
+  readonly service?: string | undefined
 }
 
 /** Which plugin options shape the provider's requests and its next steps. */
@@ -65,7 +67,7 @@ export interface Provider {
   probe(input: { readonly credential: Credential; readonly request: ProbeRequest }): Promise<ProbeResult>
 }
 
-const serviceOf = (credential: Credential): string => (credential.host === undefined ? "GitHub" : "GitHub Enterprise")
+const serviceOf = (credential: Credential): string => credential.service ?? (credential.host === undefined ? "github" : "GitHub")
 
 /** The provider for the plugin's options. A test passes its own fetch, so no network is needed. */
 export function createProvider(options: ProviderOptions): Provider {
@@ -149,7 +151,7 @@ export function createProvider(options: ProviderOptions): Provider {
           ...deps,
           ...(maxBytes === undefined ? {} : { maxReadBytes: maxBytes, maxInlineBytes: maxBytes }),
         })
-      return notificationsSnapshot(read, input.request, input.web, input.now)
+      return notificationsSnapshot(read, input.request, input.web, input.now, deps.service)
     },
 
     async page(input) {

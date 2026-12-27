@@ -39,7 +39,7 @@ test("the installed manifest is v2, private, exact-host and carries complete act
   const checked = checkManifest(manifest)
   assert.equal(checked.ok, true, checked.ok ? "" : checked.problems.join("; "))
   assert.equal(manifest.version, 2)
-  assert.equal(version, "0.0.0-beta.1")
+  assert.equal(version, "0.0.0-beta.2")
   assert.deepEqual(manifest.plugin.host, { opencode: "2.6.7", tested: [] })
   assert.equal(manifest.sources.length, 4)
   for (const source of manifest.sources) {

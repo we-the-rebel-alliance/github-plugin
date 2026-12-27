@@ -19,9 +19,9 @@ Accounts are held by the **mcp** mechanism: the vendor's MCP server holds them.
 
 | Alias | MCP server | Sign-in |
 |---|---|---|
-| `default` | `github` | `/connect`, choose GitHub |
-| `work` | `github-work` | `/connect`, choose GitHub (work) |
-| `personal` | `github-personal` | `/connect`, choose GitHub (personal) |
+| `default` | `github` | `/mcps`, choose `github`, or `opencode mcp auth github` |
+| `work` | `github-work` | `/mcps`, choose `github-work`, or `opencode mcp auth github-work` |
+| `personal` | `github-personal` | `/mcps`, choose `github-personal`, or `opencode mcp auth github-personal` |
 
 GitHub's hosted MCP server has no dynamic client registration. The plugin replaces its generic OAuth method with
 GitHub device flow (when `clientId` is set) and a fine-grained personal access token, on the server's own integration.

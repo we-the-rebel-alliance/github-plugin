@@ -10,6 +10,7 @@ import type { Credential, Plugin } from "@opencode/plugin"
 import type { Endpoints } from "./endpoints.ts"
 import { fetchInstallationCount, fetchLogin, pollAccessToken, refreshAccessToken, requestDeviceCode, type Fetch } from "./device-flow.ts"
 import { isAppToken } from "./github-app.ts"
+import { signInStep } from "./identity.ts"
 import { TOKEN_PERMISSIONS } from "./token-permissions.ts"
 import { SourceError } from "@we-the-rebel-alliance/plugin-contract/events"
 
@@ -27,7 +28,7 @@ interface SignInInput {
   readonly clientId?: string
   readonly scopes: readonly string[]
   readonly endpoints: Endpoints
-  /** The name /connect shows for the sign-in: GitHub, or GitHub Enterprise. */
+  /** The name /mcps or /connect shows for the sign-in: `github-work`, or `GitHub (work)`. */
   readonly service?: string
 }
 
@@ -51,8 +52,8 @@ export function signIn(input: SignInInput, stopped: AbortSignal): { attach(edito
   const send: Fetch = (url, init) => fetch(url, init)
   const endpoints = input.endpoints
   const tokenPage = `${endpoints.web}/settings/personal-access-tokens/new?${new URLSearchParams({
-    name: "OpenCode GitHub",
-    description: "Used by the OpenCode GitHub plugin.",
+    name: "GitHub plugin",
+    description: "Used by the GitHub plugin.",
     ...Object.fromEntries(Object.keys(TOKEN_PERMISSIONS).map((key) => [key, "read"])),
   })}`
   const service = input.service ?? "GitHub"
@@ -130,7 +131,11 @@ export function signIn(input: SignInInput, stopped: AbortSignal): { attach(edito
     if (!credential.refresh || !credential.expires) return credential
     const metadata = (credential.metadata ?? {}) as Record<string, unknown> & AppMetadata
     if (metadata.refreshExpires !== undefined && metadata.refreshExpires <= Date.now()) {
-      throw new SourceError({ code: "NEEDS_SIGN_IN", what: "GitHub rejected the saved sign-in", next: `Run /connect and choose ${service} to sign in again.` })
+      throw new SourceError({
+        code: "NEEDS_SIGN_IN",
+        what: "GitHub rejected the saved sign-in",
+        next: signInStep(service),
+      })
     }
     const token = await refreshAccessToken({ clientId, refreshToken: credential.refresh, service, signal: stopped, fetch: send, endpoints })
     return oauthCredential(DEVICE_METHOD_ID, token.accessToken, {

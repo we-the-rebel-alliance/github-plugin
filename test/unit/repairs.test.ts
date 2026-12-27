@@ -601,3 +601,46 @@ test("27 github.api previews match exact request bytes, redact only secret value
     rmSync(dir, { recursive: true, force: true })
   }
 })
+
+test("token page uses neutral GitHub plugin name and description, and src only mentions /connect for local integrations", async () => {
+  const { readdirSync, readFileSync, statSync } = await import("node:fs")
+  const { join } = await import("node:path")
+  const { signIn } = await import("../../src/provider/sign-in.ts")
+  const { GITHUB_COM } = await import("../../src/provider/endpoints.ts")
+
+  let tokenUrl = ""
+  const methods = signIn({ scopes: ["repo"], endpoints: GITHUB_COM }, new AbortController().signal)
+  methods.attach(
+    {
+      method: {
+        update: (entry: { method: { id: string }; authorize: () => Promise<{ url: string }> }) => {
+          if (entry.method.id === "github-token") {
+            void entry.authorize().then((auth) => {
+              tokenUrl = auth.url
+            })
+          }
+        },
+      },
+    } as never,
+    "github",
+  )
+  await new Promise((resolve) => setTimeout(resolve, 10))
+  const parsed = new URL(tokenUrl)
+  assert.equal(parsed.searchParams.get("name"), "GitHub plugin")
+  assert.equal(parsed.searchParams.get("description"), "Used by the GitHub plugin.")
+
+  const walk = (dir: string): string[] =>
+    readdirSync(dir).flatMap((name) => {
+      const full = join(dir, name)
+      return statSync(full).isDirectory() ? walk(full) : full.endsWith(".ts") ? [full] : []
+    })
+  const bad: string[] = []
+  for (const file of walk(new URL("../../src", import.meta.url).pathname)) {
+    for (const [idx, line] of readFileSync(file, "utf8").split("\n").entries()) {
+      if (/Run \/connect|choose github \(or/.test(line) && !line.includes("${service}")) {
+        bad.push(`${file}:${idx + 1}: ${line.trim()}`)
+      }
+    }
+  }
+  assert.deepEqual(bad, [])
+})

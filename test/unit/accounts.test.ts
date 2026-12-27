@@ -3,6 +3,7 @@ import { test } from "node:test"
 import type { Plugin } from "@opencode/plugin"
 import { SourceError } from "@we-the-rebel-alliance/plugin-contract/events"
 import { loadOptions, registerGithubAccounts } from "../../src/accounts.ts"
+import { createProvider } from "../../src/provider/client.ts"
 import { manifest } from "../../src/manifest.ts"
 import { WORK_ACCESS } from "../support/github-fake.ts"
 
@@ -317,6 +318,61 @@ test("a repository-restricted alias gets its own integration and no pass-through
       assert.deepEqual(methods, ["github-token"], name)
     }
     assert.deepEqual(await wiring.state("work"), { state: "ready", owner: { id: "github:4242001", label: "Ana-Work" } })
+  } finally {
+    await wiring.dispose()
+  }
+})
+
+test("every sign-in sentence names the place and the name of the alias it speaks of", async () => {
+  const fake = fakeContext()
+  const names = ["work", "restricted", "enterprise"]
+  for (const alias of names) {
+    fake.connections.set(`github-${alias}`, { id: `github-${alias}`, label: "ana-work" })
+    fake.resolved.set(`github-${alias}`, { type: "oauth", access: WORK_ACCESS, metadata: { login: "ana-work" } })
+  }
+  const wiring = await registerGithubAccounts(fake.context, {
+    manifest,
+    options: loadOptions({ accounts: { work: {}, restricted: { repositories: ["example/work"] }, enterprise: { host: "github.example.com" } } }),
+    fetch: fake.fetch,
+  })
+  const step: Record<string, string> = {
+    work: "Open /mcps, choose github-work and sign in, or run: opencode mcp auth github-work.",
+    restricted: "Run /connect and choose GitHub (restricted) to sign in.",
+    enterprise: "Run /connect and choose GitHub (enterprise) to sign in.",
+  }
+  const provider = createProvider({ deviceSignIn: true, fetch: async () => Response.json({ message: "Bad credentials" }, { status: 401 }) })
+  try {
+    await wait()
+    for (const alias of names) {
+      const credential = await wiring.read(alias)
+      const says = (error: unknown) => error instanceof SourceError && error.next.startsWith(step[alias]!)
+      const answer = await provider.api({ credential, input: { method: "GET", path: "/user" }, root: "/" })
+      assert.equal(answer.output.nextStep, `GitHub rejected the saved sign-in. ${step[alias]}`)
+      await assert.rejects(() => provider.notifications({ credential, request: {}, web: "https://github.com", now: 0 }), says)
+      if (!fake.servers.has(`github-${alias}`)) assert.equal(fake.integrations.get(`github-${alias}`)?.name, `GitHub (${alias})`)
+      fake.connections.delete(`github-${alias}`)
+      await assert.rejects(() => wiring.read(alias), says)
+    }
+  } finally {
+    await wiring.dispose()
+  }
+})
+
+test("a hosted server that is still connecting is not ready, and a local integration has none to wait for", async () => {
+  const fake = fakeContext()
+  for (const alias of ["work", "restricted"]) {
+    fake.connections.set(`github-${alias}`, { id: `github-${alias}`, label: "ana-work" })
+    fake.resolved.set(`github-${alias}`, { type: "oauth", access: WORK_ACCESS, metadata: { login: "ana-work" } })
+  }
+  const wiring = await registerGithubAccounts(fake.context, { manifest, options: loadOptions({ accounts: { work: {}, restricted: { repositories: ["example/work"] } } }), fetch: fake.fetch })
+  try {
+    const server = fake.servers.get("github-work") as { status?: { status: string } }
+    server.status = { status: "pending" }
+    const state = await wiring.state("work")
+    assert.deepEqual([state.state, state.reason], ["error", "the server is still connecting"])
+    assert.equal((await wiring.state("restricted")).state, "ready")
+    server.status = { status: "connected" }
+    assert.equal((await wiring.state("work")).state, "ready")
   } finally {
     await wiring.dispose()
   }
