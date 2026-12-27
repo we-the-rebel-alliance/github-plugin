@@ -7,7 +7,7 @@ description: "Triage GitHub issues: open or unlabeled sets, labels and priority 
 GitHub's tools are `github_<tool>` for the `default` account and `github-<alias>_<tool>` for another alias; in Code Mode
 they are `tools.github.<method>`. Run `search({ namespace: "github", query })` for a tool's exact parameters.
 
-If no GitHub tool is listed, run `/connect` and choose GitHub (or GitHub Enterprise for an alias with a `host`).
+If no GitHub tool is listed, open `/mcps`, choose `github` (or `github-<alias>`) and sign in, or run `opencode mcp auth github`. An alias with a `host` (GitHub Enterprise) or `repositories` has no MCP server and no such tools: sign it in with `/connect`, choose `GitHub (<alias>)`, and use `tools.github.api`.
 
 ## Read the repository's own conventions first
 

@@ -8,6 +8,7 @@
  */
 import { accountStatuses, STATUS_SCHEMA, statusAnswer, type AccountSignal } from "@we-the-rebel-alliance/plugin-contract/accounts"
 import type { MethodHandler } from "@we-the-rebel-alliance/plugin-contract/register"
+import { STILL_CONNECTING } from "../accounts.ts"
 import { EMPTY, unguardedOf, type HandlerRuntime } from "./shared.ts"
 
 /** `status`: name, version, host, state, one entry per alias, unguarded agents and a next step. */
@@ -19,9 +20,15 @@ export function statusHandler(runtime: HandlerRuntime): MethodHandler {
     async run(_input, call) {
       const signals: Record<string, AccountSignal> = {}
       const problems: string[] = [...runtime.accounts.problems()]
+      let connecting = false
       for (const account of runtime.accounts.accounts) {
         const signal = await runtime.accounts.state(account.alias)
         signals[account.alias] = signal
+        // A server that is connecting says nothing about the account: no event, and the state last seen stays.
+        if (signal.reason === STILL_CONNECTING) {
+          connecting = true
+          continue
+        }
         // The status builder's overall state counts a problem, not an alias in error: report the alias's reason
         // as a problem too, so the plugin never says ready while an account cannot be read.
         if (signal.state === "error" && signal.reason !== undefined) problems.push(signal.reason)
@@ -35,7 +42,7 @@ export function statusHandler(runtime: HandlerRuntime): MethodHandler {
       if (next !== null && problems.length === 0) problems.push(next)
       const unguarded = await unguardedOf(call)
       const statuses = accountStatuses(runtime.accounts.accounts, signals)
-      runtime.accountEvents.record(statuses, {
+      runtime.accountEvents.record(statuses.filter((status) => status.reason !== STILL_CONNECTING), {
         traceparent: call.traceparent,
         ...(call.tracestate === undefined ? {} : { tracestate: call.tracestate }),
       })
@@ -47,6 +54,7 @@ export function statusHandler(runtime: HandlerRuntime): MethodHandler {
         problems,
         unguardedAgents: unguarded,
       })
+      if (connecting) return { ...answer, state: "error", nextStep: answer.nextStep !== null && answer.state === "error" ? answer.nextStep : "Ask again in a few seconds." }
       if (runtime.statusState.last !== answer.state) {
         runtime.statusState.last = answer.state
         await call.bus.emit("status", { state: answer.state })

@@ -22,7 +22,7 @@ import {
   type SourceEvent,
 } from "@we-the-rebel-alliance/plugin-contract/events"
 import type { ApiOutput } from "./api.ts"
-import { LOGIN, NUMERIC_ID, verifiedUserOf } from "./identity.ts"
+import { LOGIN, NUMERIC_ID, signInStep, verifiedUserOf } from "./identity.ts"
 
 export const SOURCE = "github"
 /** The page's plugin name, as a consumer sees it. The handler also states it in the page. */
@@ -139,12 +139,12 @@ const fail: (code: string, what: string, next: string) => never = (code, what, n
  * label; a configured Enterprise host is label-only and the cursor also binds the exact host, issuer and revision.
  */
 export const ownerOf = (userId: string, login: string, host?: string): EventsOwner => {
-  if (!NUMERIC_ID.test(userId) || !LOGIN.test(login)) fail("NEEDS_SIGN_IN", "The GitHub account has no verified numeric user id and login", "Run /connect and choose GitHub to sign in again.")
+  if (!NUMERIC_ID.test(userId) || !LOGIN.test(login)) fail("NEEDS_SIGN_IN", "The GitHub account has no verified numeric user id and login", "Sign in to that account again, then read status.")
   return host === undefined ? { id: `github:${userId}`, label: login } : { id: `github:${userId}`, label: `${login} (${host})` }
 }
 
 /** A sign-in GitHub refuses, as the contract's sign-in failure. */
-const signIn = (service: string): never => fail("NEEDS_SIGN_IN", "GitHub rejected the saved sign-in", `Run /connect and choose ${service} to sign in again.`)
+const signIn = (service: string): never => fail("NEEDS_SIGN_IN", "GitHub rejected the saved sign-in", signInStep(service))
 
 /** A 401 on a required read rejects the token. Notifications can also answer 401 for lack of scope. */
 const requiresSignIn = (get: Get, service: string): Get =>
@@ -905,13 +905,13 @@ export interface PageRequest {
 export async function listEvents(get: Get, input: PageRequest): Promise<EventsListResult> {
   const { alias, login, host, request, now, service } = input
   if (typeof input.userId !== "string" || !NUMERIC_ID.test(input.userId) || !LOGIN.test(login)) {
-    fail("NEEDS_SIGN_IN", "The GitHub account has no verified numeric user id and login", "Run /connect and choose GitHub to sign in again.")
+    fail("NEEDS_SIGN_IN", "The GitHub account has no verified numeric user id and login", signInStep(service))
   }
   const userId = input.userId as string
   const hostKey = host ?? "github.com"
   const expectedIssuer = new URL(`https://${hostKey}`).origin
   const issuer = input.issuer ?? expectedIssuer
-  if (issuer !== expectedIssuer) fail("UNAVAILABLE", `The GitHub issuer ${issuer} does not match host ${hostKey}`, "Run /connect and choose GitHub to sign in again.")
+  if (issuer !== expectedIssuer) fail("UNAVAILABLE", `The GitHub issuer ${issuer} does not match host ${hostKey}`, signInStep(service))
   const owner = ownerOf(userId, login, host)
   const revisions: Revisions = {
     consent: revisionDigest(input.consent ?? "unversioned"),
@@ -1113,7 +1113,7 @@ export async function listEvents(get: Get, input: PageRequest): Promise<EventsLi
   })
 }
 
-/** One probe read: the alias, the verified numeric id, exact host/issuer and the name /connect shows. */
+/** One probe read: the alias, the verified numeric id, exact host/issuer and the name /mcps or /connect shows. */
 export interface ProbeRequest {
   readonly alias: string
   /** The immutable numeric GitHub user id verified from the current credential's GET /user. */
@@ -1130,19 +1130,19 @@ export interface ProbeRequest {
 export async function probeEvents(get: Get, input: ProbeRequest): Promise<ProbeResult> {
   const { alias, host, service } = input
   if (typeof input.userId !== "string" || !NUMERIC_ID.test(input.userId)) {
-    fail("NEEDS_SIGN_IN", "The GitHub account has no verified numeric user id", "Run /connect and choose GitHub to sign in again.")
+    fail("NEEDS_SIGN_IN", "The GitHub account has no verified numeric user id", signInStep(service))
   }
   const hostKey = host ?? "github.com"
   const expectedIssuer = new URL(`https://${hostKey}`).origin
   if ((input.issuer ?? expectedIssuer) !== expectedIssuer) {
-    fail("UNAVAILABLE", `The GitHub issuer ${String(input.issuer)} does not match host ${hostKey}`, "Run /connect and choose GitHub to sign in again.")
+    fail("UNAVAILABLE", `The GitHub issuer ${String(input.issuer)} does not match host ${hostKey}`, signInStep(service))
   }
   const output = await get("/user", {})
   if (output.status === 401) signIn(service)
   if (!output.ok) fail("UNAVAILABLE", `GitHub answered /user with ${output.status}`, output.nextStep ?? "Read the plugin's status, then call probe again.")
   const confirmed = verifiedUserOf(output.data)
   if (confirmed === undefined) fail("UNAVAILABLE", "GitHub's answer to /user named no verified numeric account id and login", "Read the plugin's status, then call probe again.")
-  if (confirmed.id !== input.userId) fail("UNAVAILABLE", "The GitHub token belongs to another account than the sign-in recorded", "Run /connect and choose the account again, then call probe again.")
+  if (confirmed.id !== input.userId) fail("UNAVAILABLE", "The GitHub token belongs to another account than the sign-in recorded", `${signInStep(service)} Use the right account, then call probe again.`)
   const owner = ownerOf(confirmed.id, confirmed.login, host)
   return probeResult({ source: SOURCE, account: alias, owner })
 }

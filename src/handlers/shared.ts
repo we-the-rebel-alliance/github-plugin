@@ -59,9 +59,9 @@ export function unguardedOf(call: MethodCall): Promise<UnguardedAgentsResult> {
   return call.unguardedAgents()
 }
 
-/** The service name a next step shows: GitHub, or GitHub Enterprise. */
+/** The name a next step shows for the sign-in: the MCP server, or the integration of the plugin's own. */
 export function serviceOf(credential: Credential): string {
-  return credential.host === undefined ? "GitHub" : "GitHub Enterprise"
+  return credential.service ?? (credential.host === undefined ? "github" : "GitHub")
 }
 
 /**

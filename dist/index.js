@@ -1,6 +1,6 @@
 import { createRequire } from "node:module";
 const require = createRequire(import.meta.url);
-// @we-the-rebel-alliance/github-plugin 0.0.0-beta.1. Built by scripts/bundle.mjs; do not edit.
+// @we-the-rebel-alliance/github-plugin 0.0.0-beta.2. Built by scripts/bundle.mjs; do not edit.
 var __create = Object.create;
 var __defProp = Object.defineProperty;
 var __getOwnPropDesc = Object.getOwnPropertyDescriptor;
@@ -28498,6 +28498,7 @@ function verifiedUserOf(value) {
   return { id, login };
 }
 var TIMEOUT_MS = 1e4;
+var signInStep = (service) => service.startsWith("github") ? `Open /mcps, choose ${service} and sign in, or run: opencode mcp auth ${service}.` : `Run /connect and choose ${service} to sign in.`;
 async function fetchVerifiedUser(input) {
   const url2 = `${input.endpoints.api}/user`;
   const timeout = AbortSignal.timeout(TIMEOUT_MS);
@@ -28531,7 +28532,7 @@ async function fetchVerifiedUser(input) {
     throw new SourceError({
       code: "NEEDS_SIGN_IN",
       what: "GitHub rejected the saved sign-in",
-      next: `Run /connect and choose ${input.service} to sign in again.`
+      next: signInStep(input.service)
     });
   }
   if (!response.ok) {
@@ -28554,18 +28555,19 @@ async function fetchVerifiedUser(input) {
   return user;
 }
 function credentialIdentity(credential) {
+  const next = signInStep(credential.service ?? (credential.host === void 0 ? "github" : "GitHub"));
   if (typeof credential.id !== "string" || !NUMERIC_ID.test(credential.id)) {
     throw new SourceError({
       code: "NEEDS_SIGN_IN",
       what: "The GitHub account has no verified numeric user id",
-      next: "Run /connect and choose GitHub to sign in again."
+      next
     });
   }
   if (!LOGIN.test(credential.login)) {
     throw new SourceError({
       code: "NEEDS_SIGN_IN",
       what: "The GitHub account has no verified login",
-      next: "Run /connect and choose GitHub to sign in again."
+      next
     });
   }
   const host2 = credential.host ?? "github.com";
@@ -28575,7 +28577,7 @@ function credentialIdentity(credential) {
     throw new SourceError({
       code: "NEEDS_SIGN_IN",
       what: `The GitHub issuer ${issuer} does not match host ${host2}`,
-      next: "Run /connect and choose GitHub to sign in again."
+      next
     });
   }
   const revision = credential.revision ?? `${host2}|${issuer}|${credential.id}|${credential.login}`;
@@ -28652,7 +28654,7 @@ async function refreshAccessToken(input) {
   }
   const token = accessToken(body);
   if (token) return token;
-  fail2("NEEDS_SIGN_IN", "GitHub rejected the saved sign-in", `Run /connect and choose ${input.service} to sign in again.`);
+  fail2("NEEDS_SIGN_IN", "GitHub rejected the saved sign-in", signInStep(input.service));
 }
 async function fetchInstallationCount(token, input) {
   const timeout = AbortSignal.timeout(LOGIN_TIMEOUT_MS);
@@ -28843,8 +28845,8 @@ function signIn(input, stopped) {
   const send2 = (url2, init) => fetch(url2, init);
   const endpoints = input.endpoints;
   const tokenPage = `${endpoints.web}/settings/personal-access-tokens/new?${new URLSearchParams({
-    name: "OpenCode GitHub",
-    description: "Used by the OpenCode GitHub plugin.",
+    name: "GitHub plugin",
+    description: "Used by the GitHub plugin.",
     ...Object.fromEntries(Object.keys(TOKEN_PERMISSIONS).map((key) => [key, "read"]))
   })}`;
   const service = input.service ?? "GitHub";
@@ -28913,7 +28915,11 @@ function signIn(input, stopped) {
     if (!credential.refresh || !credential.expires) return credential;
     const metadata = credential.metadata ?? {};
     if (metadata.refreshExpires !== void 0 && metadata.refreshExpires <= Date.now()) {
-      throw new SourceError({ code: "NEEDS_SIGN_IN", what: "GitHub rejected the saved sign-in", next: `Run /connect and choose ${service} to sign in again.` });
+      throw new SourceError({
+        code: "NEEDS_SIGN_IN",
+        what: "GitHub rejected the saved sign-in",
+        next: signInStep(service)
+      });
     }
     const token = await refreshAccessToken({ clientId, refreshToken: credential.refresh, service, signal: stopped, fetch: send2, endpoints });
     return oauthCredential(DEVICE_METHOD_ID, token.accessToken, {
@@ -29008,10 +29014,10 @@ var fail3 = (code, what, next) => {
   throw new SourceError({ code, what, next });
 };
 var ownerOf3 = (userId, login, host2) => {
-  if (!NUMERIC_ID.test(userId) || !LOGIN.test(login)) fail3("NEEDS_SIGN_IN", "The GitHub account has no verified numeric user id and login", "Run /connect and choose GitHub to sign in again.");
+  if (!NUMERIC_ID.test(userId) || !LOGIN.test(login)) fail3("NEEDS_SIGN_IN", "The GitHub account has no verified numeric user id and login", "Sign in to that account again, then read status.");
   return host2 === void 0 ? { id: `github:${userId}`, label: login } : { id: `github:${userId}`, label: `${login} (${host2})` };
 };
-var signIn2 = (service) => fail3("NEEDS_SIGN_IN", "GitHub rejected the saved sign-in", `Run /connect and choose ${service} to sign in again.`);
+var signIn2 = (service) => fail3("NEEDS_SIGN_IN", "GitHub rejected the saved sign-in", signInStep(service));
 var requiresSignIn = (get, service) => async (...args) => {
   const output = await get(...args);
   if (output.status === 401) signIn2(service);
@@ -29534,13 +29540,13 @@ function encodeState(alias, login, userId, host2, issuer, owner, positions, floo
 async function listEvents(get, input) {
   const { alias, login, host: host2, request, now, service } = input;
   if (typeof input.userId !== "string" || !NUMERIC_ID.test(input.userId) || !LOGIN.test(login)) {
-    fail3("NEEDS_SIGN_IN", "The GitHub account has no verified numeric user id and login", "Run /connect and choose GitHub to sign in again.");
+    fail3("NEEDS_SIGN_IN", "The GitHub account has no verified numeric user id and login", signInStep(service));
   }
   const userId = input.userId;
   const hostKey = host2 ?? "github.com";
   const expectedIssuer = new URL(`https://${hostKey}`).origin;
   const issuer = input.issuer ?? expectedIssuer;
-  if (issuer !== expectedIssuer) fail3("UNAVAILABLE", `The GitHub issuer ${issuer} does not match host ${hostKey}`, "Run /connect and choose GitHub to sign in again.");
+  if (issuer !== expectedIssuer) fail3("UNAVAILABLE", `The GitHub issuer ${issuer} does not match host ${hostKey}`, signInStep(service));
   const owner = ownerOf3(userId, login, host2);
   const revisions = {
     consent: revisionDigest(input.consent ?? "unversioned"),
@@ -29709,19 +29715,19 @@ async function listEvents(get, input) {
 async function probeEvents(get, input) {
   const { alias, host: host2, service } = input;
   if (typeof input.userId !== "string" || !NUMERIC_ID.test(input.userId)) {
-    fail3("NEEDS_SIGN_IN", "The GitHub account has no verified numeric user id", "Run /connect and choose GitHub to sign in again.");
+    fail3("NEEDS_SIGN_IN", "The GitHub account has no verified numeric user id", signInStep(service));
   }
   const hostKey = host2 ?? "github.com";
   const expectedIssuer = new URL(`https://${hostKey}`).origin;
   if ((input.issuer ?? expectedIssuer) !== expectedIssuer) {
-    fail3("UNAVAILABLE", `The GitHub issuer ${String(input.issuer)} does not match host ${hostKey}`, "Run /connect and choose GitHub to sign in again.");
+    fail3("UNAVAILABLE", `The GitHub issuer ${String(input.issuer)} does not match host ${hostKey}`, signInStep(service));
   }
   const output = await get("/user", {});
   if (output.status === 401) signIn2(service);
   if (!output.ok) fail3("UNAVAILABLE", `GitHub answered /user with ${output.status}`, output.nextStep ?? "Read the plugin's status, then call probe again.");
   const confirmed = verifiedUserOf(output.data);
   if (confirmed === void 0) fail3("UNAVAILABLE", "GitHub's answer to /user named no verified numeric account id and login", "Read the plugin's status, then call probe again.");
-  if (confirmed.id !== input.userId) fail3("UNAVAILABLE", "The GitHub token belongs to another account than the sign-in recorded", "Run /connect and choose the account again, then call probe again.");
+  if (confirmed.id !== input.userId) fail3("UNAVAILABLE", "The GitHub token belongs to another account than the sign-in recorded", `${signInStep(service)} Use the right account, then call probe again.`);
   const owner = ownerOf3(confirmed.id, confirmed.login, host2);
   return probeResult({ source: SOURCE2, account: alias, owner });
 }
@@ -29972,6 +29978,7 @@ function serverConfig(options, alias = "default") {
     }
   };
 }
+var STILL_CONNECTING = "the server is still connecting";
 var signInFailure = (what, next) => new SourceError({ code: "NEEDS_SIGN_IN", what, next });
 async function forEachEvent(subscribe, types, signal, handle) {
   const iterator = subscribe({ types, signal })[Symbol.asyncIterator]();
@@ -30034,7 +30041,7 @@ async function registerGithubAccounts(ctx, request) {
     ...local.map((account) => ({ alias: account.alias, name: accountServerName(account.alias), create: true }))
   ];
   const attached = /* @__PURE__ */ new Map();
-  const serviceOf3 = (alias) => hostOf(options, alias) === void 0 ? "GitHub" : "GitHub Enterprise";
+  const serviceOf3 = (alias) => localIntegrationOf(options, alias) ? accountLabel(manifest2.plugin.title, alias) : accountServerName(alias);
   const attach = async (target, id) => {
     const methods = signIn(
       {
@@ -30064,6 +30071,13 @@ async function registerGithubAccounts(ctx, request) {
       return (await ctx.mcp.list()).data.find((server) => server.name === name)?.integrationID;
     } catch {
       return void 0;
+    }
+  };
+  const connecting = async (name) => {
+    try {
+      return (await ctx.mcp.list()).data.find((server) => server.name === name)?.status?.status === "pending";
+    } catch {
+      return false;
     }
   };
   const genericReturned = async (id) => {
@@ -30124,6 +30138,7 @@ async function registerGithubAccounts(ctx, request) {
     if (localIntegrationOf(options, alias)) return accountServerName(alias);
     return serverIntegration(accountServerName(alias));
   };
+  const signInNext = (alias) => signInStep(serviceOf3(alias));
   const read = async (alias, signal) => {
     signal?.throwIfAborted();
     const id = await integrationFor(alias);
@@ -30134,21 +30149,21 @@ async function registerGithubAccounts(ctx, request) {
     try {
       connection = await ctx.integration.connection.active(id);
     } catch {
-      throw signInFailure(`the ${alias} account's sign-in could not be read`, `Run /connect and choose ${serviceOf3(alias)} to sign in again.`);
+      throw signInFailure(`the ${alias} account's sign-in could not be read`, signInNext(alias));
     }
-    if (connection === void 0) throw signInFailure(`the ${alias} account is not signed in`, `Run /connect and choose ${serviceOf3(alias)} to sign in as ${alias}.`);
+    if (connection === void 0) throw signInFailure(`the ${alias} account is not signed in`, signInNext(alias));
     const reported = "status" in connection ? connection.status : void 0;
-    if (reported?.status === "needs_auth") throw signInFailure(reported.message || `the ${alias} account needs sign-in again`, `Run /connect and choose ${serviceOf3(alias)} to sign in again.`);
+    if (reported?.status === "needs_auth") throw signInFailure(reported.message || `the ${alias} account needs sign-in again`, signInNext(alias));
     let credential;
     try {
       credential = await ctx.integration.connection.resolve(connection);
     } catch {
-      throw signInFailure(`GitHub rejected the saved sign-in for ${alias}`, `Run /connect and choose ${serviceOf3(alias)} to sign in again.`);
+      throw signInFailure(`GitHub rejected the saved sign-in for ${alias}`, signInNext(alias));
     }
     signal?.throwIfAborted();
-    if (credential?.type !== "oauth") throw signInFailure(`the ${alias} account's connection holds no GitHub OAuth credential`, `Run /connect and choose ${serviceOf3(alias)} to sign in again.`);
+    if (credential?.type !== "oauth") throw signInFailure(`the ${alias} account's connection holds no GitHub OAuth credential`, signInNext(alias));
     if (typeof credential.access !== "string" || credential.access === "") {
-      throw signInFailure(`the ${alias} account's connection holds no GitHub token`, `Run /connect and choose ${serviceOf3(alias)} to sign in again.`);
+      throw signInFailure(`the ${alias} account's connection holds no GitHub token`, signInNext(alias));
     }
     const host2 = hostOf(options, alias);
     const endpoints = endpointsFor(host2);
@@ -30170,6 +30185,7 @@ async function registerGithubAccounts(ctx, request) {
       login: verified.login,
       issuer,
       revision,
+      service: serviceOf3(alias),
       ...host2 === void 0 ? {} : { host: host2 }
     };
   };
@@ -30180,7 +30196,9 @@ async function registerGithubAccounts(ctx, request) {
     async state(alias) {
       try {
         const credential = await read(alias);
-        return { state: "ready", owner: ownerOf3(credential.id, credential.login, credential.host) };
+        const owner = ownerOf3(credential.id, credential.login, credential.host);
+        if (!localIntegrationOf(options, alias) && await connecting(accountServerName(alias))) return { state: "error", reason: STILL_CONNECTING, owner };
+        return { state: "ready", owner };
       } catch (error2) {
         if (error2 instanceof SourceError && error2.code === "NEEDS_SIGN_IN") return { state: "needs_sign_in", reason: error2.what };
         return { state: "error", reason: error2 instanceof Error ? error2.message : String(error2) };
@@ -30823,7 +30841,7 @@ function finish(response, body, deps, path) {
 }
 function failureStep(response, deps, data, path) {
   if (response.ok) return void 0;
-  if (response.status === 401) return `GitHub rejected the saved sign-in. Run /connect and choose ${deps.service} to sign in again.`;
+  if (response.status === 401) return `GitHub rejected the saved sign-in. ${signInStep(deps.service)}`;
   if (response.headers.get("x-ratelimit-remaining") === "0") {
     const reset = Number(response.headers.get("x-ratelimit-reset"));
     return `The rate limit is used up. Try again after ${Number.isFinite(reset) ? new Date(reset * 1e3).toISOString() : "the reset time"}.`;
@@ -30850,13 +30868,13 @@ function failureStep(response, deps, data, path) {
   const granted = scopes(response.headers.get("x-oauth-scopes"));
   if (response.status === 403 && !app && accepted.length > 0 && !accepted.some((scope2) => granted.includes(scope2))) {
     const scope2 = accepted.join(" or ");
-    return deps.deviceSignIn ? `The sign-in lacks the scope ${scope2}. Add it to the plugin option scopes, then run /connect and choose ${deps.service} to sign in again.` : `The token lacks the scope ${scope2}. Create a token with it on GitHub (Settings, Developer settings, Personal access tokens), then run /connect and choose ${deps.service} to replace it.`;
+    return deps.deviceSignIn ? `The sign-in lacks the scope ${scope2}. Add it to the plugin option scopes, then sign in again. ${signInStep(deps.service)}` : `The token lacks the scope ${scope2}. Create a token with it on GitHub (Settings, Developer settings, Personal access tokens), then replace it. ${signInStep(deps.service)}`;
   }
   if (response.status === 403 && typeof message2 === "string" && /not accessible by personal access token/i.test(message2)) {
     const needed = acceptedPermissions(response.headers.get("x-accepted-github-permissions"));
     const what = needed.length > 0 ? `the fine-grained permission ${needed.join(" or ")}` : "a fine-grained permission this endpoint needs";
-    const instead = deps.deviceSignIn ? `, or run /connect, choose ${deps.service} and sign in with GitHub instead of a token` : "";
-    return `The token lacks ${what}. Add it to the token on GitHub (Settings, Developer settings, Personal access tokens)${instead}.`;
+    const instead = deps.deviceSignIn ? `, or sign in with GitHub instead of a token. ${signInStep(deps.service)}` : ".";
+    return `The token lacks ${what}. Add it to the token on GitHub (Settings, Developer settings, Personal access tokens)${instead}`;
   }
   if (response.status === 404 && app) {
     return `GitHub answers 404 for a wrong path, for one the account cannot see, and for a repository the GitHub App you signed in with is not installed on. Check the path; if it is right, the App may not be installed on ${owner ?? "that account or organization"}: ${installStep(deps.endpoints, deps.appSlug).replace(/^I/, "i")}.`;
@@ -30998,7 +31016,7 @@ function unguardedOf(call) {
   return call.unguardedAgents();
 }
 function serviceOf(credential) {
-  return credential.host === void 0 ? "GitHub" : "GitHub Enterprise";
+  return credential.service ?? (credential.host === void 0 ? "github" : "GitHub");
 }
 function repositoriesForCall(runtime, account, input) {
   try {
@@ -31923,7 +31941,7 @@ function verifiedUserId(credential) {
     throw new SourceError({
       code: "NEEDS_SIGN_IN",
       what: "The GitHub account has no verified numeric user id",
-      next: "Run /connect and choose GitHub to sign in again."
+      next: signInStep(credential.service ?? "github")
     });
   }
   return credential.id;
@@ -32556,9 +32574,14 @@ function statusHandler(runtime) {
     async run(_input, call) {
       const signals = {};
       const problems = [...runtime.accounts.problems()];
+      let connecting = false;
       for (const account of runtime.accounts.accounts) {
         const signal = await runtime.accounts.state(account.alias);
         signals[account.alias] = signal;
+        if (signal.reason === STILL_CONNECTING) {
+          connecting = true;
+          continue;
+        }
         if (signal.state === "error" && signal.reason !== void 0) problems.push(signal.reason);
         const held = runtime.statusState.lastAccounts.get(account.alias);
         if (held !== signal.state) {
@@ -32570,7 +32593,7 @@ function statusHandler(runtime) {
       if (next !== null && problems.length === 0) problems.push(next);
       const unguarded = await unguardedOf(call);
       const statuses = accountStatuses(runtime.accounts.accounts, signals);
-      runtime.accountEvents.record(statuses, {
+      runtime.accountEvents.record(statuses.filter((status) => status.reason !== STILL_CONNECTING), {
         traceparent: call.traceparent,
         ...call.tracestate === void 0 ? {} : { tracestate: call.tracestate }
       });
@@ -32582,6 +32605,7 @@ function statusHandler(runtime) {
         problems,
         unguardedAgents: unguarded
       });
+      if (connecting) return { ...answer, state: "error", nextStep: answer.nextStep !== null && answer.state === "error" ? answer.nextStep : "Ask again in a few seconds." };
       if (runtime.statusState.last !== answer.state) {
         runtime.statusState.last = answer.state;
         await call.bus.emit("status", { state: answer.state });
@@ -33004,14 +33028,14 @@ function item2(raw, web) {
     ...thread3["unread"] === true ? { important: true } : {}
   };
 }
-async function notificationsSnapshot(get, request, web, now) {
+async function notificationsSnapshot(get, request, web, now, service = "github") {
   const limit = Math.max(1, Math.min(MAX_ITEMS, request.limit ?? DEFAULT_ITEMS));
   const output = await get("/notifications", { all: true, per_page: limit, page: 1 }, 9e5);
   if (output.status === 401) {
     throw new SourceError({
       code: "NEEDS_SIGN_IN",
       what: "GitHub answered the notifications read with 401",
-      next: "Run /connect and choose GitHub, and give the token the notifications scope."
+      next: `${signInStep(service)} Give the token the notifications scope.`
     });
   }
   if (!output.ok) {
@@ -33050,7 +33074,7 @@ async function notificationsSnapshot(get, request, web, now) {
 }
 
 // src/provider/client.ts
-var serviceOf2 = (credential) => credential.host === void 0 ? "GitHub" : "GitHub Enterprise";
+var serviceOf2 = (credential) => credential.service ?? (credential.host === void 0 ? "github" : "GitHub");
 function createProvider(options) {
   const send2 = options.fetch ?? ((url2, init) => fetch(url2, init));
   const depsFor = (credential, input) => {
@@ -33116,7 +33140,7 @@ function createProvider(options) {
         ...deps,
         ...maxBytes === void 0 ? {} : { maxReadBytes: maxBytes, maxInlineBytes: maxBytes }
       });
-      return notificationsSnapshot(read, input.request, input.web, input.now);
+      return notificationsSnapshot(read, input.request, input.web, input.now, deps.service);
     },
     async page(input) {
       const identity = credentialIdentity(input.credential);

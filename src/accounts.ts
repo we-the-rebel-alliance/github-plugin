@@ -20,7 +20,7 @@ import type { Manifest } from "@we-the-rebel-alliance/plugin-contract/manifest"
 import type { Credential } from "./provider/client.ts"
 import type { Fetch } from "./provider/api.ts"
 import { endpointsFor, MCP_URL } from "./provider/endpoints.ts"
-import { fetchVerifiedUser } from "./provider/identity.ts"
+import { fetchVerifiedUser, signInStep } from "./provider/identity.ts"
 import { isOwnMethod, signIn, type IntegrationEditor } from "./provider/sign-in.ts"
 import { ownerOf } from "./provider/events.ts"
 import { isRepository, normalizeRepositories } from "./repositories.ts"
@@ -265,12 +265,15 @@ export interface AccountWiring extends AccountCredentials {
   readonly accounts: readonly AccountProfile[]
   /** What registering the servers and attaching the sign-in methods could not do, read by status. */
   problems(): readonly string[]
-  /** Record that GitHub rejected an alias's credential, so /connect and status say so. */
+  /** Record that GitHub rejected an alias's credential, so /mcps (or /connect for local integrations) and status say so. */
   mark(alias: string, reason: string): Promise<void>
   /** Clear a recorded rejection after a call GitHub accepted. */
   clear(alias: string): Promise<void>
   dispose(): Promise<void>
 }
+
+/** The reason an alias gives while OpenCode still connects its MCP server. */
+export const STILL_CONNECTING = "the server is still connecting"
 
 const signInFailure = (what: string, next: string) => new SourceError({ code: "NEEDS_SIGN_IN", what, next })
 
@@ -366,7 +369,8 @@ export async function registerGithubAccounts(ctx: Plugin.Context, request: Regis
 
   const attached = new Map<string, { id: string; dispose: () => Promise<void> }>()
 
-  const serviceOf = (alias: string): string => (hostOf(options, alias) === undefined ? "GitHub" : "GitHub Enterprise")
+  /** The name a person chooses to sign the alias in: its MCP server in /mcps, or its own integration in /connect. */
+  const serviceOf = (alias: string): string => (localIntegrationOf(options, alias) ? accountLabel(manifest.plugin.title, alias) : accountServerName(alias))
 
   const attach = async (target: { alias: string; name: string; create: boolean }, id: string): Promise<void> => {
     const methods = signIn(
@@ -400,6 +404,14 @@ export async function registerGithubAccounts(ctx: Plugin.Context, request: Regis
       return (await ctx.mcp.list()).data.find((server) => server.name === name)?.integrationID
     } catch {
       return undefined
+    }
+  }
+
+  const connecting = async (name: string): Promise<boolean> => {
+    try {
+      return (await ctx.mcp.list()).data.find((server) => server.name === name)?.status?.status === "pending"
+    } catch {
+      return false
     }
   }
 
@@ -468,6 +480,8 @@ export async function registerGithubAccounts(ctx: Plugin.Context, request: Regis
   type ConnectionInfo = Awaited<ReturnType<Plugin.Context["integration"]["connection"]["active"]>>
   type CredentialValue = Awaited<ReturnType<Plugin.Context["integration"]["connection"]["resolve"]>>
 
+  const signInNext = (alias: string): string => signInStep(serviceOf(alias))
+
   const read = async (alias: string, signal?: AbortSignal): Promise<Credential> => {
     signal?.throwIfAborted()
     const id = await integrationFor(alias)
@@ -478,21 +492,21 @@ export async function registerGithubAccounts(ctx: Plugin.Context, request: Regis
     try {
       connection = await ctx.integration.connection.active(id)
     } catch {
-      throw signInFailure(`the ${alias} account's sign-in could not be read`, `Run /connect and choose ${serviceOf(alias)} to sign in again.`)
+      throw signInFailure(`the ${alias} account's sign-in could not be read`, signInNext(alias))
     }
-    if (connection === undefined) throw signInFailure(`the ${alias} account is not signed in`, `Run /connect and choose ${serviceOf(alias)} to sign in as ${alias}.`)
+    if (connection === undefined) throw signInFailure(`the ${alias} account is not signed in`, signInNext(alias))
     const reported = "status" in connection ? connection.status : undefined
-    if (reported?.status === "needs_auth") throw signInFailure(reported.message || `the ${alias} account needs sign-in again`, `Run /connect and choose ${serviceOf(alias)} to sign in again.`)
+    if (reported?.status === "needs_auth") throw signInFailure(reported.message || `the ${alias} account needs sign-in again`, signInNext(alias))
     let credential: CredentialValue
     try {
       credential = await ctx.integration.connection.resolve(connection)
     } catch {
-      throw signInFailure(`GitHub rejected the saved sign-in for ${alias}`, `Run /connect and choose ${serviceOf(alias)} to sign in again.`)
+      throw signInFailure(`GitHub rejected the saved sign-in for ${alias}`, signInNext(alias))
     }
     signal?.throwIfAborted()
-    if (credential?.type !== "oauth") throw signInFailure(`the ${alias} account's connection holds no GitHub OAuth credential`, `Run /connect and choose ${serviceOf(alias)} to sign in again.`)
+    if (credential?.type !== "oauth") throw signInFailure(`the ${alias} account's connection holds no GitHub OAuth credential`, signInNext(alias))
     if (typeof credential.access !== "string" || credential.access === "") {
-      throw signInFailure(`the ${alias} account's connection holds no GitHub token`, `Run /connect and choose ${serviceOf(alias)} to sign in again.`)
+      throw signInFailure(`the ${alias} account's connection holds no GitHub token`, signInNext(alias))
     }
     const host = hostOf(options, alias)
     const endpoints = endpointsFor(host)
@@ -517,6 +531,7 @@ export async function registerGithubAccounts(ctx: Plugin.Context, request: Regis
       login: verified.login,
       issuer,
       revision,
+      service: serviceOf(alias),
       ...(host === undefined ? {} : { host }),
     }
   }
@@ -528,7 +543,9 @@ export async function registerGithubAccounts(ctx: Plugin.Context, request: Regis
     async state(alias) {
       try {
         const credential = await read(alias)
-        return { state: "ready", owner: ownerOf(credential.id, credential.login, credential.host) }
+        const owner = ownerOf(credential.id, credential.login, credential.host)
+        if (!localIntegrationOf(options, alias) && (await connecting(accountServerName(alias)))) return { state: "error", reason: STILL_CONNECTING, owner }
+        return { state: "ready", owner }
       } catch (error) {
         if (error instanceof SourceError && error.code === "NEEDS_SIGN_IN") return { state: "needs_sign_in", reason: error.what }
         return { state: "error", reason: error instanceof Error ? error.message : String(error) }

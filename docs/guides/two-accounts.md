@@ -16,8 +16,8 @@ Add one empty profile for each alias in `opencode.json`:
 
 ## Sign in each alias
 
-Run `/connect` once per alias: choose GitHub (work) for `work`, GitHub (personal) for `personal`, and GitHub for
-`default`. GitHub's hosted MCP server holds each alias's OAuth credential, and OpenCode keys it per server. A token
+Open `/mcps` once per alias: choose `github-work` for `work`, `github-personal` for `personal`, and `github` for
+`default` (or run `opencode mcp auth <server>`). GitHub's hosted MCP server holds each alias's OAuth credential, and OpenCode keys it per server. A token
 pasted for one alias is never used for another.
 
 ## Name the account on a call

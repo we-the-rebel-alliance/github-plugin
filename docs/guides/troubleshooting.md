@@ -4,13 +4,16 @@ Every failure carries one contract code and one next step. This page starts from
 
 ## No GitHub tools are listed
 
-OpenCode has not loaded the plugin or its MCP server. Run `/connect`, choose GitHub (or GitHub Enterprise for an
-Enterprise alias), and check that the OpenCode release is exactly `2.6.7`. [Installation](../getting-started/installation.md)
+OpenCode has not loaded the plugin or its MCP server. Open `/mcps`, choose `github` (or `github-<alias>`) and sign in,
+or run `opencode mcp auth <server>`. An Enterprise or repository-restricted alias has no MCP server
+and so no such tools: run `/connect`, choose `GitHub (<alias>)`, and use the plugin's own methods.
+Check that the OpenCode release is `2.6.7`. [Installation](../getting-started/installation.md)
 has the install step.
 
 ## `NEEDS_SIGN_IN`
 
-The alias's credential needs attention. Run `/connect`, choose GitHub, and sign in as that alias. `status` names the
+The alias's credential needs attention. Open `/mcps`, choose `github` (or `github-<alias>`) and sign in, or run
+`opencode mcp auth <server>`. For an Enterprise or repository-restricted alias, run `/connect` and choose `GitHub (<alias>)`. `status` names the
 alias and the next step. A `probe` or an `api` call that GitHub answers 401 marks the same state; a working call clears
 it.
 

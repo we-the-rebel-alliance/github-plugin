@@ -4,6 +4,7 @@
 // or a raw response body.
 import { SourceError } from "@we-the-rebel-alliance/plugin-contract/events"
 import { GITHUB_COM, type Endpoints } from "./endpoints.ts"
+import { signInStep } from "./identity.ts"
 
 const deviceCodeUrl = (endpoints: Endpoints) => `${endpoints.web}/login/device/code`
 const accessTokenUrl = (endpoints: Endpoints) => `${endpoints.web}/login/oauth/access_token`
@@ -113,7 +114,7 @@ export async function pollAccessToken(input: {
 export async function refreshAccessToken(input: {
   readonly clientId: string
   readonly refreshToken: string
-  /** The name /connect shows for the sign-in. */
+  /** The name /mcps or /connect shows for the sign-in. */
   readonly service: string
   readonly signal?: AbortSignal
   readonly fetch: Fetch
@@ -132,7 +133,7 @@ export async function refreshAccessToken(input: {
   const token = accessToken(body)
   if (token) return token
   // bad_refresh_token: revoked, already used, or older than six months. Any other refusal also needs a new sign-in.
-  fail("NEEDS_SIGN_IN", "GitHub rejected the saved sign-in", `Run /connect and choose ${input.service} to sign in again.`)
+  fail("NEEDS_SIGN_IN", "GitHub rejected the saved sign-in", signInStep(input.service))
 }
 
 /**
