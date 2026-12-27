@@ -66,14 +66,14 @@ GitHub from OpenCode, and for teams whose agents read and change their repositor
 - **For:** GitHub's repositories, code, issues, pull requests, Actions and security alerts in OpenCode, for people who work in GitHub from OpenCode and for teams whose agents read and change their repositories.
 - **Not for:** the plugin contract and its conformance kit, which `plugin-contract` holds; another service's tools, which that service's own `<name>-plugin` holds; or the OpenCode host and its credentials, which OpenCode owns.
 - **Publishes:** a GitHub prerelease for each beta tag `vX.Y.Z-beta` from `v0.0.0-beta`, not an npm package: the packed plugin tarball at X.Y.Z-beta or X.Y.Z as named with its `capabilities` manifest version 2, its plugin-contract v0 conformance report `conformance.json`, and `SHA256SUMS` with their SHA-256 digests.
-- **Consumes:** `@we-the-rebel-alliance/plugin-contract` `v0.0.0-beta.4`, at commit `df67af905f984eb7d88ec2eae63bedfa25e61bc2`, and OpenCode's `@opencode/plugin` 2.6.7 at its `sha512` digest; GitHub's hosted MCP server, its REST API version `2022-11-28` and its GraphQL API.
+- **Consumes:** `@we-the-rebel-alliance/plugin-contract` `v0.0.0-beta.5`, at commit `3081bcae078bbaa07cdee097e6dc96427004bce5`, and OpenCode's `@opencode/plugin` 2.6.7 at its `sha512` digest; GitHub's hosted MCP server, its REST API version `2022-11-28` and its GraphQL API.
 - **Run by:** the OpenCode hosts that install it, a person's OpenCode and a product host that pins a release tag. `deploy` does not run it.
 
 ### Connection display
 
 Hosts can load `./package.json` and `./presentation.v1.json` from the installed package without starting the plugin.
 Use `./icon.svg`, `./icon-128.png` or `./icon-256.png` for the plugin. Supply your own product name, logo and theme through
-[the presentation API](https://github.com/we-the-rebel-alliance/plugin-contract/blob/v0.0.0-beta.4/docs/reference/presentation.md).
+[the presentation API](https://github.com/we-the-rebel-alliance/plugin-contract/blob/v0.0.0-beta.5/docs/reference/presentation.md).
 The host chooses an available account method and verifies the selected account after approval.
 Show only the scopes the current connection requests, then the scopes the provider actually grants.
 
@@ -114,10 +114,10 @@ Show only the scopes the current connection requests, then the scopes the provid
 OpenCode `2.6.7` as the supported beta target, and a GitHub account.
 
 ```sh
-opencode plugin add github:we-the-rebel-alliance/github-plugin#v0.0.0-beta.6
+opencode plugin add github:we-the-rebel-alliance/github-plugin#v0.0.0-beta.7
 ```
 
-`v0.0.0-beta.6` is a beta release for OpenCode 2.6.7. Start a new session, open `/mcps`, choose `github` (or `github-<alias>`)
+`v0.0.0-beta.7` is a beta release for OpenCode 2.6.7. Start a new session, open `/mcps`, choose `github` (or `github-<alias>`)
 and sign in, or run `opencode mcp auth github`. In an app that has no `/mcps`, open its list of MCP servers in the settings and sign in there.
 For a GitHub Enterprise or repository-restricted alias (which has no MCP server), run `/connect` and choose `GitHub` (or `GitHub (<alias>)`). Ask the agent to call the plugin's `status` tool. It reports each alias, its state and one next step.
 [Quick start](docs/getting-started/quickstart.md) reads a repository and a page of activity.
@@ -155,7 +155,7 @@ python3 -m venv .cache/docs-venv
 A release is prepared in one pull request, `chore(release): prepare vX.Y.Z`, with the version and the changelog section.
 An annotated tag `v<version>` on a green commit of `master` starts the Release workflow. It checks the tag, runs the gate and
 publishes a GitHub release with the packed tarball, the conformance report and `SHA256SUMS`. A host installs it as
-`github:we-the-rebel-alliance/github-plugin#v0.0.0-beta.6`. The steps are in [Release](docs/development/release.md).
+`github:we-the-rebel-alliance/github-plugin#v0.0.0-beta.7`. The steps are in [Release](docs/development/release.md).
 
 ## Licence
 

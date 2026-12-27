@@ -37,7 +37,7 @@ A GitHub prerelease for each beta tag `vX.Y.Z-beta`, from `v0.0.0-beta`. The rel
 A host installs the plugin from the tag:
 
 ```sh
-opencode plugin add github:we-the-rebel-alliance/github-plugin#v0.0.0-beta.6
+opencode plugin add github:we-the-rebel-alliance/github-plugin#v0.0.0-beta.7
 ```
 
 [Release](../development/release.md) has the cut.
@@ -46,7 +46,7 @@ opencode plugin add github:we-the-rebel-alliance/github-plugin#v0.0.0-beta.6
 
 | What | Version | Pin |
 |---|---|---|
-| `@we-the-rebel-alliance/plugin-contract` | `v0.0.0-beta.4` | commit `df67af905f984eb7d88ec2eae63bedfa25e61bc2` in `package-lock.json` |
+| `@we-the-rebel-alliance/plugin-contract` | `v0.0.0-beta.5` | commit `3081bcae078bbaa07cdee097e6dc96427004bce5` in `package-lock.json` |
 | `@opencode/plugin` | `2.6.7` | `sha512-oaUwbLi08Z20C5h7dMiwRS+VTRkE6iWk4ib2aPaUklMLzQ/BGIM3XF1di/RWt1JZXWQM9rzw1hQQkZv9LS9ILw==` in `package-lock.json` |
 | GitHub's hosted MCP server | `https://api.githubcopilot.com/mcp/` | the server GitHub hosts; the alias's credential selects the account |
 | GitHub's REST API | `2022-11-28` | the `X-GitHub-Api-Version` header |
