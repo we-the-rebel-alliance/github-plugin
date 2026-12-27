@@ -2,6 +2,7 @@ import assert from "node:assert/strict"
 import { test } from "node:test"
 import { SourceError } from "@we-the-rebel-alliance/plugin-contract/events"
 import { accountStatuses } from "@we-the-rebel-alliance/plugin-contract/accounts"
+import type { MethodCall } from "@we-the-rebel-alliance/plugin-contract/register"
 import { handlersFor } from "../../src/handlers/index.ts"
 import { unguardedOf } from "../../src/handlers/shared.ts"
 import { createProvider } from "../../src/provider/client.ts"
@@ -10,13 +11,26 @@ import { callFor, fakeAccounts, run, runtimeFor, type Sent } from "../support/ru
 
 const since = "2026-11-01T00:00:00.000Z"
 
+test("every tool description is one line of at most 300 characters", () => {
+  for (const [name, handler] of Object.entries(handlersFor(runtimeFor()))) {
+    if (handler === undefined) continue
+    assert.ok(handler.description.length > 0 && handler.description.length <= 300, `${name}: ${handler.description.length}`)
+    assert.ok(!/[\r\n]/.test(handler.description), name)
+  }
+})
+
 test("status reports the plugin, the host, both aliases and a ready state", async () => {
   const runtime = runtimeFor()
   const sent: Sent[] = []
   const answer = (await run(runtime, "status", {}, "work", sent)) as Record<string, unknown>
   assert.equal(answer["name"], "github")
-  assert.equal(answer["version"], "0.0.11")
-  assert.deepEqual(answer["host"], { version: "2.6.4", range: ">=2.5.1 <2.7.0", tested: ["2.6.4", "2.5.1"] })
+  assert.equal(answer["version"], "0.0.0-beta")
+  assert.deepEqual(answer["host"], {
+    version: "2.6.7",
+    range: "2.6.7",
+    tested: [],
+    note: "OpenCode 2.6.7 is the supported target for github, and has not been recorded as tested yet.",
+  })
   assert.equal(answer["state"], "ready")
   assert.deepEqual(answer["unguardedAgents"], [])
   assert.equal(answer["nextStep"], null)
@@ -66,7 +80,7 @@ test("probe reads the signed-in owner and emits the account nudge only on a chan
   const runtime = runtimeFor()
   const sent: Sent[] = []
   const answer = await run(runtime, "probe", { source: "github" }, "work", sent)
-  assert.deepEqual(answer, { source: "github", account: "work", owner: { id: "github:ana-work", label: "ana-work" }, trust: "untrusted" })
+  assert.deepEqual(answer, { source: "github", account: "work", owner: { id: "github:4242001", label: "ana-work" }, trust: "untrusted" })
   assert.deepEqual(sent, [])
 
   const missing = runtimeFor({ missing: ["work"] })
@@ -164,7 +178,7 @@ test("a probe GitHub rejects marks the alias, and a working one clears it", asyn
   await assert.rejects(() => run(runtime, "probe", {}, "work"), (error: unknown) => error instanceof SourceError && error.code === "NEEDS_SIGN_IN")
   assert.deepEqual(marked, ["work"])
   const answer = await run(runtime, "probe", {}, "personal")
-  assert.equal((answer as { owner: { id: string } }).owner.id, "github:ana-personal")
+  assert.equal((answer as { owner: { id: string } }).owner.id, "github:4242002")
   assert.deepEqual(cleared, ["personal"])
 })
 
@@ -184,17 +198,22 @@ test("an api call GitHub answers 401 marks the alias, and a working call clears 
   assert.deepEqual(cleared, ["personal"])
 })
 
-test("api reads emit nothing and writes emit one changed nudge", async () => {
-  const runtime = runtimeFor()
+test("api reads emit nothing and a direct api write is refused before any provider call", async () => {
+  const fake = createFakeGitHub()
+  const runtime = runtimeFor({ overrides: { provider: createProvider({ deviceSignIn: true, fetch: fake.fetch }) } })
   const readSent: Sent[] = []
   const read = await run(runtime, "api", { method: "GET", path: "/repos/example/work" }, "work", readSent)
   assert.equal((read as { ok: boolean }).ok, true)
   assert.deepEqual(readSent, [])
 
   const writeSent: Sent[] = []
-  const write = await run(runtime, "api", { method: "POST", path: "/repos/example/work/issues", body: { title: "A test issue" } }, "work", writeSent)
-  assert.equal((write as { status: number }).status, 201)
-  assert.deepEqual(writeSent, [{ event: "changed", data: { capability: "github.activity", account: "work", reason: "write" } }])
+  const before = fake.calls.length
+  await assert.rejects(
+    () => run(runtime, "api", { method: "POST", path: "/repos/example/work/issues", body: { title: "A test issue" } }, "work", writeSent),
+    (error: unknown) => error instanceof SourceError && error.code === "PLAN_INVALID",
+  )
+  assert.equal(fake.calls.length, before)
+  assert.deepEqual(writeSent, [])
 })
 
 test("api refuses a broken form before any request", async () => {
@@ -221,8 +240,8 @@ test("the status answer's aliases are the accountStatuses the manifest declares"
   const runtime = runtimeFor()
   const answer = (await run(runtime, "status", {})) as { accounts: unknown }
   assert.deepEqual(answer.accounts, accountStatuses(runtime.accounts.accounts, {
-    work: { state: "ready", owner: { id: "github:ana-work", label: "ana-work" } },
-    personal: { state: "ready", owner: { id: "github:ana-personal", label: "ana-personal" } },
+    work: { state: "ready", owner: { id: "github:4242001", label: "ana-work" } },
+    personal: { state: "ready", owner: { id: "github:4242002", label: "ana-personal" } },
   }))
 })
 
@@ -239,7 +258,18 @@ test("the api action previews a write, refuses a read, and commits through the A
   const sent: Sent[] = []
   const plan = (await planHandler.run({ method: "POST", path: "/repos/example/work/issues", body: { title: "A test issue" } }, callFor("work", sent))) as Record<string, unknown>
   assert.equal(plan["method"], "commit_api")
+  assert.deepEqual(plan["reaches"], [{ id: "github:example/work", label: "example/work" }])
+  assert.ok(Array.isArray(plan["changes"]) && plan["changes"].some((line) => String(line).includes("POST /repos/example/work/issues")))
+  const preview = plan["output"] as { action: string; account: string; input: unknown; targets: string[]; permissions: string[] }
+  assert.equal(preview.action, "github.api")
+  assert.equal(preview.account, "work")
+  assert.deepEqual(preview.targets, ["example/work"])
+  assert.deepEqual(preview.permissions, ["rest.write"])
   assert.deepEqual(sent, [])
+  await assert.rejects(
+    () => commitHandler.run({}, { ...callFor("personal"), plan }),
+    (error: unknown) => error instanceof SourceError && error.code === "ACCOUNT_MISMATCH",
+  )
   const answer = (await commitHandler.run({}, { ...callFor("work", sent), plan })) as { trust: string; output: { status: number } }
   assert.equal(answer.trust, "untrusted")
   assert.equal(answer.output.status, 201)
@@ -266,9 +296,12 @@ test("accounts_list and github.revoke keep aliases isolated", async () => {
 
   const fullRuntime = runtimeFor()
   const handlers = handlersFor(fullRuntime)
-  const preview = (await handlers["plan_revoke"]!.run({}, callFor("work"))) as Record<string, unknown>
-  const committed = await handlers["commit_revoke"]!.run({}, { ...callFor("work"), plan: preview })
+  const sent: Sent[] = []
+  const preview = (await handlers["plan_revoke"]!.run({}, callFor("work", sent))) as Record<string, unknown>
+  assert.deepEqual(sent, [], "the revoke preview writes no event")
+  const committed = await handlers["commit_revoke"]!.run({}, { ...callFor("work", sent), plan: preview })
   assert.deepEqual(committed, { trust: "untrusted", output: { account: "work", revoked: true } })
+  assert.deepEqual(sent, [{ event: "account", data: { account: "work", state: "needs_sign_in" } }])
   await assert.rejects(
     () => fullRuntime.accounts.read("work"),
     (error: unknown) => error instanceof SourceError && error.code === "NEEDS_SIGN_IN",
@@ -290,5 +323,112 @@ test("notifications answers the inbox snapshot for the alias, and refuses a bad 
   await assert.rejects(
     () => run(runtime, "notifications", { source: "other" }),
     (error: unknown) => error instanceof SourceError && error.code === "SOURCE_UNKNOWN",
+  )
+})
+
+test("commit_api revalidates method, reviewed output, checked input and write classification before dispatch", async () => {
+  const fake = createFakeGitHub()
+  const runtime = runtimeFor({ overrides: { provider: createProvider({ deviceSignIn: true, fetch: fake.fetch }) } })
+  const handlers = handlersFor(runtime)
+  const plan = (await handlers["plan_api"]!.run(
+    { method: "POST", path: "/repos/example/work/issues", body: { title: "Reviewed" } },
+    callFor("work"),
+  )) as Record<string, unknown>
+  const before = fake.calls.length
+  const bad = [
+    { ...plan, method: "commit_comment" },
+    { ...plan, output: { action: "github.comment", input: { method: "POST", path: "/repos/example/work/issues", body: { title: "Reviewed" } } } },
+    { ...plan, output: { action: "github.api", input: { method: "POST", path: "/repos/example/work/issues", body: { title: "Reviewed" }, extra: true } } },
+    { ...plan, output: { action: "github.api", input: { method: "GET", path: "/repos/example/work/issues" } } },
+    { ...plan, output: { action: "github.api", input: { method: "POST", path: "/repos/example/work/issues/../../other", body: {} } } },
+  ]
+  for (const [index, tampered] of bad.entries()) {
+    await assert.rejects(
+      () => handlers["commit_api"]!.run({}, { ...callFor("work"), plan: tampered }),
+      (error: unknown) => error instanceof SourceError && error.code === "PLAN_INVALID",
+      String(index),
+    )
+  }
+  assert.equal(fake.calls.length, before)
+  const committed = (await handlers["commit_api"]!.run({}, { ...callFor("work"), plan })) as { output: { status: number } }
+  assert.equal(committed.output.status, 201)
+  assert.equal(fake.calls.length, before + 1)
+})
+
+test("a repositories ceiling refuses raw api, GraphQL, whole-account feeds and typed actions before any request", async () => {
+  const fake = createFakeGitHub()
+  const runtime = runtimeFor({
+    options: { accounts: { work: {}, personal: {} }, repositories: ["example/work"] },
+    overrides: { provider: createProvider({ deviceSignIn: true, fetch: fake.fetch }) },
+  })
+  const handlers = handlersFor(runtime)
+  for (const [method, input] of [
+    ["api", { method: "GET", path: "/repos/example/other/issues" }],
+    ["api", { method: "GET", path: "/search/issues", query: { q: "example" } }],
+    ["api", { graphql: { query: "query { viewer { login } }" } }],
+    ["api", { method: "POST", path: "/repos/example/work/issues", body: { title: "Write" } }],
+    ["issues", { owner: "example", repo: "other" }],
+    ["events_list", { since }],
+    ["notifications", {}],
+  ] as const) {
+    await assert.rejects(
+      () => run(runtime, method, input, "work"),
+      (error: unknown) => error instanceof SourceError && (error.code === "PERMISSION_DENIED" || error.code === "PLAN_INVALID"),
+      `${method}: ${JSON.stringify(input)}`,
+    )
+  }
+  await assert.rejects(
+    () => handlers["plan_comment"]!.run({ owner: "example", repo: "other", number: 7, body: "No" }, callFor("work")),
+    (error: unknown) => error instanceof SourceError && error.code === "PERMISSION_DENIED",
+  )
+  await assert.rejects(
+    () => handlers["plan_notification_read"]!.run({ threadId: "101" }, callFor("work")),
+    (error: unknown) => error instanceof SourceError && error.code === "PERMISSION_DENIED",
+  )
+  await assert.rejects(
+    () => run(runtime, "api", { method: "GET", path: "/repos/example/other/issues", scope: { repositories: ["example/other"] } }, "work"),
+    (error: unknown) => error instanceof SourceError && error.code === "PERMISSION_DENIED",
+  )
+  await assert.rejects(
+    () => run(runtime, "api", { method: "GET", path: "/repos/example/work/issues", scope: { repositories: ["example/other"] } }, "work"),
+    (error: unknown) => error instanceof SourceError && error.code === "PERMISSION_DENIED",
+  )
+  assert.deepEqual(fake.calls, [])
+  const allowed = (await run(runtime, "api", { method: "GET", path: "/repos/example/work/issues" }, "work")) as { ok: boolean }
+  assert.equal(allowed.ok, true)
+  const plan = (await handlers["plan_comment"]!.run({ owner: "example", repo: "work", number: 7, body: "Allowed" }, callFor("work"))) as Record<string, unknown>
+  await handlers["commit_comment"]!.run({}, { ...callFor("work"), plan })
+  assert.ok((fake.calls as readonly string[]).some((call) => call.startsWith("POST /repos/example/work/issues/7/comments")))
+})
+
+test("the handler passes consent, grant and account revisions into the cursor fence", async () => {
+  const runtime = runtimeFor()
+  const handler = handlersFor(runtime)["events_list"]
+  assert.ok(handler !== undefined)
+  const principal = (rev: number) =>
+    ({ actor: { kind: "agent", id: "agt_1" }, grants: [{ grantId: "grn_1", grantRev: rev }] }) as unknown as MethodCall["principal"]
+  const first = (await handler.run({ since }, { ...callFor("work"), principal: principal(1) })) as { cursor: string }
+  await assert.rejects(
+    () => handler.run({ cursor: first.cursor }, { ...callFor("work"), principal: principal(2) }),
+    (error: unknown) => error instanceof SourceError && error.code === "CURSOR_INVALID",
+  )
+  const base = runtime.accounts
+  const switched = runtimeFor({
+    overrides: {
+      accounts: {
+        ...base,
+        async read(alias: string) {
+          const credential = await base.read(alias)
+          return { ...credential, revision: "connection-b|ana-work|github.com" }
+        },
+      },
+    },
+  })
+  const switchedHandler = handlersFor(switched)["events_list"]
+  assert.ok(switchedHandler !== undefined)
+  const initial = (await handler.run({ since }, callFor("work"))) as { cursor: string }
+  await assert.rejects(
+    () => switchedHandler.run({ cursor: initial.cursor }, callFor("work")),
+    (error: unknown) => error instanceof SourceError && error.code === "CURSOR_INVALID",
   )
 })

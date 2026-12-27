@@ -5,7 +5,7 @@ Every failure carries one contract code and one next step. This page starts from
 ## No GitHub tools are listed
 
 OpenCode has not loaded the plugin or its MCP server. Run `/connect`, choose GitHub (or GitHub Enterprise for an
-Enterprise alias), and check that the OpenCode release is inside `>=2.5.1 <2.7.0`. [Installation](../getting-started/installation.md)
+Enterprise alias), and check that the OpenCode release is exactly `2.6.7`. [Installation](../getting-started/installation.md)
 has the install step.
 
 ## `NEEDS_SIGN_IN`
@@ -21,8 +21,9 @@ more are configured. [Two GitHub accounts](two-accounts.md) lists the aliases an
 
 ## `CURSOR_INVALID`
 
-The cursor belongs to another alias, source or scope, or the alias was signed in to another GitHub login since it was
-issued. Read again without the cursor, with `since` if needed.
+The cursor belongs to another alias, source or scope, or the alias's verified numeric user id, current login, host,
+issuer, manifest consent, grant revision or account connection revision changed since it was issued. Read again
+without the cursor, with `since` if needed.
 
 ## `CURSOR_EXPIRED`
 
@@ -31,7 +32,21 @@ still need. When a page carries a `gap`, render it and never invent the missing 
 
 ## `PERMISSION_DENIED`
 
-The person's access level or grant does not cover the call. Do not widen it yourself: ask the person, or read `status`.
+The person's access level, grant or `repositories` ceiling does not cover the call. Do not widen it yourself: ask the
+person, or read `status`.
+
+## `PLAN_INVALID` or a raw MCP write
+
+A direct `api` write is refused: call `plan_api`, get the person's confirmation, then commit the `planId` it answered.
+An agent tool or RPC commit whose reviewed output, input or classification no longer matches its plan is refused with
+`PLAN_INVALID`. Raw MCP mutations work by class: strict-class and quota-spending calls ask every time, ordinary writes
+follow the person's rules, and `read-only` denies every non-read call. Use the matching typed action or `plan_api` and
+`commit_api` for reviewed changes.
+
+## An uncertain write
+
+An `UNAVAILABLE` answer that says the write's outcome is uncertain means the request may have reached GitHub. The plugin
+did not retry and will refuse to replay the plan (`PLAN_USED`). Check GitHub before making a new plan with the person.
 
 ## `RATE_LIMITED` or `UNAVAILABLE`
 
@@ -43,10 +58,11 @@ if it keeps failing, read `status`.
 The answer, download or upload is larger than the plugin's limit. Narrow the request, read a smaller page, or download
 the file outside OpenCode.
 
-## `HOST_UNTESTED`
+## Untested OpenCode version
 
-OpenCode is outside the plugin's tested range. Install OpenCode 2.6.4, or set `allowUntestedHost` only when you accept
-an untested host.
+The plugin is made for OpenCode `2.6.7`. Another version is not refused: the plugin starts and `status` reports it as
+untested. Only a missing required host function refuses, with `UNAVAILABLE` naming it. `allowUntestedHost` is accepted
+and has no effect.
 
 ## Wrong repository or account data
 

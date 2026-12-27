@@ -22,6 +22,7 @@ import {
   type SourceEvent,
 } from "@we-the-rebel-alliance/plugin-contract/events"
 import type { ApiOutput } from "./api.ts"
+import { LOGIN, NUMERIC_ID, verifiedUserOf } from "./identity.ts"
 
 export const SOURCE = "github"
 /** The page's plugin name, as a consumer sees it. The handler also states it in the page. */
@@ -32,8 +33,6 @@ const PLUGIN = "github"
 
 /** The most bytes one page's events hold; the cursor and the page's own fields take the rest of the source's 900,000. */
 const PAGE_BYTES = 860_000
-
-const LOGIN = /^[A-Za-z0-9-]{1,39}$/
 
 /**
  * How old an item must be before a page lists it: GitHub's search index reaches a result within minutes, and listing a
@@ -135,11 +134,14 @@ const fail: (code: string, what: string, next: string) => never = (code, what, n
   throw new SourceError({ code, what, next })
 }
 
-/** The owner a page and a probe name: `github:` and the login, labelled with the login. The same everywhere. */
-export const ownerOf = (login: string, host?: string): EventsOwner =>
-  host === undefined ? { id: `github:${login}`, label: login } : { id: `github:${login}@${host.toLowerCase()}`, label: `${login} (${host.toLowerCase()})` }
-
-const loginOf = (login: string): string => login.toLowerCase()
+/**
+ * The owner a page and a probe name: `github:` and the verified immutable numeric /user id. The current login is the
+ * label; a configured Enterprise host is label-only and the cursor also binds the exact host, issuer and revision.
+ */
+export const ownerOf = (userId: string, login: string, host?: string): EventsOwner => {
+  if (!NUMERIC_ID.test(userId) || !LOGIN.test(login)) fail("NEEDS_SIGN_IN", "The GitHub account has no verified numeric user id and login", "Run /connect and choose GitHub to sign in again.")
+  return host === undefined ? { id: `github:${userId}`, label: login } : { id: `github:${userId}`, label: `${login} (${host})` }
+}
 
 /** A sign-in GitHub refuses, as the contract's sign-in failure. */
 const signIn = (service: string): never => fail("NEEDS_SIGN_IN", "GitHub rejected the saved sign-in", `Run /connect and choose ${service} to sign in again.`)
@@ -152,44 +154,36 @@ const requiresSignIn = (get: Get, service: string): Get =>
     return output
   }
 
-/** The login in GET /user's answer, or a login itself. */
-function loginOfAnswer(value: unknown): string | undefined {
-  let data = value
-  if (typeof data === "string") {
-    try {
-      data = JSON.parse(data)
-    } catch {
-      return undefined
-    }
-  }
-  const user = record(data) && record(data["user"]) ? data["user"] : data
-  const login = record(user) ? text(user["login"]) : undefined
-  return login && LOGIN.test(login) ? login : undefined
-}
-
 const actor = (role: string, user: unknown) => {
   const login = record(user) ? text(user["login"]) : undefined
   return login ? [{ role, id: `github:${login}` }] : []
+}
+
+/** One repository name split into its owner and repository name, or undefined when it is not `owner/repo`. */
+const splitRepo = (repo: string | undefined): { readonly owner: string; readonly name: string } | undefined => {
+  if (repo === undefined) return undefined
+  const slash = repo.indexOf("/")
+  if (slash <= 0 || slash !== repo.lastIndexOf("/") || slash === repo.length - 1) return undefined
+  return { owner: repo.slice(0, slash), name: repo.slice(slash + 1) }
 }
 
 /** An issue or a pull request from /search/issues, as the event of its last change, in the issue or pull request stream. */
 function issueItem(raw: unknown, account: string): Item | undefined {
   if (!record(raw)) return undefined
   const at = time(raw["updated_at"])
-  const repo = text(raw["repository_url"])?.replace(/^.*\/repos\//, "")
+  const repo = splitRepo(text(raw["repository_url"])?.replace(/^.*\/repos\//, ""))
   const number = raw["number"]
-  if (at === undefined || !repo || typeof number !== "number" || !text(raw["html_url"])) return undefined
+  if (at === undefined || repo === undefined || typeof number !== "number" || !Number.isSafeInteger(number) || !text(raw["html_url"])) return undefined
   const pr = record(raw["pull_request"])
   const merged = pr && text((raw["pull_request"] as Data)["merged_at"]) !== undefined
   const assignees = Array.isArray(raw["assignees"]) ? raw["assignees"] : []
   const labels = Array.isArray(raw["labels"]) ? raw["labels"].flatMap((label) => (record(label) && text(label["name"]) ? [text(label["name"])!] : [])) : []
-  const id = `${repo}#${number}`
+  const id = `${repo.owner}/${repo.name}#${number}`
   const event = makeEvent({
     source: SOURCE,
     account,
     external_id: `${id}@${new Date(at).toISOString()}`,
-    // The source declares the one kind `event`, which a consumer confirms; what it was stays in `labels`.
-    kind: "event",
+    kind: pr ? "pr" : "issue",
     occurred_at: at,
     thread: `github:${id}`,
     actors: [...actor("author", raw["user"]), ...assignees.flatMap((user) => actor("assignee", user))],
@@ -197,6 +191,7 @@ function issueItem(raw: unknown, account: string): Item | undefined {
     text: typeof raw["body"] === "string" ? raw["body"] : "",
     url: text(raw["html_url"])!,
     labels: [pr ? "pr" : "issue", merged ? "merged" : (text(raw["state"]) ?? "open"), ...labels],
+    ids: { owner: repo.owner, repo: repo.name, number },
   })
   return { s: pr ? "p" : "i", t: at, i: orderKey(id), id, event }
 }
@@ -206,31 +201,32 @@ function commitItem(raw: unknown, account: string): Item | undefined {
   if (!record(raw) || !record(raw["commit"])) return undefined
   const commit = raw["commit"]
   const sha = text(raw["sha"])
-  const repo = record(raw["repository"]) ? text(raw["repository"]["full_name"]) : undefined
+  const full = record(raw["repository"]) ? text(raw["repository"]["full_name"]) : undefined
+  const repo = splitRepo(full)
   const at = time(record(commit["committer"]) ? commit["committer"]["date"] : undefined) ?? time(record(commit["author"]) ? commit["author"]["date"] : undefined)
-  if (!sha || !repo || at === undefined || !text(raw["html_url"])) return undefined
+  if (!sha || repo === undefined || full === undefined || at === undefined || !text(raw["html_url"])) return undefined
   const message = typeof commit["message"] === "string" ? commit["message"] : ""
   const author = record(commit["author"]) ? commit["author"] : {}
-  const email = text(author["email"])?.toLowerCase()
+  const email = text(author["email"])
   const actors = actor("author", raw["author"])
   return {
     s: "c",
     t: at,
-    i: orderKey(`${repo}@${sha}`),
-    id: `${repo}@${sha}`,
+    i: orderKey(`${full}@${sha}`),
+    id: `${full}@${sha}`,
     event: makeEvent({
       source: SOURCE,
       account,
-      external_id: `${repo}@${sha}`,
-      // The source declares the one kind `event`, which a consumer confirms; what it was stays in `labels`.
-      kind: "event",
+      external_id: `${full}@${sha}`,
+      kind: "commit",
       occurred_at: at,
-      thread: `github:${repo}`,
+      thread: `github:${full}`,
       actors: actors.length > 0 ? actors : email && /^[^\s@]+@[^\s@]+$/.test(email) ? [{ role: "author", id: `mailto:${email}`, ...(text(author["name"]) ? { name: text(author["name"])! } : {}) }] : [],
-      title: `${repo}: ${message.split(/\r?\n/, 1)[0] ?? ""}`,
+      title: `${full}: ${message.split(/\r?\n/, 1)[0] ?? ""}`,
       text: message,
       url: text(raw["html_url"])!,
       labels: ["commit"],
+      ids: { owner: repo.owner, repo: repo.name, sha },
     }),
   }
 }
@@ -244,6 +240,7 @@ function notificationItem(raw: unknown, account: string): Item | undefined {
   const at = time(raw["updated_at"])
   const repository = record(raw["repository"]) ? raw["repository"] : {}
   const repo = text(repository["full_name"])
+  const split = splitRepo(repo)
   if (!id || at === undefined || !type || COVERED.has(type)) return undefined
   const reason = text(raw["reason"]) ?? "subscribed"
   return {
@@ -263,6 +260,7 @@ function notificationItem(raw: unknown, account: string): Item | undefined {
       text: `${type}, ${reason.replaceAll("_", " ")}.`,
       url: text(repository["html_url"]) ?? null,
       labels: [type.replace(/([a-z])([A-Z])/g, "$1-$2").toLowerCase(), reason],
+      ids: { threadId: id, ...(split === undefined ? {} : { owner: split.owner, repo: split.name }) },
     }),
   }
 }
@@ -693,7 +691,12 @@ const digest = (owner: EventsOwner) => createHash("sha256").update(owner.id).dig
 const bindingOf = (alias: string): CursorBinding => ({ plugin: PLUGIN, source: SOURCE, account: alias })
 
 const START_AGAIN = "Call events_list without a cursor, with since, to start again."
-const refuseCursor = (): never => fail("CURSOR_INVALID", "The cursor was not issued by this plugin's events_list for this account and its signed-in user", START_AGAIN)
+const refuseCursor = (): never =>
+  fail(
+    "CURSOR_INVALID",
+    "The cursor was not issued by this plugin's events_list for this account, its consent and grant revisions, and its signed-in user",
+    START_AGAIN,
+  )
 
 /** What a cursor holds: each stream's position, the notifications' lookback, and when the read answered its gap. */
 interface CursorState {
@@ -708,8 +711,8 @@ interface CursorState {
 const SEEN = /^([0-9a-f]{8})([0-9a-z]{1,11})$/
 
 /** The cursor's format, `k` in it. */
-const CURSOR_FORMAT = 1
-/** The most characters a cursor of format 1 has, well under the contract's MAX_CURSOR_LENGTH (1024). */
+const CURSOR_FORMAT = 3
+/** The most characters a cursor of the current format has, well under the contract's MAX_CURSOR_LENGTH (1024). */
 const CURSOR_MAX = 960
 /** A time in a cursor: whole seconds in base 36, or `~` and milliseconds in base 36 for a time inside a second. */
 const timeText = (at: number) => (at % 1000 === 0 ? (at / 1000).toString(36) : `~${at.toString(36)}`)
@@ -721,16 +724,37 @@ const timeOf = (value: unknown): number | undefined => {
   return Number.isSafeInteger(at) ? at : undefined
 }
 
+/** Short digests of the consent, grant and account revisions a cursor is bound to. */
+interface Revisions {
+  readonly consent: string
+  readonly grant: string
+  readonly account: string
+}
+
+const revisionDigest = (value: string): string => createHash("sha256").update(value).digest("hex").slice(0, 16)
+
 /**
- * The cursor's state: anything but format 1, a cursor bound to another plugin, source or account, or holding another
- * sign-in's owner, is CURSOR_INVALID: start again with since.
+ * The cursor's state: anything but the current format, a cursor bound to another plugin, source, alias, consent,
+ * grant or account revision, exact host, exact issuer, verified numeric user id, exact login or owner is
+ * CURSOR_INVALID: start again with since.
  */
-function stateOf(cursor: string, alias: string, login: string, owner: EventsOwner): CursorState {
+function stateOf(
+  cursor: string,
+  alias: string,
+  login: string,
+  userId: string,
+  host: string,
+  issuer: string,
+  owner: EventsOwner,
+  revisions: Revisions,
+): CursorState {
   const decoded = decodeBoundCursor(bindingOf(alias), cursor)
   if (!decoded.ok) return refuseCursor()
   const state = decoded.state
   if (state["o"] !== digest(owner)) return refuseCursor()
-  if (state["a"] !== loginOf(login)) return refuseCursor()
+  if (state["a"] !== login) return refuseCursor()
+  if (state["n"] !== userId || state["e"] !== host || state["f"] !== issuer) return refuseCursor()
+  if (state["x"] !== revisions.consent || state["y"] !== revisions.grant || state["z"] !== revisions.account) return refuseCursor()
   return state["k"] === CURSOR_FORMAT ? current(state) : refuseCursor()
 }
 
@@ -752,7 +776,7 @@ function withLookback(from: Record<StreamName, Key>, times: readonly (number | u
   return { from, notified: { position: from.n, floor: from.n.t - behind, seen }, ...read }
 }
 
-/** A cursor of format 1. */
+/** A cursor of the current format. */
 function current(state: Record<string, unknown>): CursorState {
   const positions = Array.isArray(state["p"]) && state["p"].length === STREAMS.length ? state["p"] : []
   const keys = positions.map((entry: unknown, index): Key | undefined => {
@@ -804,11 +828,15 @@ function remember(position: Key, floor: number, seen: ReadonlyMap<string, number
 function encodeState(
   alias: string,
   login: string,
+  userId: string,
+  host: string,
+  issuer: string,
   owner: EventsOwner,
   positions: Record<StreamName, Key>,
   floor: number,
   seen: Map<string, number>,
   read: { gapAt: number | undefined; cut: number | undefined; lostAt: number | undefined; held?: CursorState["held"] },
+  revisions: Revisions,
 ): string {
   const p = STREAMS.map((stream) => {
     const { t, i, walk } = positions[stream]
@@ -828,33 +856,73 @@ function encodeState(
   let start = floor
   for (;;) {
     const l = [(positions.n.t - start).toString(36), entries.map(([hash, at]) => `${hash}${(positions.n.t - at).toString(36)}`)]
-    const cursor = encodeBoundCursor(bindingOf(alias), { k: CURSOR_FORMAT, a: loginOf(login), o: digest(owner), p, l, ...times, ...held })
+    const cursor = encodeBoundCursor(bindingOf(alias), {
+      k: CURSOR_FORMAT,
+      a: login,
+      n: userId,
+      e: host,
+      f: issuer,
+      o: digest(owner),
+      x: revisions.consent,
+      y: revisions.grant,
+      z: revisions.account,
+      p,
+      l,
+      ...times,
+      ...held,
+    })
     if (cursor.length <= CURSOR_MAX || entries.length === 0) return cursor
     start = Math.max(start, entries[entries.length - 1]![1] + 1000)
     entries = entries.filter(([, at]) => at >= start)
   }
 }
 
-/** What one page read needs: the alias, the signed-in login, the host, the parsed request and the clock. */
+/** What one page read needs: the alias, verified identity, exact host/issuer, the parsed request and the clock. */
 export interface PageRequest {
   readonly alias: string
   readonly login: string
+  /** The immutable numeric GitHub user id verified from the current credential's GET /user. */
+  readonly userId?: string | undefined
   readonly host?: string | undefined
+  /** The exact authorization issuer for this host. */
+  readonly issuer?: string | undefined
   readonly request: EventsListRequest
   readonly now: number
   readonly service: string
+  /** The manifest/consent revision the read runs under; a changed value makes an old cursor invalid. */
+  readonly consent?: string | undefined
+  /** The host-asserted grant binding and revision, when present. */
+  readonly grant?: string | undefined
+  /** The account/connection revision from the credential that resolved this call. */
+  readonly accountRevision?: string | undefined
 }
 
 /**
- * One page of events. `get` reads GitHub as the caller, `login` is the sign-in's GitHub login, and `now` fixes the clock.
- * The page's account is the alias; the cursor is bound to the alias and carries the login it was issued for.
+ * One page of events. `get` reads GitHub as the caller, `userId` is the verified numeric GitHub id, `login` is the
+ * current verified login, and `now` fixes the clock. The page's account is the alias; the cursor is bound to the alias,
+ * the exact host, issuer and account revision, the numeric user id and the login it was issued for.
  */
 export async function listEvents(get: Get, input: PageRequest): Promise<EventsListResult> {
   const { alias, login, host, request, now, service } = input
-  const owner = ownerOf(login, host)
+  if (typeof input.userId !== "string" || !NUMERIC_ID.test(input.userId) || !LOGIN.test(login)) {
+    fail("NEEDS_SIGN_IN", "The GitHub account has no verified numeric user id and login", "Run /connect and choose GitHub to sign in again.")
+  }
+  const userId = input.userId as string
+  const hostKey = host ?? "github.com"
+  const expectedIssuer = new URL(`https://${hostKey}`).origin
+  const issuer = input.issuer ?? expectedIssuer
+  if (issuer !== expectedIssuer) fail("UNAVAILABLE", `The GitHub issuer ${issuer} does not match host ${hostKey}`, "Run /connect and choose GitHub to sign in again.")
+  const owner = ownerOf(userId, login, host)
+  const revisions: Revisions = {
+    consent: revisionDigest(input.consent ?? "unversioned"),
+    grant: revisionDigest(input.grant ?? "none"),
+    account: revisionDigest(input.accountRevision ?? `${hostKey}|${issuer}|${userId}|${login}`),
+  }
   const start: Key = { t: startTime(request, now), i: "" }
   const state: CursorState =
-    request.cursor !== undefined ? stateOf(request.cursor, alias, login, owner) : { from: { i: start, p: start, c: start, n: start }, notified: { position: start, floor: start.t + 1000, seen: new Map() } }
+    request.cursor !== undefined
+      ? stateOf(request.cursor, alias, login, userId, hostKey, issuer, owner, revisions)
+      : { from: { i: start, p: start, c: start, n: start }, notified: { position: start, floor: start.t + 1000, seen: new Map() } }
   const from = state.from
   // The read's cut, pinned on its first page: an event is listed once it is SETTLE_MS old, and nothing newer than the cut
   // is listed on any page of the read; the next read lists it.
@@ -1023,7 +1091,19 @@ export async function listEvents(get: Get, input: PageRequest): Promise<EventsLi
   const refused = merged.slice(0, consumed).flatMap((item) => refusedIds.get(item.event.external_id) ?? [])
   const more = merged.length > consumed || STREAMS.some((stream) => !reads[stream].complete)
   const gapAt = more ? (gap !== undefined ? now : answered ? state.gapAt : undefined) : undefined
-  const cursor = encodeState(alias, login, owner, positions, lookback, remembered.seen, { gapAt, cut: more ? end : undefined, lostAt, held: more ? held : undefined })
+  const cursor = encodeState(
+    alias,
+    login,
+    userId,
+    hostKey,
+    issuer,
+    owner,
+    positions,
+    lookback,
+    remembered.seen,
+    { gapAt, cut: more ? end : undefined, lostAt, held: more ? held : undefined },
+    revisions,
+  )
   return eventsListResult({ source: SOURCE, account: alias, owner }, listed.map((item) => item.event), cursor, more, {
     ...(refused.length === 0 ? {} : { refused }),
     ...(failed.length === 0 ? {} : { failed }),
@@ -1033,26 +1113,36 @@ export async function listEvents(get: Get, input: PageRequest): Promise<EventsLi
   })
 }
 
-/** One probe read: the alias, the signed-in login, the host and the name /connect shows. */
+/** One probe read: the alias, the verified numeric id, exact host/issuer and the name /connect shows. */
 export interface ProbeRequest {
   readonly alias: string
-  readonly login: string
+  /** The immutable numeric GitHub user id verified from the current credential's GET /user. */
+  readonly userId?: string | undefined
   readonly host?: string | undefined
+  readonly issuer?: string | undefined
   readonly service: string
 }
 
 /**
- * `probe` (contract §11): who is signed in, for the source, and nothing it reads. One GET /user confirms the token still
- * belongs to that login.
+ * `probe` (contract §11): who is signed in, for the source, and nothing it reads. One GET /user confirms the token
+ * still belongs to the recorded immutable numeric user id.
  */
 export async function probeEvents(get: Get, input: ProbeRequest): Promise<ProbeResult> {
-  const { alias, login, host, service } = input
-  const owner = ownerOf(login, host)
+  const { alias, host, service } = input
+  if (typeof input.userId !== "string" || !NUMERIC_ID.test(input.userId)) {
+    fail("NEEDS_SIGN_IN", "The GitHub account has no verified numeric user id", "Run /connect and choose GitHub to sign in again.")
+  }
+  const hostKey = host ?? "github.com"
+  const expectedIssuer = new URL(`https://${hostKey}`).origin
+  if ((input.issuer ?? expectedIssuer) !== expectedIssuer) {
+    fail("UNAVAILABLE", `The GitHub issuer ${String(input.issuer)} does not match host ${hostKey}`, "Run /connect and choose GitHub to sign in again.")
+  }
   const output = await get("/user", {})
   if (output.status === 401) signIn(service)
   if (!output.ok) fail("UNAVAILABLE", `GitHub answered /user with ${output.status}`, output.nextStep ?? "Read the plugin's status, then call probe again.")
-  const confirmed = loginOfAnswer(output.data)
-  if (confirmed === undefined) fail("UNAVAILABLE", "GitHub's answer to /user named no login", "Read the plugin's status, then call probe again.")
-  if (loginOf(confirmed!) !== loginOf(login)) fail("UNAVAILABLE", "The GitHub token belongs to another login than the sign-in recorded", "Run /connect and choose the account again, then call probe again.")
+  const confirmed = verifiedUserOf(output.data)
+  if (confirmed === undefined) fail("UNAVAILABLE", "GitHub's answer to /user named no verified numeric account id and login", "Read the plugin's status, then call probe again.")
+  if (confirmed.id !== input.userId) fail("UNAVAILABLE", "The GitHub token belongs to another account than the sign-in recorded", "Run /connect and choose the account again, then call probe again.")
+  const owner = ownerOf(confirmed.id, confirmed.login, host)
   return probeResult({ source: SOURCE, account: alias, owner })
 }

@@ -36,6 +36,7 @@ The tests use Node 24's own test runner. `npm run check` bundles `dist/` before 
 src/index.ts       Plugin.define({ id, setup }), assertHost, the account wiring and one register call
 src/accounts.ts    the mcp mechanism per alias, the Enterprise integration, sign-in methods and credentials
 src/actions.ts     the actions: github.api, github.revoke, and every typed action's plan and commit
+src/repositories.ts  the shared owner/repo grammar and repository ceiling checks
 src/typed-actions.ts  the typed actions: one checked input and one REST call each, and no I/O in a builder
 src/grant.ts       the host's published action key and the durable grant:jti: ledger
 src/skills.ts      reads skills/<name>/SKILL.md, parses the YAML frontmatter and registers each at setup
@@ -60,11 +61,11 @@ scripts/           bundle.mjs, check-brand.mjs, check-pack.mjs and record-fixtur
 7. **No secrets anywhere:** code, fixtures, docs, logs or status.
 8. **Greenfield:** no compatibility code, legacy paths, deprecated aliases, dead code or app-specific code. Delete rather than deprecate.
 9. **One provider endpoint**, named once in `src/provider/endpoints.ts`.
-10. **Public OpenCode API only** (`@opencode/plugin` 2.6.4); the kit's forbidden list is final.
+10. **Public OpenCode API only** (`@opencode/plugin` 2.6.7); the kit's forbidden list is final.
 
 ## Contract wiring
 
-- **Gate the host first.** `assertHost(ctx, manifest)` refuses a release outside the manifest's range with `HOST_UNTESTED`, unless `options.allowUntestedHost` is true.
+- **Gate the host first.** `assertHost(ctx, manifest)` checks the required OpenCode APIs and refuses with `UNAVAILABLE` naming any missing one. Another OpenCode release than `2.6.7` is not refused: the plugin starts and `status` reports it as untested; `allowUntestedHost` is accepted and has no effect.
 - **Emit through `call.bus`.** `register` builds the typed writer and gives every handler call `call.bus`; only the declared events are registered. Never call `ctx.rpc.register` yourself.
 - **Answer status with `statusAnswer`**, passing the manifest, the versions, `accountStatuses` of every alias, the problems setup recorded and `call.unguardedAgents()`, which never throws.
 - **Account telemetry carries the trace.** `createAccountTelemetry(manifest, { version })` is the one recorder, and `record(statuses, { traceparent: call.traceparent, tracestate })` passes the call's W3C context into each account event. `register` gets the same `telemetry: { version }` wiring for the call spool.
@@ -85,9 +86,9 @@ scripts/           bundle.mjs, check-brand.mjs, check-pack.mjs and record-fixtur
 `docs/development/testing.md` describes every suite. Every test file is named below, so neither page can drift:
 
 - `test/unit/options.test.ts`, `test/unit/manifest.test.ts`, `test/unit/repository-style.test.ts`, `test/unit/contract-pin.test.ts`, `test/unit/lockfile.test.ts`, `test/unit/notice.test.ts`
-- `test/unit/accounts.test.ts`, `test/unit/permissions.test.ts`, `test/unit/grant.test.ts`, `test/unit/account-telemetry.test.ts`, `test/unit/skills.test.ts`
-- `test/unit/provider.test.ts`, `test/unit/handlers.test.ts`, `test/unit/notifications.test.ts`, `test/unit/typed-actions.test.ts`, `test/conformance/fixture.test.ts`
-- `test/host/host.test.ts` the host gate, `test/host/mcp.test.ts` the MCP servers, `test/host/rpc.test.ts` the RPC door and `test/host/skills.test.ts` the registered skills, each on the stock 2.5.1 binary.
+- `test/unit/accounts.test.ts`, `test/unit/permissions.test.ts`, `test/unit/repairs.test.ts`, `test/unit/grant.test.ts`, `test/unit/account-telemetry.test.ts`, `test/unit/skills.test.ts`
+- `test/unit/provider.test.ts`, `test/unit/handlers.test.ts`, `test/unit/notifications.test.ts`, `test/unit/typed-actions.test.ts`, `test/unit/v2.test.ts`, `test/unit/read-policy.test.ts`, `test/conformance/fixture.test.ts`
+- `test/host/host.test.ts` the host gate, `test/host/mcp.test.ts` the MCP servers, `test/host/rpc.test.ts` the RPC door and `test/host/skills.test.ts` the registered skills, each on the stock 2.6.7 binary.
 
 ## Docs
 

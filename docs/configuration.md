@@ -7,12 +7,13 @@ The options and their defaults, generated from `capabilities.options`.
 |---|---|---|---|
 | `access` | `all` \| `ask-changes` \| `read-only` | `"all"` | How much the plugin's methods may do: all, ask-changes or read-only. |
 | `accounts` | object | none | One profile per account alias, keyed by alias. |
-| `allowUntestedHost` | boolean | `false` | Start on an OpenCode release outside the tested range. |
+| `allowUntestedHost` | boolean | `false` | Accepted and has no effect. The plugin starts on other OpenCode versions, and status reports them as untested. |
 | `toolsets` | array | `["context","repos","issues","pull_requests","users","actions","git","labels","code_quality","code_security","secret_protection","dependabot","security_advisories","discussions","orgs"]` | Which GitHub MCP toolsets every github.com alias's MCP server offers. |
 | `lockdown` | boolean | `false` | Send GitHub's X-MCP-Lockdown header to restrict untrusted issue and pull request content. |
 | `clientId` | string | none | An OAuth App or GitHub App client ID for device sign-in; without one only a fine-grained personal access token can be used. |
 | `appSlug` | string | none | The GitHub App's URL name, for the install link when a sign-in reaches no installation. |
 | `scopes` | array | `["repo","read:org"]` | OAuth scopes requested by device sign-in. |
+| `repositories` | array | none | Optional allow-list of repositories the account may reach, each written owner/repo. Repository-scoped methods must stay inside it; whole-account feeds and pass-through MCP tools are refused for that alias. |
 <!-- /generated:configuration -->
 
 ## Examples
@@ -29,6 +30,12 @@ A GitHub Enterprise alias beside github.com:
 { "accounts": { "work": {}, "enterprise": { "host": "github.example.com" } } }
 ```
 
+A repository ceiling with two accounts, one narrowed further:
+
+```json
+{ "repositories": ["example/work", "example/other"], "accounts": { "work": {}, "personal": { "repositories": ["ana/personal"] } } }
+```
+
 A device sign-in with fewer toolsets and untrusted-content lockdown:
 
 ```json
@@ -37,17 +44,34 @@ A device sign-in with fewer toolsets and untrusted-content lockdown:
 
 ## `access`
 
-The plugin's ceiling. `all` runs every method, except `api`, which asks on every call because its one row can change
-GitHub; `ask-changes` asks before any method that is not a read (and before `api`); `read-only` turns every non-read
-method off, `api` included. It generates one rule per method, or one per alias for the pass-through MCP tools. A
-person's own rule for one tool still wins, and an agent that lacks the generated rules is named in `status`, never
-patched.
+The plugin's ceiling. Previews (`plan_*`) are reads and run at every level, but they cannot commit under `read-only`.
+`all` allows methods except `api` and every `commit_*`, which are declared `effect: "ask"` and ask for explicit
+confirmation on every call; `ask-changes` asks before any method that is not a read; `read-only` denies every non-read
+method, `api` and every `commit_*` included. Pass-through MCP servers are registered read-only only under `read-only`
+access, and raw MCP mutations work by class: strict classes ask every time, the quota-spending Actions and Copilot
+tools ask every time through the per-call classifier, ordinary writes follow the person's rules, and `read-only` denies
+every non-read call. It generates one rule per method, or one per
+alias for the pass-through MCP tools. A person's own rule for one tool still wins, and an agent that lacks the
+generated rules is named in `status`, never patched.
 
 ## `accounts`
 
 A map of alias to profile. An alias is a lowercase word; `default` is the alias with no name. Each alias gets its own
-MCP server (or, with a `host`, its own Enterprise integration) and its own sign-in. The profile's `host` is the only
-field.
+MCP server (or, with a `host` or `repositories` ceiling, its own local integration without pass-through MCP tools) and
+its own sign-in. The profile fields are `host`, `access`, `toolsets` and `repositories`.
+
+## `repositories`
+
+An optional allow-list of `owner/repo` values, top-level or per alias. It is checked before every provider call on
+repository-scoped routes (`issues`, typed actions with `owner` and `repo`, and REST `api` paths under
+`/repos/owner/repo`), including each redirect hop, pagination link and upload. GraphQL and REST paths that cannot be
+scoped to one repository are refused while it is set, as
+are the whole-account activity and notification feeds. An alias with a ceiling has no pass-through MCP tools because
+the vendor tools cannot enforce it. A source grant's `scope.repositories` is an exact, static, non-independent set of
+`owner/repo` strings; it narrows the same way and never widens the configuration. The combined `owner/repo` pair is
+checked against that set, so separately selecting one owner and one repository never authorises the other pair.
+Snapshot source reads also require the source-specific authority capabilities named in
+[Capabilities](capabilities.md#read-policy-and-authority); the plugin grants none itself.
 
 ## `toolsets`
 
@@ -67,6 +91,6 @@ sign-in requests; a pasted token carries the scopes it was created with. No clie
 
 ## `allowUntestedHost`
 
-The plugin refuses a host outside `>=2.5.1 <2.7.0` with `HOST_UNTESTED` and does not load. `allowUntestedHost: true`
-starts it anyway. **Leave it false**: it exists only for a person who accepts the risk of an untested host, and the
-plugin's tested range is what CI proves.
+The plugin is made for OpenCode `2.6.7`. Another version is not refused: the plugin starts and `status` reports it as
+untested. Only a missing required host function refuses, with `UNAVAILABLE` naming it. `allowUntestedHost` is accepted
+and has no effect. **Leave it false**.

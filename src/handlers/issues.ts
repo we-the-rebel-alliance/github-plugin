@@ -8,9 +8,10 @@ import { SourceError } from "@we-the-rebel-alliance/plugin-contract/events"
 import { outputValidator } from "@we-the-rebel-alliance/plugin-contract/outputs"
 import type { JsonSchema } from "@we-the-rebel-alliance/plugin-contract/manifest"
 import type { MethodHandler } from "@we-the-rebel-alliance/plugin-contract/register"
-import { credentialFor, refuseInput, refuseSource, type HandlerRuntime } from "./shared.ts"
+import { credentialFor, refuseInput, refuseSource, repositoriesForCall, type HandlerRuntime } from "./shared.ts"
 import { SOURCE } from "../provider/events.ts"
 import type { IssuesKind, IssuesState } from "../provider/issues.ts"
+import { REPOSITORY_PATTERN } from "../repositories.ts"
 
 const TABLE = outputValidator("table")?.jsonSchema()
 if (TABLE === undefined) throw new Error("the contract has no table output")
@@ -37,9 +38,24 @@ const INPUT: JsonSchema = {
     source: { type: "string", description: "The source to read; only github." },
     owner: { type: "string", minLength: 1, maxLength: 100, description: "The repository owner, such as we-the-rebel-alliance." },
     repo: { type: "string", minLength: 1, maxLength: 100, description: "The repository name, such as github-plugin." },
-    state: { type: "string", enum: [...STATES], description: "Which items to list: open, closed (merged pull requests included) or all." },
-    kind: { type: "string", enum: [...KINDS], description: "Whether to list issues, pull requests or both." },
-    limit: { type: "integer", minimum: 1, maximum: 100, description: "The most rows to answer, newest update first." },
+    state: { type: "string", enum: [...STATES], default: "open", description: "Which items to list: open, closed (merged pull requests included) or all." },
+    kind: { type: "string", enum: [...KINDS], default: "both", description: "Whether to list issues, pull requests or both." },
+    limit: { type: "integer", minimum: 1, maximum: 100, default: 50, description: "The most rows to answer, newest update first." },
+    scope: {
+      type: "object",
+      title: "Scope",
+      description: "The repositories the person confirmed; when present, the combined owner/repo must equal one of them.",
+      properties: {
+        repositories: {
+          type: "array",
+          title: "Repositories",
+          minItems: 1,
+          items: { type: "string", title: "Repository", pattern: REPOSITORY_PATTERN },
+        },
+      },
+      required: ["repositories"],
+      additionalProperties: false,
+    },
   },
   required: ["owner", "repo"],
   additionalProperties: false,
@@ -62,7 +78,7 @@ function optionalString(input: Readonly<Record<string, unknown>>, key: string): 
 export function issuesHandler(runtime: HandlerRuntime): MethodHandler {
   return {
     description:
-      "List one repository's issues and pull requests, newest update first, as a table snapshot: kind, number, title, state, labels, closed time, updated time and URL. A sample of at most 100 rows, not a total; use the mcp:list_issues or mcp:search_issues tools for filters beyond state and kind. It answers the `table` snapshot a collector binds to, with one level of structured data.",
+      "List one repository's issues and pull requests as a table snapshot, newest update first, at most 100 rows (a sample, not a total). Inputs: owner, repo, state (open, closed, all), kind (issues, pull_requests, both), limit (1-100), scope, source. Use list_issues or search_issues for filters.",
     input: INPUT,
     output: SNAPSHOT,
     async run(input, call) {
@@ -77,6 +93,14 @@ export function issuesHandler(runtime: HandlerRuntime): MethodHandler {
       const limit = input.limit
       if (limit !== undefined && (typeof limit !== "number" || !Number.isInteger(limit) || limit < 1 || limit > 100)) {
         refuseInput(["limit must be an integer from 1 to 100"])
+      }
+      const allowed = repositoriesForCall(runtime, call.account, input)
+      if (allowed !== undefined && !allowed.has(`${owner}/${repo}`)) {
+        throw new SourceError({
+          code: "PERMISSION_DENIED",
+          what: `${owner}/${repo} is outside the granted repositories scope`,
+          next: "Read one of the granted repositories, or ask the person to widen the repositories scope.",
+        })
       }
       const credential = await credentialFor(runtime, call)
       try {

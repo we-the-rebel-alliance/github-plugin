@@ -10,9 +10,11 @@ GitHub's repositories, code, issues, pull requests, Actions and security alerts 
 server and its REST and GraphQL API. It is for a person who works in GitHub from OpenCode, and for a team whose agents
 read and change its repositories.
 
-Each github.com account alias gets its own hosted MCP server, so an agent can work in two accounts at once without one
-alias's token reaching the other's tools. A profile with `host` names a GitHub Enterprise Server, which has no hosted
-MCP server: that alias gets an integration of its own, and `api` is its tool.
+Each github.com account alias gets its own hosted MCP server, registered read-only only under `read-only` access, so
+an agent can work in two accounts at once without one alias's token reaching the other's tools. A
+profile with `host` or a `repositories` ceiling gets an integration of its own with no hosted MCP tools, and `api` and
+the typed actions are its tools. Direct `api` writes are refused; writes go through `plan_api` then `commit_api`, or a
+typed action.
 
 ## Not for
 
@@ -24,18 +26,18 @@ MCP server: that alias gets an integration of its own, and `api` is its tool.
 
 ## Publishes
 
-A GitHub release for each tag `vX.Y.Z`, from `v0.0.0`. The release is not an npm package. It carries:
+A GitHub prerelease for each beta tag `vX.Y.Z-beta`, from `v0.0.0-beta`. The release is not an npm package. It carries:
 
 | File | Version |
 |---|---|
-| `we-the-rebel-alliance-github-plugin-X.Y.Z.tgz` | the plugin at package version X.Y.Z, with its `capabilities` manifest at version 1 |
+| `we-the-rebel-alliance-github-plugin-<version>.tgz` | the plugin at package version X.Y.Z-beta (or X.Y.Z), with its `capabilities` manifest at version 2 |
 | `conformance.json` | the plugin-contract v0 conformance report |
 | `SHA256SUMS` | the SHA-256 digest of each file above |
 
 A host installs the plugin from the tag:
 
 ```sh
-opencode plugin add github:we-the-rebel-alliance/github-plugin#vX.Y.Z
+opencode plugin add github:we-the-rebel-alliance/github-plugin#v0.0.0-beta
 ```
 
 [Release](../development/release.md) has the cut.
@@ -44,8 +46,8 @@ opencode plugin add github:we-the-rebel-alliance/github-plugin#vX.Y.Z
 
 | What | Version | Pin |
 |---|---|---|
-| `@we-the-rebel-alliance/plugin-contract` | `v0.0.0-beta` | commit `06404083bb6a9f201e05c95410afefcbee0ca570` in `package-lock.json` |
-| `@opencode/plugin` | `2.6.4` | `sha512-7j8Uu8Nl0X3GS1aV9MP46rcHnoQPXm3cjOGX4U1fylJTMJuuv80HgRXXuS3qvGpJBlIhSbkTeuEBBGIo1lZTJg==` in `package-lock.json` |
+| `@we-the-rebel-alliance/plugin-contract` | `v0.0.0-beta.1` | commit `db6f0b6c3d407022e0ec8527df9063589a33fc10` in `package-lock.json` |
+| `@opencode/plugin` | `2.6.7` | `sha512-oaUwbLi08Z20C5h7dMiwRS+VTRkE6iWk4ib2aPaUklMLzQ/BGIM3XF1di/RWt1JZXWQM9rzw1hQQkZv9LS9ILw==` in `package-lock.json` |
 | GitHub's hosted MCP server | `https://api.githubcopilot.com/mcp/` | the server GitHub hosts; the alias's credential selects the account |
 | GitHub's REST API | `2022-11-28` | the `X-GitHub-Api-Version` header |
 | GitHub's GraphQL API | GitHub's current schema | `https://api.github.com/graphql`, or the Enterprise host's `/api/graphql` |

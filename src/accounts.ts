@@ -18,13 +18,16 @@ import { accountLabel, accountName, accountsOf, redactReason, registerAccounts, 
 import { SourceError } from "@we-the-rebel-alliance/plugin-contract/events"
 import type { Manifest } from "@we-the-rebel-alliance/plugin-contract/manifest"
 import type { Credential } from "./provider/client.ts"
+import type { Fetch } from "./provider/api.ts"
 import { endpointsFor, MCP_URL } from "./provider/endpoints.ts"
+import { fetchVerifiedUser } from "./provider/identity.ts"
 import { isOwnMethod, signIn, type IntegrationEditor } from "./provider/sign-in.ts"
 import { ownerOf } from "./provider/events.ts"
+import { isRepository, normalizeRepositories } from "./repositories.ts"
 
 /** The three access levels the contract defines. */
 const ACCESS = ["all", "ask-changes", "read-only"] as const
-type Access = (typeof ACCESS)[number]
+export type Access = (typeof ACCESS)[number]
 
 /** GitHub's documented toolsets, including the ones only the remote server offers. */
 export const TOOLSETS = [
@@ -84,14 +87,16 @@ interface AccountOverride {
   readonly host?: string
   readonly access?: Access
   readonly toolsets?: readonly Toolset[]
+  readonly repositories?: readonly string[]
 }
 
 /** The plugin's options, after the checks the manifest's JSON Schema also states. */
-interface Options {
+export interface Options {
   readonly access: Access
   readonly accounts: Readonly<Record<string, AccountOverride>>
   readonly allowUntestedHost: boolean
   readonly toolsets: readonly Toolset[]
+  readonly repositories?: readonly string[]
   readonly lockdown: boolean
   readonly clientId?: string
   readonly appSlug?: string
@@ -108,7 +113,7 @@ const plain = (value: unknown): value is Record<string, unknown> => typeof value
 export function loadOptions(raw: unknown): Options {
   if (raw === undefined || raw === null) raw = {}
   if (!plain(raw)) return optionsError("the plugin's options must be an object")
-  const known = new Set(["access", "accounts", "allowUntestedHost", "toolsets", "lockdown", "clientId", "appSlug", "scopes"])
+  const known = new Set(["access", "accounts", "allowUntestedHost", "toolsets", "repositories", "lockdown", "clientId", "appSlug", "scopes"])
   for (const key of Object.keys(raw)) if (!known.has(key)) optionsError(`"${key}" is not an option of this plugin`)
 
   const access = raw["access"] ?? "all"
@@ -149,10 +154,20 @@ export function loadOptions(raw: unknown): Options {
     if (!toolsets.includes(toolset as Toolset)) toolsets.push(toolset as Toolset)
   }
 
+  const parseRepositories = (raw: unknown, where: string): string[] => {
+    if (!Array.isArray(raw) || raw.length === 0) optionsError(`${where} must be a non-empty list of owner/repo values`)
+    for (const entry of raw) {
+      if (!isRepository(entry)) optionsError(`${where} must hold owner/repo values such as example/work`)
+    }
+    return normalizeRepositories(raw)
+  }
+
+  const repositories = raw["repositories"] === undefined ? undefined : parseRepositories(raw["repositories"], "repositories")
+
   const rawAccounts = raw["accounts"] ?? {}
   if (!plain(rawAccounts)) optionsError("accounts must be a map of alias to profile")
   const accounts: Record<string, AccountOverride> = {}
-  const accountFields = new Set(["host", "access", "toolsets"])
+  const accountFields = new Set(["host", "access", "toolsets", "repositories"])
   for (const [alias, profile] of Object.entries(rawAccounts)) {
     if (!plain(profile)) optionsError(`accounts.${alias} must be an object`)
     for (const key of Object.keys(profile)) if (!accountFields.has(key)) optionsError(`accounts.${alias}.${key} is not a profile field`)
@@ -174,14 +189,26 @@ export function loadOptions(raw: unknown): Options {
         if (!aliasToolsets.includes(toolset as Toolset)) aliasToolsets.push(toolset as Toolset)
       }
     }
+    const aliasRepositories = profile["repositories"] === undefined ? undefined : parseRepositories(profile["repositories"], `accounts.${alias}.repositories`)
     accounts[alias] = {
       ...(host === undefined ? {} : { host }),
       ...(aliasAccess === undefined ? {} : { access: aliasAccess as Access }),
       ...(aliasToolsets === undefined ? {} : { toolsets: aliasToolsets }),
+      ...(aliasRepositories === undefined ? {} : { repositories: aliasRepositories }),
     }
   }
 
-  return { access: access as Access, accounts, allowUntestedHost, toolsets, lockdown, ...(clientId === undefined ? {} : { clientId }), ...(appSlug === undefined ? {} : { appSlug }), scopes }
+  return {
+    access: access as Access,
+    accounts,
+    allowUntestedHost,
+    toolsets,
+    ...(repositories === undefined ? {} : { repositories }),
+    lockdown,
+    ...(clientId === undefined ? {} : { clientId }),
+    ...(appSlug === undefined ? {} : { appSlug }),
+    scopes,
+  }
 }
 
 /** The alias's integration or server name: `github` for `default`, `github-<alias>` otherwise. */
@@ -194,8 +221,23 @@ export function hostOf(options: Options, alias: string): string | undefined {
   return options.accounts[alias]?.host
 }
 
+/** The repositories the alias's methods may touch, or undefined when the account is not repository-restricted. */
+export function repositoriesFor(options: Options, alias: string): readonly string[] | undefined {
+  return options.accounts[alias]?.repositories ?? options.repositories
+}
+
+/** The effective access level for one account alias: its profile override, or the top-level access level. */
+export function accessFor(options: Options, alias: string): Access {
+  return options.accounts[alias]?.access ?? options.access
+}
+
+/** Whether the alias uses its own integration without a hosted MCP server: an Enterprise host or a restricted repository set. */
+function localIntegrationOf(options: Options, alias: string): boolean {
+  return hostOf(options, alias) !== undefined || repositoriesFor(options, alias) !== undefined
+}
+
 /** The MCP server config for one github.com alias, applying per-alias `access` and `toolsets` overrides. */
-export function serverConfig(options: Options, alias = "default"): Record<string, unknown> {
+function serverConfig(options: Options, alias = "default"): Record<string, unknown> {
   const override = options.accounts[alias]
   const toolsets = override?.toolsets ?? options.toolsets
   const access = override?.access ?? options.access
@@ -205,6 +247,7 @@ export function serverConfig(options: Options, alias = "default"): Record<string
     oauth: {},
     headers: {
       "X-MCP-Toolsets": toolsets.join(","),
+      // The server is read-only only when this alias's access level is read-only.
       "X-MCP-Readonly": String(access === "read-only"),
       ...(options.lockdown ? { "X-MCP-Lockdown": "true" } : {}),
     },
@@ -278,6 +321,8 @@ const RESUBSCRIBE_MS = 5_000
 interface RegisterRequest {
   readonly manifest: Manifest
   readonly options: Options
+  /** The HTTP transport for credential identity checks; tests pass a synthetic fake. */
+  readonly fetch?: Fetch
 }
 
 /**
@@ -286,17 +331,18 @@ interface RegisterRequest {
  */
 export async function registerGithubAccounts(ctx: Plugin.Context, request: RegisterRequest): Promise<AccountWiring> {
   const { manifest, options } = request
+  const send: Fetch = request.fetch ?? ((url, init) => fetch(url, init))
   const plan = accountsOf(manifest, options as unknown as Record<string, unknown>)
   if (!plan.ok) return optionsError(plan.problems.join("; "))
   const accounts = plan.value.accounts
   const problems: string[] = []
   const stopped = new AbortController()
 
-  const onGithub = accounts.filter((account) => (account.profile ?? {}).host === undefined)
-  const enterprise = accounts.filter((account) => (account.profile ?? {}).host !== undefined)
+  const onGithub = accounts.filter((account) => (account.profile ?? {}).host === undefined && repositoriesFor(options, account.alias) === undefined)
+  const local = accounts.filter((account) => (account.profile ?? {}).host !== undefined || repositoriesFor(options, account.alias) !== undefined)
 
-  // One hosted MCP server per github.com alias. `accountsOf` reads an explicit map, so the filtered options keep only
-  // those aliases and never invent a default.
+  // One hosted MCP server per unrestricted github.com alias. `accountsOf` reads an explicit map, so the filtered options
+  // keep only those aliases and never invent a default.
   let registered: AccountsRegistration = { mechanism: "mcp", accounts: [], problems: [] }
   if (onGithub.length > 0) {
     registered = await registerAccounts(ctx, {
@@ -310,10 +356,12 @@ export async function registerGithubAccounts(ctx: Plugin.Context, request: Regis
     problems.push(...registered.problems)
   }
 
-  // Enterprise aliases: no hosted server, so the alias's own integration holds the same sign-in methods.
+  // Enterprise and repository-restricted aliases: no hosted server, so the alias's own integration holds the same
+  // sign-in methods. A restricted alias has no pass-through MCP tools, because the vendor's tools cannot enforce a
+  // per-repository ceiling.
   const targets: { alias: string; name: string; create: boolean }[] = [
     ...onGithub.map((account) => ({ alias: account.alias, name: accountServerName(account.alias), create: false })),
-    ...enterprise.map((account) => ({ alias: account.alias, name: accountServerName(account.alias), create: true })),
+    ...local.map((account) => ({ alias: account.alias, name: accountServerName(account.alias), create: true })),
   ]
 
   const attached = new Map<string, { id: string; dispose: () => Promise<void> }>()
@@ -413,7 +461,7 @@ export async function registerGithubAccounts(ctx: Plugin.Context, request: Regis
   })()
 
   const integrationFor = async (alias: string): Promise<string | undefined> => {
-    if (hostOf(options, alias) !== undefined) return accountServerName(alias)
+    if (localIntegrationOf(options, alias)) return accountServerName(alias)
     return serverIntegration(accountServerName(alias))
   }
 
@@ -443,10 +491,34 @@ export async function registerGithubAccounts(ctx: Plugin.Context, request: Regis
     }
     signal?.throwIfAborted()
     if (credential?.type !== "oauth") throw signInFailure(`the ${alias} account's connection holds no GitHub OAuth credential`, `Run /connect and choose ${serviceOf(alias)} to sign in again.`)
-    const login = typeof credential.metadata?.["login"] === "string" ? credential.metadata["login"] : "label" in connection && typeof connection.label === "string" ? connection.label : undefined
-    if (login === undefined || !/^[A-Za-z0-9-]{1,39}$/.test(login)) throw signInFailure(`the ${alias} account's sign-in names no GitHub login`, `Run /connect and choose ${serviceOf(alias)} to sign in again.`)
+    if (typeof credential.access !== "string" || credential.access === "") {
+      throw signInFailure(`the ${alias} account's connection holds no GitHub token`, `Run /connect and choose ${serviceOf(alias)} to sign in again.`)
+    }
     const host = hostOf(options, alias)
-    return { token: credential.access, login, ...(host === undefined ? {} : { host }) }
+    const endpoints = endpointsFor(host)
+    // The current credential must prove its immutable numeric /user id and current login; metadata and labels are never
+    // trusted as identity.
+    const verified = await fetchVerifiedUser({
+      token: credential.access,
+      endpoints,
+      service: serviceOf(alias),
+      fetch: send,
+      ...(signal === undefined ? {} : { signal }),
+    })
+    // A non-secret account revision binds the exact connection, credential, host, issuer, numeric id and current login.
+    const held = typeof connection === "object" && connection !== null ? (connection as Record<string, unknown>) : {}
+    const connectionID = typeof held["id"] === "string" ? held["id"] : typeof held["credentialID"] === "string" ? held["credentialID"] : ""
+    const methodID = "methodID" in credential && typeof credential.methodID === "string" ? credential.methodID : ""
+    const issuer = new URL(endpoints.web).origin
+    const revision = [connectionID, methodID, verified.id, verified.login, host ?? "github.com", issuer].join("|")
+    return {
+      token: credential.access,
+      id: verified.id,
+      login: verified.login,
+      issuer,
+      revision,
+      ...(host === undefined ? {} : { host }),
+    }
   }
 
   return {
@@ -456,7 +528,7 @@ export async function registerGithubAccounts(ctx: Plugin.Context, request: Regis
     async state(alias) {
       try {
         const credential = await read(alias)
-        return { state: "ready", owner: ownerOf(credential.login, credential.host) }
+        return { state: "ready", owner: ownerOf(credential.id, credential.login, credential.host) }
       } catch (error) {
         if (error instanceof SourceError && error.code === "NEEDS_SIGN_IN") return { state: "needs_sign_in", reason: error.what }
         return { state: "error", reason: error instanceof Error ? error.message : String(error) }

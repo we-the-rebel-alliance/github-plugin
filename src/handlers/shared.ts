@@ -4,8 +4,9 @@ import { SourceError } from "@we-the-rebel-alliance/plugin-contract/events"
 import type { JsonSchema, Manifest } from "@we-the-rebel-alliance/plugin-contract/manifest"
 import type { UnguardedAgentsResult } from "@we-the-rebel-alliance/plugin-contract/access"
 import type { MethodCall } from "@we-the-rebel-alliance/plugin-contract/register"
-import type { AccountWiring } from "../accounts.ts"
+import type { Access, AccountWiring } from "../accounts.ts"
 import type { Provider, Credential } from "../provider/client.ts"
+import { allowedRepositories, inputRepositories } from "../repositories.ts"
 
 /** A method that takes no input. */
 export const EMPTY: JsonSchema = { type: "object", properties: {}, additionalProperties: false }
@@ -35,6 +36,10 @@ export interface HandlerRuntime {
   /** The account events of the contract's envelope: each status list records the sign-in changes. */
   readonly accountEvents: AccountTelemetry
   readonly provider: Provider
+  /** The repositories an account's configured ceiling allows, or undefined for all the sign-in can see. */
+  readonly repositories: (account: string) => readonly string[] | undefined
+  /** The effective access level for an account alias when known (profile override or top-level). */
+  readonly access?: (account: string) => Access
   /** The project folder a download writes inside. */
   readonly root: string
   /** The clock a page's `asOf` is stamped with; tests pass a fixed one. */
@@ -57,6 +62,33 @@ export function unguardedOf(call: MethodCall): Promise<UnguardedAgentsResult> {
 /** The service name a next step shows: GitHub, or GitHub Enterprise. */
 export function serviceOf(credential: Credential): string {
   return credential.host === undefined ? "GitHub" : "GitHub Enterprise"
+}
+
+/**
+ * The repositories a call may touch: the configured ceiling plus an input scope, each narrowing the call. Malformed
+ * scope input is INPUT_INVALID before any provider call.
+ */
+export function repositoriesForCall(runtime: HandlerRuntime, account: string, input: Readonly<Record<string, unknown>>): ReadonlySet<string> | undefined {
+  try {
+    inputRepositories(input)
+    return allowedRepositories(runtime.repositories(account), input)
+  } catch (error) {
+    if (error instanceof SourceError) throw error
+    refuseInput([error instanceof Error ? error.message : "scope is not valid"])
+  }
+}
+
+/** A deterministic fingerprint of the host-asserted grant binding and revision, for cursor fencing. */
+export function grantRevisionOf(principal: MethodCall["principal"]): string {
+  if (principal === undefined) return "none"
+  if (Array.isArray(principal.grants) && principal.grants.length > 0) {
+    return principal.grants
+      .map((grant) => `${grant.grantId}@${grant.grantRev}`)
+      .toSorted()
+      .join(",")
+  }
+  if (typeof principal.grantId === "string" && principal.grantId !== "") return `${principal.grantId}@${principal.grantRev ?? 0}`
+  return "none"
 }
 
 /**

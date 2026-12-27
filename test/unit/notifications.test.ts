@@ -119,7 +119,7 @@ test("the notifications provider reads one page, and an answer without a list is
 test("the notifications provider names GitHub Enterprise's own web host for a page", async () => {
   const fake = createFakeGitHub()
   const provider = createProvider({ deviceSignIn: true, fetch: fake.fetch })
-  const enterprise = { ...work, host: "github.example.com" }
+  const enterprise = { ...work, host: "github.example.com", issuer: "https://github.example.com" }
   const snapshot = await provider.notifications({ credential: enterprise, request: {}, web: "https://github.example.com", now: NOW })
   assert.equal(snapshot.data.items[1]?.url, "https://github.example.com/example/work/issues/7")
 })
@@ -195,7 +195,7 @@ test("a GitHub Enterprise subject's own /api/v3 path becomes the entry's page", 
         { status: 200, headers: { "content-type": "application/json" } },
       ),
   })
-  const enterprise = { ...work, host: "github.example.com" }
+  const enterprise = { ...work, host: "github.example.com", issuer: "https://github.example.com" }
   const snapshot = await provider.notifications({ credential: enterprise, request: {}, web: "https://github.example.com", now: NOW })
   assert.equal(snapshot.data.items[0]?.url, "https://github.example.com/example/work/pull/8")
 })

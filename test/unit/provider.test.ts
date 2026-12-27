@@ -31,7 +31,7 @@ test("a page lists the account's issues, pull request, commit and notification, 
   const { provider } = setup()
   const page = await provider.page({ credential: work, request: { alias: "work", login: work.login, request: request({ since: "2026-11-01T00:00:00.000Z" }), now: NOW, service: "GitHub" } })
   assert.equal(page.account, "work")
-  assert.deepEqual(page.owner, { id: "github:ana-work", label: "ana-work" })
+  assert.deepEqual(page.owner, { id: "github:4242001", label: "ana-work" })
   assert.deepEqual(page.events.map((event) => event.labels[0]), ["issue", "pr", "commit", "discussion"])
   assert.equal(page.more, false)
   assert.equal(page.trust, "untrusted")
@@ -163,6 +163,56 @@ test("a cursor issued for another GitHub login under the same alias is refused",
   )
 })
 
+test("the verified numeric id, exact host, issuer and revision are required and fence the cursor", async () => {
+  const { provider } = setup()
+  const base = { ...work, revision: undefined, issuer: undefined }
+  const first = await provider.page({
+    credential: base,
+    request: { alias: "work", login: work.login, request: request({ since: "2026-11-01T00:00:00.000Z" }), now: NOW, service: "GitHub" },
+  })
+  for (const credential of [
+    { ...base, id: "9999999" },
+    { ...base, host: "github.example.com", issuer: "https://github.example.com" },
+    { ...base, revision: "connection-b" },
+  ]) {
+    await assert.rejects(
+      () =>
+        provider.page({
+          credential,
+          request: { alias: "work", login: work.login, request: request({ cursor: first.cursor }), now: NOW, service: "GitHub" },
+        }),
+      (error: unknown) => error instanceof SourceError && error.code === "CURSOR_INVALID",
+      JSON.stringify({ id: credential.id, host: credential.host, revision: credential.revision }),
+    )
+  }
+  let calls = 0
+  const unverified = createProvider({
+    deviceSignIn: true,
+    fetch: async () => {
+      calls++
+      return new Response(JSON.stringify({ id: 123, login: "from-label" }), { status: 200, headers: { "content-type": "application/json" } })
+    },
+  })
+  const withoutId = { token: work.token, login: "from-label", issuer: work.issuer, revision: work.revision } as unknown as typeof work
+  await assert.rejects(
+    () => unverified.page({ credential: withoutId, request: { alias: "work", login: "from-label", request: request({ since: "2026-11-01T00:00:00.000Z" }), now: NOW, service: "GitHub" } }),
+    (error: unknown) => error instanceof SourceError && error.code === "NEEDS_SIGN_IN",
+  )
+  await assert.rejects(
+    () => unverified.probe({ credential: withoutId, request: { alias: "work", service: "GitHub" } }),
+    (error: unknown) => error instanceof SourceError && error.code === "NEEDS_SIGN_IN",
+  )
+  assert.equal(calls, 0)
+  const loginOnly = createProvider({
+    deviceSignIn: true,
+    fetch: async () => new Response(JSON.stringify({ login: "ana-work" }), { status: 200, headers: { "content-type": "application/json" } }),
+  })
+  await assert.rejects(
+    () => loginOnly.probe({ credential: work, request: { alias: "work", service: "GitHub" } }),
+    (error: unknown) => error instanceof SourceError && error.code === "UNAVAILABLE" && /numeric/.test(error.message),
+  )
+})
+
 test("a revoked token is NEEDS_SIGN_IN, for a page and for a probe", async () => {
   const { fake, provider } = setup()
   fake.revoke("ana-work")
@@ -171,23 +221,23 @@ test("a revoked token is NEEDS_SIGN_IN, for a page and for a probe", async () =>
     (error: unknown) => error instanceof SourceError && error.code === "NEEDS_SIGN_IN",
   )
   await assert.rejects(
-    () => provider.probe({ credential: work, request: { alias: "work", login: work.login, service: "GitHub" } }),
+    () => provider.probe({ credential: work, request: { alias: "work", service: "GitHub" } }),
     (error: unknown) => error instanceof SourceError && error.code === "NEEDS_SIGN_IN",
   )
 })
 
 test("a probe reads the owner, with one GET /user and no content", async () => {
   const { fake, provider } = setup()
-  const answer = await provider.probe({ credential: work, request: { alias: "work", login: work.login, service: "GitHub" } })
-  assert.deepEqual(answer, { source: "github", account: "work", owner: { id: "github:ana-work", label: "ana-work" }, trust: "untrusted" })
+  const answer = await provider.probe({ credential: work, request: { alias: "work", service: "GitHub" } })
+  assert.deepEqual(answer, { source: "github", account: "work", owner: { id: "github:4242001", label: "ana-work" }, trust: "untrusted" })
   assert.deepEqual(fake.calls, ["GET /user"])
 })
 
 test("an Enterprise credential names the owner with its host and reads the host's endpoints", async () => {
   const { fake, provider } = setup()
-  const enterprise = { token: work.token, login: work.login, host: "github.example.com" }
-  const answer = await provider.probe({ credential: enterprise, request: { alias: "work", login: work.login, host: "github.example.com", service: "GitHub Enterprise" } })
-  assert.deepEqual(answer.owner, { id: "github:ana-work@github.example.com", label: "ana-work (github.example.com)" })
+  const enterprise = { ...work, host: "github.example.com", issuer: "https://github.example.com" }
+  const answer = await provider.probe({ credential: enterprise, request: { alias: "work", host: "github.example.com", service: "GitHub Enterprise" } })
+  assert.deepEqual(answer.owner, { id: "github:4242001", label: "ana-work (github.example.com)" })
   assert.deepEqual(fake.calls, ["GET /user"])
 })
 
@@ -216,6 +266,101 @@ test("a paginated read joins the pages and says whether more remain", async () =
   assert.equal(answer.output.pagination?.pages, 2)
   assert.equal(answer.output.pagination?.items, 2)
   assert.equal(answer.output.pagination?.more, false)
+})
+
+test("the repository ceiling refuses off-scope redirects, pagination links, uploads and GraphQL before any provider call", async () => {
+  const root = await mkdtemp(join(tmpdir(), "github-scope-"))
+  try {
+    for (const input of [
+      { method: "GET", path: "/repos/example/work/issues", paginate: true },
+      { method: "GET", path: "/repos/example/work/issues" },
+    ] as const) {
+      let calls = 0
+      const provider = createProvider({
+        deviceSignIn: true,
+        fetch: async (url) => {
+          calls++
+          if (input.paginate) {
+            return new Response(JSON.stringify([{ id: 1 }]), {
+              status: 200,
+              headers: { "content-type": "application/json", link: "<https://api.github.com/repos/example/other/issues?page=2>; rel=\"next\"" },
+            })
+          }
+          return new Response(null, { status: 302, headers: { location: url.replace("/example/work/", "/example/other/") } })
+        },
+      })
+      await assert.rejects(
+        () => provider.api({ credential: work, input, repositories: ["example/work"], root: process.cwd() }),
+        (error: unknown) => error instanceof SourceError && error.code === "PERMISSION_DENIED",
+      )
+      assert.equal(calls, 1)
+    }
+    let uploadCalls = 0
+    const uploader = createProvider({
+      deviceSignIn: true,
+      fetch: async () => {
+        uploadCalls++
+        return new Response("{}", { status: 201, headers: { "content-type": "application/json" } })
+      },
+    })
+    await assert.rejects(
+      () =>
+        uploader.api({
+          credential: work,
+          input: { method: "POST", path: "/repos/example/other/issues", upload: { path: "missing.zip", contentType: "application/zip" } },
+          repositories: ["example/work"],
+          root,
+        }),
+      (error: unknown) => error instanceof SourceError && error.code === "PERMISSION_DENIED",
+    )
+    assert.equal(uploadCalls, 0, "the upload was refused before reading the file or calling the provider")
+    let graphqlCalls = 0
+    const graphql = createProvider({
+      deviceSignIn: true,
+      fetch: async () => {
+        graphqlCalls++
+        return new Response("{}", { status: 200, headers: { "content-type": "application/json" } })
+      },
+    })
+    await assert.rejects(
+      () => graphql.api({ credential: work, input: { graphql: { query: "query { viewer { login } }" } }, repositories: ["example/work"], root }),
+      (error: unknown) => error instanceof SourceError && error.code === "PERMISSION_DENIED",
+    )
+    let scopedCalls = 0
+    const scoped = createProvider({
+      deviceSignIn: true,
+      fetch: async () => {
+        scopedCalls++
+        return new Response("[]", { status: 200, headers: { "content-type": "application/json" } })
+      },
+    })
+    await assert.rejects(
+      () => scoped.api({ credential: work, input: { method: "GET", path: "/repos/example/work/issues", scope: { repositories: ["example/other"] } }, root }),
+      (error: unknown) => error instanceof SourceError && error.code === "PERMISSION_DENIED",
+    )
+    assert.equal(scopedCalls, 0)
+    let downloadCalls = 0
+    const download = createProvider({
+      deviceSignIn: true,
+      fetch: async () => {
+        downloadCalls++
+        return new Response(null, { status: 302, headers: { location: "https://objects.githubusercontent.com/release.bin" } })
+      },
+    })
+    await assert.rejects(
+      () =>
+        download.api({
+          credential: work,
+          input: { method: "GET", path: "/repos/example/work/releases/assets/1", download: { path: "release.bin" } },
+          repositories: ["example/work"],
+          root,
+        }),
+      (error: unknown) => error instanceof SourceError && error.code === "PERMISSION_DENIED",
+    )
+    assert.equal(downloadCalls, 1)
+  } finally {
+    await rm(root, { recursive: true, force: true })
+  }
 })
 
 test("a GraphQL query reads and a mutation changes", async () => {
@@ -444,4 +589,160 @@ test("the notifications provider reads one page, sorts newest first and cuts a f
   if (source === undefined) throw new Error("the manifest declares no github.notifications source")
   const accepted = acceptAnswer(source, "work", { account: "work", ...snapshot }, { pick: ["items[].id"] })
   assert.equal(accepted.ok, true, accepted.ok ? "" : accepted.failure.message)
+})
+
+test("an invalid or off-base next-page link fails explicitly instead of ending pagination", async () => {
+  for (const [link, code] of [
+    ["<https://evil.example/next>; rel=\"next\"", "PERMISSION_DENIED"],
+    ["<not a url>; rel=\"next\"", "UNAVAILABLE"],
+    ["<https://api.github.com/graphql>; rel=\"next\"", "UNAVAILABLE"],
+    ["<https://api.github.com/repos/example/work/%2e%2e/other/issues>; rel=\"next\"", "UNAVAILABLE"],
+  ] as const) {
+    const provider = createProvider({
+      deviceSignIn: true,
+      fetch: async () =>
+        new Response(JSON.stringify([{ id: 1 }]), {
+          status: 200,
+          headers: { "content-type": "application/json", link },
+        }),
+    })
+    await assert.rejects(
+      () => provider.api({ credential: work, input: { method: "GET", path: "/repos/example/work/issues", paginate: true }, root: process.cwd() }),
+      (error: unknown) => error instanceof SourceError && error.code === code,
+      link,
+    )
+  }
+  let page = 0
+  const provider = createProvider({
+    deviceSignIn: true,
+    fetch: async (url) => {
+      page++
+      if (page === 1) {
+        return new Response(JSON.stringify([{ id: 1 }]), {
+          status: 200,
+          headers: { "content-type": "application/json", link: `<${url}?page=2>; rel="next"` },
+        })
+      }
+      return new Response(JSON.stringify({ items: [{ id: 2 }] }), { status: 200, headers: { "content-type": "application/json" } })
+    },
+  })
+  await assert.rejects(
+    () => provider.api({ credential: work, input: { method: "GET", path: "/repos/example/work/issues", paginate: true }, root: process.cwd() }),
+    (error: unknown) => error instanceof SourceError && error.code === "UNAVAILABLE" && /different list shape/.test(error.message),
+  )
+})
+
+test("a write that fails ambiguously is uncertain and is sent once", async () => {
+  for (const input of [
+    { method: "POST", path: "/repos/example/work/issues", body: { title: "Lost response" } },
+    { graphql: { query: "mutation { addStar(input: {}) { clientMutationId } }" } },
+  ] as const) {
+    let calls = 0
+    const provider = createProvider({
+      deviceSignIn: true,
+      fetch: async () => {
+        calls++
+        throw new Error("connection reset after sending")
+      },
+    })
+    await assert.rejects(
+      () => provider.api({ credential: work, input, root: process.cwd() }),
+      (error: unknown) =>
+        error instanceof SourceError &&
+        error.code === "UNAVAILABLE" &&
+        /uncertain/i.test(error.message) &&
+        /will not retry|refuse to replay/i.test(error.message),
+      JSON.stringify(input),
+    )
+    assert.equal(calls, 1)
+  }
+})
+
+test("a cursor is bound to consent, grant and account revisions, and case is never lowered", async () => {
+  const { provider } = setup()
+  const first = await provider.page({
+    credential: work,
+    request: {
+      alias: "work",
+      login: work.login,
+      request: request({ since: "2026-11-01T00:00:00.000Z" }),
+      now: NOW,
+      service: "GitHub",
+      consent: "consent-A",
+      grant: "grant:1@1",
+      accountRevision: "account-a",
+    },
+  })
+  for (const change of [{ consent: "consent-B" }, { grant: "grant:1@2" }, { accountRevision: "account-b" }]) {
+    await assert.rejects(
+      () =>
+        provider.page({
+          credential: work,
+          request: {
+            alias: "work",
+            login: work.login,
+            request: request({ cursor: first.cursor }),
+            now: NOW,
+            service: "GitHub",
+            consent: "consent-A",
+            grant: "grant:1@1",
+            accountRevision: "account-a",
+            ...change,
+          },
+        }),
+      (error: unknown) => error instanceof SourceError && error.code === "CURSOR_INVALID",
+      JSON.stringify(change),
+    )
+  }
+  const caseSensitive = { ...work, login: "Ana-Work" }
+  const page = await provider.page({
+    credential: caseSensitive,
+    request: { alias: "work", login: "Ana-Work", request: request({ since: "2026-11-01T00:00:00.000Z" }), now: NOW, service: "GitHub" },
+  })
+  assert.deepEqual(page.owner, { id: "github:4242001", label: "Ana-Work" })
+  await assert.rejects(
+    () =>
+      provider.page({
+        credential: { ...work, login: "ana-work" },
+        request: { alias: "work", login: "ana-work", request: request({ cursor: page.cursor }), now: NOW, service: "GitHub" },
+      }),
+    (error: unknown) => error instanceof SourceError && error.code === "CURSOR_INVALID",
+  )
+  const emailProvider = createProvider({
+    deviceSignIn: true,
+    fetch: async (url) => {
+      if (url.includes("/search/commits")) {
+        return new Response(
+          JSON.stringify({
+            total_count: 1,
+            incomplete_results: false,
+            items: [
+              {
+                sha: "abcdef123456",
+                html_url: "https://github.com/example/work/commit/abcdef123456",
+                repository: { full_name: "example/work" },
+                commit: {
+                  message: "Case kept",
+                  author: { name: "Ana", email: "Ana.Work@Example.Test", date: "2026-11-22T09:00:00Z" },
+                  committer: { date: "2026-11-22T09:00:00Z" },
+                },
+                author: null,
+              },
+            ],
+          }),
+          { status: 200, headers: { "content-type": "application/json" } },
+        )
+      }
+      return new Response(JSON.stringify({ total_count: 0, incomplete_results: false, items: [] }), {
+        status: 200,
+        headers: { "content-type": "application/json" },
+      })
+    },
+  })
+  const withEmail = await emailProvider.page({
+    credential: work,
+    request: { alias: "work", login: work.login, request: request({ since: "2026-11-01T00:00:00.000Z" }), now: NOW, service: "GitHub" },
+  })
+  const commit = withEmail.events.find((event) => event.external_id.startsWith("example/work@abcdef"))
+  assert.equal(commit?.actors[0]?.id, "mailto:Ana.Work@Example.Test")
 })

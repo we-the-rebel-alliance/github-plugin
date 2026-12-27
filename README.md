@@ -43,32 +43,37 @@ GitHub from OpenCode, and for teams whose agents read and change their repositor
 ## What it does
 
 - Reads and searches repositories, code, issues, pull requests, discussions, gists, releases, Actions runs and security
-  alerts through GitHub's own MCP tools.
-- Calls GitHub's REST and GraphQL API for what the MCP tools lack: releases and assets, rulesets, branch protection,
-  Actions variables, and any GraphQL document.
-- Works in several GitHub accounts at once, one alias per account, each with its own MCP server, credential and tool
-  names.
+  alerts through GitHub's own MCP read tools.
+- Reads GitHub's REST and GraphQL API for what the MCP tools lack: release assets and uploads, branch protection,
+  auto-merge state, Actions variables and artifacts, and GraphQL queries. Direct `api` writes are refused; every write
+  goes through a reviewed plan.
+- Works in several GitHub accounts at once, one alias per account, each with its own credential and tool names.
 - Follows the issues, pull requests, commits and notifications you are involved in as a cursor-based feed an automation
-  can read.
+  can read. The cursor is bound to the account, sign-in, manifest consent, grant revision and account revision.
 - Lists one repository's issues and pull requests as a `table` snapshot, so a dashboard reads structured rows instead of
   polling the vendor's tool answers.
 - Signs in through GitHub device flow or a fine-grained personal access token, and reads an Enterprise Server through
   `api`.
-- Keeps reads and changes apart: reads run at every access level, changes ask or are off, and `api` asks on every call.
+- Keeps reads and changes apart: reads run at every access level; `api` and every action commit ask for explicit
+  confirmation, or are denied under `read-only`. Pass-through MCP tools work by class: send, delete, admin and export
+  calls ask every time, the quota-spending Actions and Copilot tools ask every time through the per-call classifier, and
+  ordinary writes follow the person's rules. The hosted server is registered read-only only when `access` is
+  `read-only`. A `repositories` ceiling applies to `api`, typed actions and snapshots, and removes pass-through MCP
+  tools for that alias.
 
 ## Contract
 
 - **For:** GitHub's repositories, code, issues, pull requests, Actions and security alerts in OpenCode, for people who work in GitHub from OpenCode and for teams whose agents read and change their repositories.
 - **Not for:** the plugin contract and its conformance kit, which `plugin-contract` holds; another service's tools, which that service's own `<name>-plugin` holds; or the OpenCode host and its credentials, which OpenCode owns.
-- **Publishes:** a GitHub release for each tag `vX.Y.Z` from `v0.0.0`, not an npm package: the packed plugin tarball at X.Y.Z with its `capabilities` manifest version 1, its plugin-contract v0 conformance report `conformance.json`, and `SHA256SUMS` with their SHA-256 digests.
-- **Consumes:** `plugin-contract` `v0.0.0-beta` at commit `06404083bb6a9f201e05c95410afefcbee0ca570`, and OpenCode's `@opencode/plugin` 2.6.4 at its `sha512` digest, both pinned in `package-lock.json`; GitHub's hosted MCP server, its REST API version `2022-11-28` and its GraphQL API.
+- **Publishes:** a GitHub prerelease for each beta tag `vX.Y.Z-beta` from `v0.0.0-beta`, not an npm package: the packed plugin tarball at X.Y.Z-beta or X.Y.Z as named with its `capabilities` manifest version 2, its plugin-contract v0 conformance report `conformance.json`, and `SHA256SUMS` with their SHA-256 digests.
+- **Consumes:** `@we-the-rebel-alliance/plugin-contract` `v0.0.0-beta.1`, at commit `db6f0b6c3d407022e0ec8527df9063589a33fc10`, and OpenCode's `@opencode/plugin` 2.6.7 at its `sha512` digest; GitHub's hosted MCP server, its REST API version `2022-11-28` and its GraphQL API.
 - **Run by:** the OpenCode hosts that install it, a person's OpenCode and a product host that pins a release tag. `deploy` does not run it.
 
 ### Connection display
 
 Hosts can load `./package.json` and `./presentation.v1.json` from the installed package without starting the plugin.
 Use `./icon.svg`, `./icon-128.png` or `./icon-256.png` for the plugin. Supply your own product name, logo and theme through
-[the presentation API](https://github.com/we-the-rebel-alliance/plugin-contract/blob/v0.0.0-beta/docs/reference/presentation.md).
+[the presentation API](https://github.com/we-the-rebel-alliance/plugin-contract/blob/v0.0.0-beta.1/docs/reference/presentation.md).
 The host chooses an available account method and verifies the selected account after approval.
 Show only the scopes the current connection requests, then the scopes the provider actually grants.
 
@@ -76,35 +81,43 @@ Show only the scopes the current connection requests, then the scopes the provid
 
 - **One account, one server.** Each github.com alias gets its own GitHub MCP server, named `github` or `github-<alias>`.
 - **Two accounts, no leaks.** One alias's token, cursor and tool rules never reach another alias's tools.
-- **The vendor's tools, passed through.** GitHub's 98 MCP tools keep GitHub's own names and updates; the plugin
-  classifies them for the access rules and does not proxy them.
-- **`api` for the rest.** One REST or GraphQL call covers what the MCP tools lack, with pagination, downloads and
-  release-asset uploads.
+- **The vendor's tools, passed through.** GitHub's hosted MCP server carries the 98 declared tools, and each keeps its
+  class for the access rules. Send, delete, admin and export calls ask every time; the quota-spending
+  `actions_run_trigger` and Copilot tools ask every time through the per-call classifier; ordinary writes follow the
+  person's rules, and `read-only` denies every non-read call and registers the server read-only.
+- **`api` reads, plan then commit for writes.** One REST or GraphQL read covers what the MCP tools lack, with
+  pagination and downloads. A write uses `plan_api` then `commit_api`, which revalidates the reviewed input and its
+  classification before dispatch.
 - **An activity feed with a cursor.** `events_list` merges issues, pull requests, commits and notifications, oldest
-  first, per account.
+  first, per account, with the cursor fenced by consent, grant and account revisions.
 - **An issues snapshot for dashboards.** `issues` lists a repository's issues and pull requests as one `table` with
   one level of structured data, read through the `github.issues` source, and `github.pulls` binds the same table to pull
   requests alone.
 - **An inbox snapshot for dashboards.** `notifications` reads the newest GitHub notifications as one `inbox`, read
   through the `github.notifications` source, with unread threads marked.
-- **Ten actions, plan then commit.** Each write previews what it changes and who it reaches, then commits under a
-  host-signed grant: `api` for any call, and typed actions for a comment, an issue, a review, a merge, a pull request,
-  a label or a notification.
+- **Ten actions, plan then commit.** Each write has a title, a description, combined `effects` and an explicit
+  `reversible: false`; it previews what it changes and who it reaches, then commits: on stock OpenCode commits ask
+  through `ctx.permission.assert` and run through the plugin-local single-use journal, while a host-signed grant when
+  supplied must verify. The actions cover `api` for any reviewed REST or GraphQL write, and typed actions for a comment,
+  an issue, a review, a merge, a pull request, a label or a notification. An ambiguous commit failure stays uncertain
+  and is never retried automatically.
 - **Untrusted by default.** Every page, snapshot, probe and action answer carries `trust: "untrusted"`, and GitHub's
   text never becomes an instruction or a status line.
-- **Nothing stored.** OpenCode holds the credentials; the plugin writes no token to disk and logs none.
-- **A tested host.** The plugin runs on OpenCode 2.6.4, and a release outside `>=2.5.1 <2.7.0` is refused with
-  `HOST_UNTESTED`.
+- **Plans and grant receipts only.** OpenCode holds the credentials; the plugin writes no token to disk and logs
+  none. Previewed plans and their results are kept locally in `opencode/plugin-data/github/execution.sqlite`, and
+  single-use `grant:jti:` receipts live in OpenCode's storage.
+- **A supported beta host.** OpenCode 2.6.7 is the supported beta target with `tested` empty pending release
+  qualification; other versions start and report that version as untested, refusing only when a required API is missing.
 
 ## 30-second start
 
-OpenCode `>=2.5.1 <2.7.0`, and a GitHub account.
+OpenCode `2.6.7` as the supported beta target, and a GitHub account.
 
 ```sh
-opencode plugin add github:we-the-rebel-alliance/github-plugin#v0.0.11
+opencode plugin add github:we-the-rebel-alliance/github-plugin#v0.0.0-beta
 ```
 
-The release is `v0.0.11`; a later release pins its own tag. Start a new session, run `/connect`, choose GitHub, and
+`v0.0.0-beta` is a beta release for OpenCode 2.6.7. Start a new session, run `/connect`, choose GitHub, and
 ask the agent to call the plugin's `status` tool. It reports each alias, its state and one next step.
 [Quick start](docs/getting-started/quickstart.md) reads a repository and a page of activity.
 
@@ -139,9 +152,9 @@ python3 -m venv .cache/docs-venv
 ## Release
 
 A release is prepared in one pull request, `chore(release): prepare vX.Y.Z`, with the version and the changelog section.
-Once it is merged and CI passed, the owner pushes the tag. The Release workflow checks the tag, runs the gate and
+An annotated tag `v<version>` on a green commit of `master` starts the Release workflow. It checks the tag, runs the gate and
 publishes a GitHub release with the packed tarball, the conformance report and `SHA256SUMS`. A host installs it as
-`github:we-the-rebel-alliance/github-plugin#v<version>`. The steps are in [Release](docs/development/release.md).
+`github:we-the-rebel-alliance/github-plugin#v0.0.0-beta`. The steps are in [Release](docs/development/release.md).
 
 ## Licence
 
@@ -156,7 +169,7 @@ The plugin's contract surface, generated from `package.json`.
 
 | Method | Class | Accounts | Operations |
 |---|---|---|---|
-| `api` | admin | optional | `rest.read`, `rest.write`, `graphql.query`, `graphql.mutation`, `download`, `upload` |
+| `api` | admin | optional | `rest.read`, `graphql.query`, `download` |
 | `events_list` | read | optional | `search.issues`, `search.commits`, `notifications.list` |
 | `issues` | read | optional | `issues.list`, `pull_requests.list` |
 | `notifications` | read | optional | `notifications.list` |
@@ -264,7 +277,7 @@ The plugin's contract surface, generated from `package.json`.
 | `mcp:update_pull_request` | write | optional | `update_pull_request` |
 | `mcp:update_pull_request_branch` | write | optional | `update_pull_request_branch` |
 | `plan_api` | read | optional | `actions.plan` |
-| `commit_api` | admin | none | `actions.commit` |
+| `commit_api` | admin | none | `rest.write`, `graphql.mutation`, `upload` |
 | `plan_comment` | read | optional | `actions.plan` |
 | `commit_comment` | send | none | `actions.commit` |
 | `plan_issue_create` | read | optional | `actions.plan` |
@@ -284,26 +297,26 @@ The plugin's contract surface, generated from `package.json`.
 
 ### Sources
 
-| Source | Kind | Reads or output | Method | Cost |
-|---|---|---|---|---|
-| `github.activity` | events | `event` | `events_list` | free |
-| `github.issues` | snapshot | `table` | `issues` | free |
-| `github.pulls` | snapshot | `table` | `issues` | free |
-| `github.notifications` | snapshot | `inbox` | `notifications` | free |
+| Source | Kind | Reads or output | Method | Category | Private | Operations | Cost |
+|---|---|---|---|---|---|---|---|
+| `github.activity` | events | `event` | `events_list` | code | true | `search.issues`, `search.commits`, `notifications.list` | free |
+| `github.issues` | snapshot | `table` | `issues` | code | true | `issues.list`, `pull_requests.list` | free |
+| `github.pulls` | snapshot | `table` | `issues` | code | true | `issues.list`, `pull_requests.list` | free |
+| `github.notifications` | snapshot | `inbox` | `notifications` | code | true | `notifications.list` | free |
 
 ### Actions
 
-| Action | Effect | Preview | Commit |
+| Action | Effects | Preview | Commit |
 |---|---|---|---|
-| `github.api` | irreversible | `plan_api` | `commit_api` |
+| `github.api` | notify, irreversible | `plan_api` | `commit_api` |
 | `github.revoke` | local | `plan_revoke` | `commit_revoke` |
 | `github.comment` | notify | `plan_comment` | `commit_comment` |
 | `github.issue-create` | notify | `plan_issue_create` | `commit_issue_create` |
 | `github.issue-update` | notify | `plan_issue_update` | `commit_issue_update` |
 | `github.pr-review` | notify | `plan_pr_review` | `commit_pr_review` |
-| `github.pr-merge` | irreversible | `plan_pr_merge` | `commit_pr_merge` |
+| `github.pr-merge` | notify, irreversible | `plan_pr_merge` | `commit_pr_merge` |
 | `github.pr-create` | notify | `plan_pr_create` | `commit_pr_create` |
-| `github.label-add` | local | `plan_label_add` | `commit_label_add` |
+| `github.label-add` | notify | `plan_label_add` | `commit_label_add` |
 | `github.notification-read` | local | `plan_notification_read` | `commit_notification_read` |
 
 ### Bus events

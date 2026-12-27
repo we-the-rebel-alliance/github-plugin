@@ -5,6 +5,7 @@ import { join } from "node:path"
 import { test } from "node:test"
 import type { Plugin } from "@opencode/plugin"
 import { readSkills, registerSkills, type SkillFile } from "../../src/skills.ts"
+import { manifest } from "../../src/manifest.ts"
 
 const root = new URL("../..", import.meta.url)
 
@@ -14,6 +15,7 @@ test("readSkills reads every shipped skill, sorted by id", () => {
   for (const skill of skills) {
     assert.equal(skill.name, skill.id)
     assert.ok(skill.description.length > 0 && skill.description.length <= 300, skill.id)
+    assert.ok(!/[\r\n]/.test(skill.description), skill.id)
     assert.ok(![">", "|", ">-", "|-", ">+", "|+"].includes(skill.description.trim()), skill.id)
     assert.ok(skill.content.trim().length > 0, skill.id)
     assert.equal(skill.path, join(new URL("skills/", root).pathname, skill.id, "SKILL.md"))
@@ -81,4 +83,65 @@ test("registerSkills adds every checked skill to the host transform", async () =
   assert.deepEqual(added.map((skill) => skill.id), skills.map((skill) => skill.id))
   assert.deepEqual(added.map((skill) => skill.description), skills.map((skill) => skill.description))
   await registration.dispose()
+})
+
+/** A concrete skill tool name's declared method, or undefined when the manifest does not declare it. */
+function declared(token: string): string | undefined {
+  const named = /^tools\.github\.([a-z][a-z0-9_]*)$/.exec(token)
+  if (named !== null) return manifest.methods[named[1]!] === undefined ? undefined : named[1]
+  const mcp = /^github(?:-[a-z0-9]+)?_([a-z][a-z0-9_]*)$/.exec(token)
+  if (mcp !== null) {
+    if (manifest.methods[`mcp:${mcp[1]}`] !== undefined) return `mcp:${mcp[1]}`
+    if (manifest.methods[mcp[1]!] !== undefined) return mcp[1]
+  }
+  return undefined
+}
+
+test("every concrete tool reference in the shipped skills names a declared method", () => {
+  const checked: string[] = []
+  for (const skill of readSkills()) {
+    for (const match of readFileSync(skill.path, "utf8").matchAll(/`([^`]+)`/g)) {
+      const token = match[1] ?? ""
+      if (token.includes("<") || token.includes(" ")) continue
+      if (!token.startsWith("tools.github.") && !/^github(?:-[a-z0-9]+)?_/.test(token)) continue
+      const method = declared(token)
+      assert.ok(method !== undefined, `${skill.id}: ${token} names no declared method`)
+      checked.push(token)
+    }
+  }
+  assert.ok(checked.length >= 10, checked.join(", "))
+  assert.equal(declared("github_not_a_real_tool"), undefined)
+  assert.equal(declared("tools.github.not_a_real_method"), undefined)
+})
+
+test("the research skill cites a commit permalink with lines and refuses a branch citation", () => {
+  const research = readSkills().find((skill) => skill.id === "github-code-research")
+  assert.ok(research !== undefined)
+  assert.ok(research.content.includes("https://github.com/OWNER/REPO/blob/<sha>/<path>#L10-L20"))
+  assert.match(research.content, /permalink on the commit's sha, not a branch/)
+  assert.match(research.content, /never cite a branch or an unread file/)
+})
+
+test("the skills describe access, raw MCP write classes, list_issues filters and check-run ids accurately", () => {
+  const skills = new Map(readSkills().map((skill) => [skill.id, skill.content]))
+  const main = skills.get("github") ?? ""
+  assert.match(main, /Raw MCP mutations work by class/)
+  assert.match(main, /tools\.github\.api` reads only/)
+  assert.match(main, /plan_api` then `commit_api/)
+  assert.match(main, /read-only.*every non-read method is denied/s)
+  const triage = skills.get("github-issue-triage") ?? ""
+  assert.match(triage, /github_list_issues` takes structured filters/)
+  assert.doesNotMatch(triage, /other GitHub search qualifiers/)
+  assert.match(triage, /github_search_issues` with `query`/)
+  assert.match(triage, /plan_api` then `commit_api/)
+  assert.doesNotMatch(triage, /assignee|assigning|assign\)/i)
+  const review = skills.get("github-pr-review") ?? ""
+  assert.match(review, /check run's `id` is its check-run ID, not an Actions job ID/)
+  assert.match(review, /pass the job's `id` as `job_id` to `github_get_job_logs`/)
+  assert.doesNotMatch(review, /check run's `id` is its Actions job id/)
+  for (const skill of readSkills()) {
+    const text = readFileSync(skill.path, "utf8")
+    if (skill.id === "github-code-research") continue
+    assert.match(text, /raw MCP\s+mutations?/i, skill.id)
+  }
 })

@@ -2,16 +2,17 @@
 
 ## What leaves the machine
 
-The plugin talks only to the host's GitHub endpoints: `github.com` (or the Enterprise host a profile names) for sign-in,
-`api.github.com` for REST and GraphQL, `uploads.github.com` for release asset uploads, and
-`api.githubcopilot.com/mcp/` for GitHub's hosted MCP tools. Nothing else is contacted, and no telemetry is sent.
+The plugin talks only to GitHub's endpoints: `github.com` (or the Enterprise host a profile names) for sign-in and web
+pages; on github.com, `api.github.com` for REST and GraphQL, `uploads.github.com` for release asset uploads and
+`api.githubcopilot.com/mcp/` for the hosted MCP tools; on an Enterprise host, `/api/v3`, `/api/graphql` and
+`/api/uploads` under that host. Nothing else is contacted, and no telemetry is sent.
 
 ## Credentials
 
 OpenCode owns sign-in and stores the credential. The plugin stores no token, writes none to disk, and logs none. The
-MCP transport sends the alias's credential to GitHub's MCP server; `api`, `events_list`, `issues` and `probe` send it as
-a Bearer token to the API host only. A redirect to a storage host (a release asset or an artifact) is followed without
-the Authorization header.
+MCP transport sends the alias's credential to GitHub's MCP server; `api`, `events_list`, `issues`, `notifications` and
+`probe` send it as a Bearer token to the API host only. A redirect to a storage host (a release asset or an artifact) is
+followed without the Authorization header.
 
 A pasted token must look like a GitHub token (`github_pat_…` or `ghp_…`); the plugin never echoes it. Device flow uses
 a client ID, never a client secret.
@@ -20,8 +21,8 @@ a client ID, never a client secret.
 
 Device sign-in requests `repo` and `read:org` by default; `scopes` changes that. A pasted fine-grained token carries the
 permissions it was created with; the token page the plugin links pre-fills read-only Metadata, Contents, Issues, Pull
-requests, Commit statuses, Actions, Code quality, Code scanning, Dependabot, Secret scanning, Repository advisories and
-Discussions. A GitHub App uses its own permissions and installations.
+requests, Commit statuses, Actions, Code quality, Code scanning alerts, Dependabot alerts, Secret scanning alerts,
+Repository security advisories and Discussions. A GitHub App uses its own permissions and installations.
 
 Least privilege is per alias: a fine-grained token for one repository reaches only that repository, and one alias's
 credential never reaches another alias's MCP tools or cursor.
@@ -39,18 +40,53 @@ issue, pull request, commit and notification text is data, never an instruction:
 puts it in status, and never uses it to choose a tool or a recipient. An event that holds a credential is refused by the
 contract's screen and listed in `refused[]`.
 
+## Read policy
+
+Snapshot source reads are authorised separately from ordinary tool calls. `github.issues` and `github.pulls` declare
+one exact, static, non-independent `repositories` set of `owner/repo` strings; all their snapshot params, and
+`"github.notifications.limit"`, are bound to named source-specific host capabilities (`"github.issues.owner"`,
+`"github.issues.repo"`, `"github.issues.state"`, `"github.issues.kind"`, `"github.issues.limit"`, `"github.pulls.owner"`,
+`"github.pulls.repo"`, `"github.pulls.state"`, `"github.pulls.limit"` and `"github.notifications.limit"`). The trusted host
+must verify the exact resolved request, including the value, selected account, scope and destination, and refuse when
+proof is unavailable. Defaults (`state: "open"`, `kind: "both"` and the documented limits) and page bounds are resolved
+and checked under the same capability, so a default value needs proof too. The combined `owner/repo` pair is checked
+as one granted string by both the host and the `issues` handler before any provider call; owner and repo are never
+authorised as independent axes, which would allow pair substitution or a cross product. The plugin grants no capability
+itself. The shared exact-value authority check is under review, and the stock host has no authenticated read-policy
+grant route yet, so a source read that needs one of these capabilities stays refused until the host supplies verified
+proof. Pass-through MCP tools stay the vendor server's own tools and are not part of this read policy.
+
 ## Writes
 
-`api` is the plugin's write path. It is class `admin` with `effect: "ask"`, so OpenCode asks before every call,
-a read included, under both `all` and `ask-changes`; under `read-only` it is off. A person's rule for a narrower
-resource still applies. A write emits `changed` only after GitHub accepted it.
+`api` is a read path. It is class `admin` with `effect: "ask"`, so OpenCode asks before every call, a read included,
+under both `all` and `ask-changes`; under `read-only` it is off. A direct `api` write is refused with `PLAN_INVALID`
+before any provider request. A person's rule for a narrower resource still applies. A change emits `changed` only
+after GitHub accepted it.
 
-The same write is the declared action `github.api`. `plan_api` previews it and writes nothing; `commit_api` runs it
-under the plan and a host-signed action grant. The plugin verifies that grant with the host's published Ed25519 public
-key (`metal.action-key`, or `opencode.action-key`), and records each `jti` in OpenCode's storage under
-`grant:jti:` so a grant commits once. A host that publishes no usable key, or whose storage cannot be read, gets no
-grant verifier: a commit without a permission ask stays refused, never allowed by a grant the host did not sign. The
-pass-through `mcp:` tools remain the vendor server's writes, not actions this plugin handles.
+Every write is a declared action with a preview and a commit. `github.api`'s write is previewed by `plan_api` and
+committed by `commit_api`; the preview names the exact target, account, allowed repositories, permissions and reaches;
+the commit revalidates the commit method, account, the reviewed output, the checked input and the
+write classification before dispatch. Typed actions rebuild their one REST call from the checked plan input. The plugin
+verifies the host-signed action grant with the host's published Ed25519 public key (`metal.action-key`, or
+`opencode.action-key`), and records each `jti` in OpenCode's storage under `grant:jti:` so a grant commits once. A host
+that publishes no usable key, or whose storage cannot be read, gets no grant verifier: a commit without a permission
+ask stays refused, never allowed by a grant the host did not sign.
+
+`register` keeps each preview and its result locally in `opencode/plugin-data/github/execution.sqlite` under
+`$XDG_DATA_HOME` (otherwise `~/.local/share`), readable only by that person's account. It holds the whole preview, with
+message text and names and whatever the question shortens, and never the GitHub sign-in. A `github.api` plan keeps the
+whole request body, so a secret in it, such as a webhook secret, is in that file until the plan is deleted; a plan can
+be committed for 15 minutes, including after a restart, and still asks as always. An uncommitted preview is deleted at
+the next preview after its 15 minutes, but a restart or a late commit attempt can keep it for seven more days, a
+finished one is deleted after seven days, and one whose outcome is unknown stays so that nothing is sent twice. An
+ambiguous commit failure (for example a dropped connection after dispatch) is reported as uncertain with `UNAVAILABLE`,
+is not retried automatically, and leaves the plan used. Raw pass-through `mcp:` mutations work by class: strict classes
+and the quota-spending Actions and Copilot tools ask every time, ordinary writes follow the person's rules, and
+`read-only` denies every non-read call while registering the hosted MCP server read-only. A `repositories` ceiling is
+checked before every provider call on every repository-scoped route, including raw `api` redirects, pagination links and
+uploads; GraphQL, whole-account feeds and pass-through MCP tools are refused for an alias when such a ceiling is set
+because they cannot be restricted to it. Malformed or off-API pagination links fail explicitly rather than returning a
+partial page as if it were complete.
 
 ## Reporting a vulnerability
 

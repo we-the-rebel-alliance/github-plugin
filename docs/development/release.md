@@ -1,6 +1,6 @@
 # Release
 
-Releases are tags, not npm packages. A consumer pins the tag: `github:we-the-rebel-alliance/github-plugin#vX.Y.Z`.
+Releases are tags, not npm packages. A consumer pins the tag: `github:we-the-rebel-alliance/github-plugin#v0.0.0-beta`.
 
 ## Prepare
 
@@ -14,12 +14,10 @@ Merge it only once CI is green.
 
 ## Cut
 
-Only the owner decides a release. An agent never pushes a tag.
-
-Once the release pull request is merged and `master`'s CI passed, push the tag on that commit:
+Once the release pull request is merged and `master`'s CI passed, push an annotated tag on that commit:
 
 ```sh
-git tag vX.Y.Z
+git tag -a vX.Y.Z -m "vX.Y.Z"
 git push origin vX.Y.Z
 ```
 
@@ -38,7 +36,7 @@ the Release. A tag that names another version, or is not on `master`, fails befo
 ## Install a release
 
 ```sh
-opencode plugin add github:we-the-rebel-alliance/github-plugin#vX.Y.Z
+opencode plugin add github:we-the-rebel-alliance/github-plugin#v0.0.0-beta
 ```
 
 A Git install does not update by itself: remove the exact tag you installed and add the next one.

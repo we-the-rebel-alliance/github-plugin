@@ -7,7 +7,7 @@ Every method, source, action and bus event the manifest declares.
 
 | Method | Class | Accounts | Operations |
 |---|---|---|---|
-| `api` | admin | optional | `rest.read`, `rest.write`, `graphql.query`, `graphql.mutation`, `download`, `upload` |
+| `api` | admin | optional | `rest.read`, `graphql.query`, `download` |
 | `events_list` | read | optional | `search.issues`, `search.commits`, `notifications.list` |
 | `issues` | read | optional | `issues.list`, `pull_requests.list` |
 | `notifications` | read | optional | `notifications.list` |
@@ -115,7 +115,7 @@ Every method, source, action and bus event the manifest declares.
 | `mcp:update_pull_request` | write | optional | `update_pull_request` |
 | `mcp:update_pull_request_branch` | write | optional | `update_pull_request_branch` |
 | `plan_api` | read | optional | `actions.plan` |
-| `commit_api` | admin | none | `actions.commit` |
+| `commit_api` | admin | none | `rest.write`, `graphql.mutation`, `upload` |
 | `plan_comment` | read | optional | `actions.plan` |
 | `commit_comment` | send | none | `actions.commit` |
 | `plan_issue_create` | read | optional | `actions.plan` |
@@ -135,26 +135,26 @@ Every method, source, action and bus event the manifest declares.
 
 ### Sources
 
-| Source | Kind | Reads or output | Method | Cost |
-|---|---|---|---|---|
-| `github.activity` | events | `event` | `events_list` | free |
-| `github.issues` | snapshot | `table` | `issues` | free |
-| `github.pulls` | snapshot | `table` | `issues` | free |
-| `github.notifications` | snapshot | `inbox` | `notifications` | free |
+| Source | Kind | Reads or output | Method | Category | Private | Operations | Cost |
+|---|---|---|---|---|---|---|---|
+| `github.activity` | events | `event` | `events_list` | code | true | `search.issues`, `search.commits`, `notifications.list` | free |
+| `github.issues` | snapshot | `table` | `issues` | code | true | `issues.list`, `pull_requests.list` | free |
+| `github.pulls` | snapshot | `table` | `issues` | code | true | `issues.list`, `pull_requests.list` | free |
+| `github.notifications` | snapshot | `inbox` | `notifications` | code | true | `notifications.list` | free |
 
 ### Actions
 
-| Action | Effect | Preview | Commit |
+| Action | Effects | Preview | Commit |
 |---|---|---|---|
-| `github.api` | irreversible | `plan_api` | `commit_api` |
+| `github.api` | notify, irreversible | `plan_api` | `commit_api` |
 | `github.revoke` | local | `plan_revoke` | `commit_revoke` |
 | `github.comment` | notify | `plan_comment` | `commit_comment` |
 | `github.issue-create` | notify | `plan_issue_create` | `commit_issue_create` |
 | `github.issue-update` | notify | `plan_issue_update` | `commit_issue_update` |
 | `github.pr-review` | notify | `plan_pr_review` | `commit_pr_review` |
-| `github.pr-merge` | irreversible | `plan_pr_merge` | `commit_pr_merge` |
+| `github.pr-merge` | notify, irreversible | `plan_pr_merge` | `commit_pr_merge` |
 | `github.pr-create` | notify | `plan_pr_create` | `commit_pr_create` |
-| `github.label-add` | local | `plan_label_add` | `commit_label_add` |
+| `github.label-add` | notify | `plan_label_add` | `commit_label_add` |
 | `github.notification-read` | local | `plan_notification_read` | `commit_notification_read` |
 
 ### Bus events
@@ -167,11 +167,14 @@ Every method, source, action and bus event the manifest declares.
 `status` takes no account and reads no GitHub content. It reports the plugin's version, the OpenCode range, every alias
 with its state and owner, the agents whose rules miss the generated ones, and one next step.
 
-`probe` reads the signed-in owner for one alias, with one `GET /user` to confirm the token. It reads no content.
+`probe` reads the signed-in owner for one alias, with one `GET /user` to confirm the token and the immutable numeric
+user id. It reads no content.
 
 `events_list` is the activity source's read: issue and pull request changes the user is involved in, commits they
 authored, and notifications the sign-in may read, merged oldest first with a cursor. The cursor is bound to the plugin,
-source, alias and sign-in, so another alias's cursor is `CURSOR_INVALID`.
+source, alias, verified numeric user id, current login, exact host, issuer, manifest consent, host-asserted grant
+revision and account revision, so a changed one is `CURSOR_INVALID`. An alias with a `repositories` ceiling refuses
+this whole-account feed because it cannot be restricted to the ceiling.
 
 `issues` lists one repository's issues and pull requests, newest update first, as a `table` snapshot: each row carries
 `kind`, `number`, `title`, `state`, `labels`, `closed_at`, `updated_at` and `url`, plus `author`, `assignees`, `comments`,
@@ -187,13 +190,20 @@ is an `https` address of at most 2048 characters, or it is left out: a page is n
 not a datetime with an offset, or that carries what looks like a secret in its id, title, repository or page, becomes no
 item at all. `unread` counts the inbox only when the read saw all of it and every thread in it became an item, and is null
 otherwise, so a dropped thread never shortens the count. The answer is the snapshot envelope
-`{ account, data, asOf, trust }` with the contract's `inbox` output in `data`.
+`{ account, data, asOf, trust }` with the contract's `inbox` output in `data`. An alias with a `repositories` ceiling
+refuses the whole-account inbox.
 
-`api` is GitHub's REST and GraphQL API. It reads with GET and HEAD and the two Markdown renders, and every other request
-changes GitHub. A successful change emits `changed`; a read does not. The method declares its whole reach as operations
-(`rest.read`, `rest.write`, `graphql.query`, `graphql.mutation`, `download`, `upload`), and the permission gate asserts
-them together: a rule for `github.api` covers all of them, and a rule that denies one denies the method. A download writes a file inside the project, at most 2 GB; an
-upload sends a project file of at most 100 MB. A 4xx is a result with `ok: false`, not an exception.
+`api` reads GitHub's REST and GraphQL API. It reads with GET and HEAD, the two Markdown renders, and a GraphQL query; a
+direct write (a REST method other than those, an upload, or a GraphQL mutation) is refused with `PLAN_INVALID` before any
+provider call. Writes are the `github.api` action: `plan_api` previews and `commit_api` commits the reviewed input after
+revalidating the commit method, account, reviewed output, checked input and write classification. `api` declares only
+the reads it dispatches (`rest.read`, `graphql.query`, `download`); `commit_api` declares the writes it dispatches
+(`rest.write`, `graphql.mutation`, `upload`). `plan_api` previews the exact target, account, allowed repositories and
+permissions, its `reaches` and the changes as sentences. A download writes a file inside the project, at most 2 GB; an
+upload sends a project file of at most 100 MB. Pagination follows only a valid same-API `next` link; a malformed or
+off-API link fails explicitly. A 4xx is a result with `ok: false`, not an exception. A `repositories` ceiling is checked
+on every hop, including redirect targets, pagination links and uploads, before any provider call; paths under
+`/repos/owner/repo` must stay inside the ceiling, and GraphQL and other REST paths are refused while it is set.
 
 ## Pass-through MCP tools
 
@@ -202,49 +212,111 @@ access rules know each one's class, but it never registers or proxies them: the 
 them `github_<tool>` for `default` and `github-<alias>_<tool>` for any other alias, and a rule for one alias cannot
 match another's tool. The tool takes no `account` argument: its server's name is the alias. The manifest's
 `accounts: "optional"` on those entries is the inventory's classification of the per-alias server, not a field the
-vendor's tool accepts. On a GitHub Enterprise alias there are no MCP tools; `api` is the only method that reaches GitHub.
+vendor's tool accepts. The hosted server sends `X-MCP-Readonly: true` only when that alias's access level is
+`read-only`; the 37 write-capable `mcp:` entries keep their classes, strict classes and the quota-spending Actions and
+Copilot tools ask every time, ordinary writes follow the person's rules, and `read-only` denies every non-read call. Use
+a typed action or `plan_api` then `commit_api` for reviewed changes. On a GitHub Enterprise alias, or an alias with a
+`repositories` ceiling, there are no MCP tools; `api` and the typed actions are its tools.
 
 ## Source
 
+All four sources are private (`private: true`, category `code`, `identityService: "github"`) and cost `free`: each can
+return data the sign-in is allowed to see, including public and private repositories, private notifications or a
+viewer-dependent inbox. The whole source is classified by its most sensitive possible output, so a public repository
+read is not relaxed to shared data. GitHub's API is not billed; GitHub's rate limits still apply. Owner ids carry the
+verified immutable numeric GitHub user id `github:<id>`; the current login is a label. Actor ids from GitHub payloads
+carry the exact login subject with its case preserved. A configured Enterprise host is label-only for the owner and no
+`login@host` subject is invented; cursors additionally bind the exact host, issuer and numeric id.
+
 `github.activity` is an events source (`kind: "events"`, `reads: "event"`). Its labels say what each item was (`issue`, `pr`, `commit`,
-the notification's type) and its state. It is private: it reads repositories the sign-in can see and the person's
-notifications. GitHub's API is not billed, so its cost class is `free`; GitHub's rate limits still apply.
+the notification's type) and its state. It reads repositories the sign-in can see and the person's notifications, and
+has no repository filter, so it has no `scope` descriptor and no snapshot params: it is read only as the whole source
+and refuses a scope input. Its `signals: ["bus"]` means the plugin emits `changed` after its own successful write (a
+typed commit or `commit_api`). Pass-through MCP reads cannot be observed and emit no `changed`; raw MCP mutations
+follow their classes.
 
 `github.issues` is a snapshot source (`kind: "snapshot"`, `output: "table"`) read by `issues`. It takes the repository
-as `owner` and `repo`, with the optional `state`, `kind` and `limit` params. A dashboard binds it as a provider and
-picks row fields such as `rows[].title`; an action can call `issues` live. Its answer is `{ account, data, asOf, trust }`,
-with the contract's `table` output in `data`.
+as required `owner` and `repo` params, with optional `state` (`open`, `closed` or `all`), `kind` (`issues`,
+`pull_requests` or `both`) and `limit` (1 to 100, default 50) params. Its `scope` descriptor declares one
+`repositories` key: an exact, static, non-independent `set` of non-empty `owner/repo` strings. A restricted grant lists
+`owner/repo` values and the selection is exact, so a request cannot drop or widen it; a read whose combined
+`owner/repo` is outside them is refused with `PERMISSION_DENIED` before any provider call. Without a scope it is read as
+the whole source. Empty, malformed or unknown scope keys are refused with `INPUT_INVALID`. A dashboard binds it as a
+provider and picks row fields such as `rows[].title`; an action can call `issues` live. Its answer is
+`{ account, data, asOf, trust }`, with the contract's `table` output in `data`.
 
-`github.pulls` is a snapshot source with the same `table` output and the same `issues` method, and its fixed input is
-`{ kind: "pull_requests" }`: a read lists one repository's pull requests alone, with `owner`, `repo`, `state` and `limit`
-as its params. Two snapshot sources share one read method because the method's input selects which rows it lists, so a
-dashboard binds the one it means and never both.
+`github.pulls` is a snapshot source with the same `table` output, the same `issues` method and the same `repositories`
+scope descriptor. Its fixed input is `{ kind: "pull_requests" }`, so its params are `owner`, `repo`, `state` and
+`limit` alone: a read lists one repository's pull requests alone, and `kind` is not a param and cannot be overridden.
+An account-level `repositories` ceiling is enforced together with the source scope, and neither can widen the other.
+Two snapshot sources share one read method because the method's input selects which rows it lists, so a dashboard
+binds the one it means and never both.
 
 `github.notifications` is a snapshot source (`kind: "snapshot"`, `output: "inbox"`) read by `notifications`. Its one
-param is `limit`. A dashboard binds it and picks item fields such as `items[].title`. It is private: it reads the
-signed-in user's own inbox.
+param is `limit` (1 to 30, default 20). It has no repository filter, so it has no `scope` descriptor: it is read only
+as the whole signed-in user's inbox and refuses a scope input. A dashboard binds it and picks item fields such as
+`items[].title`.
+
+### Read policy and authority
+
+Every snapshot param carries one explicit read-policy binding. `github.issues` binds `owner`, `repo`, `state`, `kind`
+and `limit` to the source-specific capabilities `"github.issues.owner"`, `"github.issues.repo"`, `"github.issues.state"`,
+`"github.issues.kind"` and `"github.issues.limit"`. `github.pulls` binds `owner`, `repo`, `state` and `limit` to
+`"github.pulls.owner"`, `"github.pulls.repo"`, `"github.pulls.state"` and `"github.pulls.limit"`. `github.notifications` binds
+its `limit` to `"github.notifications.limit"`. The bindings do not grant a capability. The named capability is an input to the
+host decision, never proof on its own. The trusted host must verify, for the exact resolved request, the parameter
+value, selected account, source scope selection and destination, and refuse when that proof is unavailable.
+
+The repository selector is a combined pair, never two independent axes. For `github.issues` and `github.pulls` the host
+must check that the exact resolved `owner/repo` string is one member of the restricted `repositories` selection; the
+`issues` handler also checks the same combined pair locally against `scope.repositories` and any configured account
+ceiling before any provider call. A grant selecting `example/work` and `other/repo` therefore never authorises
+`example/repo`. Checking owner and repo separately against the selected values would permit pair substitution and a
+cross product, and is refused.
+
+Filters, defaults and page bounds are authorised through the same named capabilities. `state` defaults to `open`,
+`kind` to `both` on `github.issues`, and `limit` to 50 on `github.issues` and `github.pulls` or 20 on
+`github.notifications`. The read policy resolves those defaults before it checks the capability, so a default value
+needs the same proof as an explicit value. The schemas hold the enums and the limit bounds (1 to 100 for issues and
+pull requests, 1 to 30 for notifications), and the handlers check them again. The fixed `kind: "pull_requests"` input
+of `github.pulls` (and the fixed `source` input of the sources that carry one) cannot be replaced by a colliding param.
+
+The shared exact-value authority check is still under review, and the stock host has no authenticated read-policy grant
+route for these capabilities yet. Until the host supplies that proof, a host-authorised source read that needs one of
+these capabilities stays refused; the plugin grants nothing itself and never treats caller JSON or account identity as
+proof. Ordinary tool calls, nested pass-through MCP tools and app actions stay distinct: tool calls follow method
+access, account resolution and the configured ceiling; pass-through MCP tools stay the vendor server's own tools and
+are refused for a restricted alias; writes use reviewed plan and commit actions.
 
 ## Actions and bus events
 
-The manifest declares ten actions. `github.api` sends any REST or GraphQL call a caller writes: its preview is
-`plan_api`, a read that checks the call changes GitHub and answers a plan, and its commit is `commit_api`, which runs the
-call and answers the API result. `github.revoke` forgets one alias's sign-in, previewed by `plan_revoke` and committed by
-`commit_revoke`.
+The manifest declares ten actions. `github.api` sends any reviewed REST or GraphQL write a caller confirmed: its preview
+is `plan_api`, a read that checks the call changes GitHub and answers a plan, and its commit is `commit_api`, which
+revalidates the commit method, reviewed output, checked input and write classification before it runs the call. Direct
+`api` writes are refused, while raw MCP mutations follow their classes. `github.revoke` forgets one alias's sign-in,
+previewed by `plan_revoke` and committed by `commit_revoke`.
 
 The other eight are typed: each has its own input of named fields, so a person confirms what they mean instead of a path.
 Each preview answers the one request it will send, in words: the title and the fields of the input, the method and path,
 what changes and which resource it reaches.
 
-| Action | Does | Effect |
-|---|---|---|
-| `github.comment` | One comment on an issue or pull request | notify |
-| `github.issue-create` | One new issue, with a title, a description and labels | notify |
-| `github.issue-update` | A title, a description, a state or labels on one issue | notify |
-| `github.pr-review` | One review, with `COMMENT`, `APPROVE` or `REQUEST_CHANGES` | notify |
-| `github.pr-merge` | One merge, by merge, squash or rebase | irreversible |
-| `github.pr-create` | One pull request from a head branch into a base branch | notify |
-| `github.label-add` | Labels on one issue or pull request, which removing them reverses | local |
-| `github.notification-read` | One notification thread marked read, in the user's own inbox | local |
+| Action | Does | Effects | Reversible |
+|---|---|---|---|
+| `github.comment` | One comment on an issue or pull request | notify | false |
+| `github.issue-create` | One new issue, with a title, a description and labels | notify | false |
+| `github.issue-update` | A title, a description, a state or labels on one issue | notify | false |
+| `github.pr-review` | One review, with `COMMENT`, `APPROVE` or `REQUEST_CHANGES` | notify | false |
+| `github.pr-merge` | One merge, by merge, squash or rebase | notify, irreversible | false |
+| `github.pr-create` | One pull request from a head branch into a base branch | notify | false |
+| `github.label-add` | Labels on one issue or pull request | notify | false |
+| `github.notification-read` | One notification thread marked read, in the user's own inbox | local | false |
+
+Every action also has a title and description, and its input is a form whose fields, including nested fields, carry
+titles. None declares an undo action, so every action states `reversible: false`; removing labels again or marking a
+thread differently is not promised as an undo action of this plugin. `github.api` lists `notify, irreversible`, and
+`github.pr-merge` lists `notify, irreversible`; `github.revoke` and `github.notification-read` are `local`; pushing a
+change to an issue, pull request or label is `notify`. The action's `effects` describe the combined consequences, while
+each method's `effect` (`ask` or `deny`) narrows access separately.
 
 Every path segment is checked against the characters GitHub sends as themselves, so a value such as `..`, `owner/repo` or
 a branch that is not one is refused before any request. A branch name refuses a leading hyphen and an empty or `..`
@@ -260,9 +332,12 @@ as well as `github.issues`.
 In an agent session every action still asks through the access rules, because it can change GitHub. At `read-only` each
 is off.
 
-The 37 write-capable `mcp:` tools are the vendor server's own writes, not methods this plugin handles. Contract decision
-D12 holds that class: a pass-through tool has no preview and commit for an action to name, so it stays a method with its
-class and access rule, and the owner decides whether a later contract release defines an action shape for it.
+The 37 write-capable `mcp:` tools are the vendor server's own writes, not methods this plugin handles. They keep their
+historical classes in the manifest: send, delete, admin and export calls ask every time, the quota-spending Actions and
+Copilot tools ask every time through the per-call classifier, ordinary writes follow the person's rules, and `read-only`
+denies every non-read call. Use a typed action or `plan_api` then `commit_api` for reviewed changes.
+An ambiguous commit failure (for example a lost response after dispatch) is reported as uncertain with `UNAVAILABLE`,
+is not retried automatically, and leaves its plan used; check GitHub before making a new plan.
 
 The plugin emits `changed` after its own write, `status` when its state changes, and `account` when an alias signs in or
 needs sign-in.
@@ -270,4 +345,6 @@ needs sign-in.
 If one feed stream fails, the page is still returned: the other streams are listed, and `failed[]` holds the failed
 stream (`github:issues`, `github:pull_requests`, `github:commits` or `github:notifications`) with its error code. The
 failed stream keeps its cursor position, so the next read re-reads it; a consumer holds the cursor back whenever
-`failed[]` is not empty.
+`failed[]` is not empty. A cursor is also invalid if the verified numeric user id, current login, exact host, issuer,
+manifest consent, host-asserted grant revision or account revision changed; another alias's, another account's or a
+tampered cursor is `CURSOR_INVALID`.

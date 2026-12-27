@@ -7,15 +7,23 @@
 import { callGraphql, callRest, describeCall, restTarget, type ApiInput, type ApiOutput, type CallDeps, type Fetch } from "./api.ts"
 import { endpointsFor, type Endpoints } from "./endpoints.ts"
 import { EVENTS_MAX_BYTES, listEvents, probeEvents, type Get, type PageRequest, type ProbeRequest } from "./events.ts"
+import { credentialIdentity } from "./identity.ts"
 import { issuesSnapshot, type GraphqlCall, type IssuesRequest, type IssuesSnapshot } from "./issues.ts"
 import { notificationsSnapshot, type NotificationsRequest, type NotificationsSnapshot } from "./notifications.ts"
+import { allowedRepositories } from "../repositories.ts"
 import type { EventsListResult, ProbeResult } from "@we-the-rebel-alliance/plugin-contract/events"
 
 /** One alias's GitHub sign-in, as the account wiring resolves it. */
 export interface Credential {
   readonly token: string
-  /** The GitHub login the sign-in recorded, as GET /user named it. */
+  /** The immutable numeric GitHub user id, verified from the current credential's GET /user. */
+  readonly id: string
+  /** The GitHub login the current GET /user named. Exact bytes and case are kept. */
   readonly login: string
+  /** The exact authorization issuer, such as https://github.com or https://github.example.com. */
+  readonly issuer?: string | undefined
+  /** A non-secret revision of the connection, credential, host, issuer and verified id that produced this sign-in. */
+  readonly revision?: string | undefined
   /** A GitHub Enterprise host, such as github.example.com; absent on github.com. */
   readonly host?: string | undefined
 }
@@ -38,7 +46,13 @@ interface ApiAnswer {
 
 /** The provider's calls, each with the credential its handler resolved. */
 export interface Provider {
-  api(input: { readonly credential: Credential; readonly input: ApiInput; readonly root: string; readonly signal?: AbortSignal | undefined }): Promise<ApiAnswer>
+  api(input: {
+    readonly credential: Credential
+    readonly input: ApiInput
+    readonly repositories?: readonly string[] | undefined
+    readonly root: string
+    readonly signal?: AbortSignal | undefined
+  }): Promise<ApiAnswer>
   issues(input: { readonly credential: Credential; readonly request: IssuesRequest; readonly now: number; readonly signal?: AbortSignal | undefined }): Promise<IssuesSnapshot>
   notifications(input: {
     readonly credential: Credential
@@ -57,19 +71,33 @@ const serviceOf = (credential: Credential): string => (credential.host === undef
 export function createProvider(options: ProviderOptions): Provider {
   const send: Fetch = options.fetch ?? ((url, init) => fetch(url, init))
 
-  const depsFor = (credential: Credential, input: { signal?: AbortSignal | undefined; root: string; maxReadBytes?: number; maxInlineBytes?: number }): CallDeps => ({
-    token: credential.token,
-    endpoints: endpointsFor(credential.host),
-    service: serviceOf(credential),
-    deviceSignIn: options.deviceSignIn,
-    ...(options.appSlug === undefined ? {} : { appSlug: options.appSlug }),
-    fetch: send,
-    ...(input.signal === undefined ? {} : { signal: input.signal }),
-    root: input.root,
-    ...(credential.host === undefined ? {} : { enterprise: true }),
-    ...(input.maxReadBytes === undefined ? {} : { maxReadBytes: input.maxReadBytes }),
-    ...(input.maxInlineBytes === undefined ? {} : { maxInlineBytes: input.maxInlineBytes }),
-  })
+  const depsFor = (
+    credential: Credential,
+    input: {
+      signal?: AbortSignal | undefined
+      root: string
+      maxReadBytes?: number
+      maxInlineBytes?: number
+      repositories?: ReadonlySet<string> | undefined
+    },
+  ): CallDeps => {
+    // Every provider route requires the current verified identity; a login or label alone is never accepted.
+    credentialIdentity(credential)
+    return {
+      token: credential.token,
+      endpoints: endpointsFor(credential.host),
+      service: serviceOf(credential),
+      deviceSignIn: options.deviceSignIn,
+      ...(options.appSlug === undefined ? {} : { appSlug: options.appSlug }),
+      fetch: send,
+      ...(input.signal === undefined ? {} : { signal: input.signal }),
+      root: input.root,
+      ...(credential.host === undefined ? {} : { enterprise: true }),
+      ...(input.repositories === undefined ? {} : { repositories: input.repositories }),
+      ...(input.maxReadBytes === undefined ? {} : { maxReadBytes: input.maxReadBytes }),
+      ...(input.maxInlineBytes === undefined ? {} : { maxInlineBytes: input.maxInlineBytes }),
+    }
+  }
 
   const get = (credential: Credential, input: { signal?: AbortSignal | undefined }): Get => {
     const endpoints = endpointsFor(credential.host)
@@ -87,7 +115,13 @@ export function createProvider(options: ProviderOptions): Provider {
   return {
     async api(input) {
       const endpoints: Endpoints = endpointsFor(input.credential.host)
-      const deps = depsFor(input.credential, { ...(input.signal === undefined ? {} : { signal: input.signal }), root: input.root })
+      const scopeInput = input.input.scope === undefined ? {} : { scope: { repositories: input.input.scope.repositories } }
+      const repositories = allowedRepositories(input.repositories, scopeInput)
+      const deps = depsFor(input.credential, {
+        ...(input.signal === undefined ? {} : { signal: input.signal }),
+        root: input.root,
+        ...(repositories === undefined ? {} : { repositories }),
+      })
       const described = describeCall(input.input, endpoints)
       const output = "graphql" in input.input ? await callGraphql(input.input, deps) : await callRest(input.input, restTarget(input.input, endpoints), deps)
       return { output, changed: described.kind === "write" }
@@ -119,13 +153,28 @@ export function createProvider(options: ProviderOptions): Provider {
     },
 
     async page(input) {
-      return listEvents(get(input.credential, { ...(input.signal === undefined ? {} : { signal: input.signal }) }), input.request)
+      const identity = credentialIdentity(input.credential)
+      const getRead = get(input.credential, { ...(input.signal === undefined ? {} : { signal: input.signal }) })
+      return listEvents(getRead, {
+        ...input.request,
+        login: identity.login,
+        userId: identity.id,
+        host: input.credential.host,
+        issuer: identity.issuer,
+        accountRevision: input.request.accountRevision ?? identity.revision,
+      })
     },
 
     async probe(input) {
+      const identity = credentialIdentity(input.credential)
       const deps = depsFor(input.credential, { root: "/" })
       const probeGet: Get = async (path, query) => callRest({ method: "GET", path, query }, restTarget({ method: "GET", path, query }, deps.endpoints), deps)
-      return probeEvents(probeGet, input.request)
+      return probeEvents(probeGet, {
+        ...input.request,
+        userId: identity.id,
+        host: input.credential.host,
+        issuer: identity.issuer,
+      })
     },
   }
 }

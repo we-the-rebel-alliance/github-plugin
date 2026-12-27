@@ -4,8 +4,9 @@ import { test } from "node:test"
 import { accountsOf, resolveAccount } from "@we-the-rebel-alliance/plugin-contract/accounts"
 import { findSource } from "@we-the-rebel-alliance/plugin-contract/manifest"
 import { acceptAnswer } from "@we-the-rebel-alliance/plugin-contract/read"
+import { handlersFor } from "../../src/handlers/index.ts"
 import { manifest, packageName } from "../../src/manifest.ts"
-import { OPTIONS, recordAction, run, runtimeFor, type Sent } from "../support/runtime.ts"
+import { callFor, OPTIONS, recordAction, run, runtimeFor, type Sent } from "../support/runtime.ts"
 
 interface RecordedCase {
   readonly name?: string
@@ -98,7 +99,9 @@ test("the fixture records every bus event the manifest declares", async () => {
   const sent: Sent[] = []
   const runtime = runtimeFor()
   await run(runtime, "status", {}, "work", sent)
-  await run(runtime, "api", { method: "POST", path: "/repos/example/work/issues", body: { title: "A test issue" } }, "work", sent)
+  const table = handlersFor(runtime)
+  const plan = await table["plan_api"]!.run({ method: "POST", path: "/repos/example/work/issues", body: { title: "A test issue" } }, callFor("work"))
+  await table["commit_api"]!.run({}, { ...callFor("work", sent), plan })
   assert.deepEqual([...new Set(sent.map((item) => item.event))].sort(), [...fixture.events.emitted].sort())
   assert.deepEqual([...fixture.events.emitted].sort(), Object.keys(manifest.events).sort())
 })

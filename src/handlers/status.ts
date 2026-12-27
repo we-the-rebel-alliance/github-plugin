@@ -13,7 +13,7 @@ import { EMPTY, unguardedOf, type HandlerRuntime } from "./shared.ts"
 /** `status`: name, version, host, state, one entry per alias, unguarded agents and a next step. */
 export function statusHandler(runtime: HandlerRuntime): MethodHandler {
   return {
-    description: "Read the plugin's version, OpenCode host, account status and any next step.",
+    description: "Report plugin version, OpenCode host, each alias state and owner, unguarded agents and one next step. Takes no input. Read this first when setup or sign-in is uncertain; use probe to verify one alias with GitHub.",
     input: EMPTY,
     output: STATUS_SCHEMA,
     async run(_input, call) {
