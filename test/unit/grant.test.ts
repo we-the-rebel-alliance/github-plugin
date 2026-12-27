@@ -11,8 +11,9 @@ import { manifestHash } from "@we-the-rebel-alliance/plugin-contract/manifest"
 import { register, type RegisterContext } from "@we-the-rebel-alliance/plugin-contract/register"
 import plugin from "../../src/index.ts"
 import { handlersFor } from "../../src/handlers/index.ts"
-import { GRANT_RECEIPT_PREFIX, grantStore, grantWiring, hostGrantKeys } from "../../src/grant.ts"
+import { grantStore, grantWiring, hostGrantKeys } from "../../src/grant.ts"
 import { manifest, packageName, version } from "../../src/manifest.ts"
+import { createProvider } from "../../src/provider/client.ts"
 import { createFakeGitHub } from "../support/github-fake.ts"
 import { runtimeFor } from "../support/runtime.ts"
 
@@ -43,6 +44,7 @@ function storage() {
 function hostContext() {
   const handlers: Record<string, RpcHandler> = {}
   const emitted: { type: string; data: unknown }[] = []
+  const asks: { readonly action: string; readonly metadata?: { readonly required?: unknown; readonly input?: unknown }; readonly save?: unknown }[] = []
   const agents = [{ id: "build", permissions: [{ action: "*", resource: "*", effect: "allow" as const }] }]
   const context = {
     options: { access: "all", accounts: { work: {}, personal: {} } },
@@ -65,8 +67,15 @@ function hostContext() {
       },
     },
     tool: {
-      async transform(callback: (editor: { namespace(value: { readonly name: string }): void; add(tool: unknown): void }) => void) {
-        callback({ namespace() {}, add() {} })
+      async transform(
+        callback: (editor: {
+          namespace(value: { readonly name: string }): void
+          add(tool: unknown): void
+          list(): readonly { readonly id: string; readonly options?: { readonly permission?: unknown } }[]
+          update(id: string, update: (tool: Record<string, unknown>) => void): void
+        }) => void,
+      ) {
+        callback({ namespace() {}, add() {}, list: () => [], update() {} })
         return { async dispose() {} }
       },
     },
@@ -79,7 +88,9 @@ function hostContext() {
       async hook() {
         return { async dispose() {} }
       },
-      async assert() {},
+      async assert(input: { readonly action: string; readonly metadata?: { readonly required?: unknown; readonly input?: unknown }; readonly save?: unknown }) {
+        asks.push(input)
+      },
     },
     rpc: {
       async register(_definition: unknown, registered: Record<string, RpcHandler>) {
@@ -95,7 +106,7 @@ function hostContext() {
       },
     },
   } as unknown as RegisterContext
-  return { context, handlers, emitted }
+  return { context, handlers, emitted, asks }
 }
 
 /** A full `Plugin.Context` for `src/index.ts`'s setup: the register host plus the accounts and skills domains. */
@@ -137,7 +148,7 @@ function setupContext(store: ReturnType<typeof storage>) {
   }
   const context = {
     ...base.context,
-    app: { name: "opencode", version: "2.6.4", channel: "test" },
+    app: { name: "opencode", version: "2.6.7", channel: "test" },
     location: { directory: process.cwd() },
     options: { access: "all", accounts: { work: {}, personal: {} } },
     storage: store,
@@ -254,7 +265,12 @@ function actHostFor(handlers: Record<string, RpcHandler>): ActHost {
       return { accounts: [{ alias: "work" }, { alias: "personal" }] }
     },
     async call({ method, sessionID, input, grant: token, consumer }) {
-      const answer = await rpc(method, { sessionID, input, ...(token === undefined ? {} : { grant: token, consumer }) })
+      const answer = await rpc(method, {
+        sessionID,
+        input,
+        ...(token === undefined ? {} : { grant: token }),
+        ...(consumer === undefined ? {} : { consumer }),
+      })
       if (answer instanceof Error) throw answer
       return answer
     },
@@ -296,13 +312,16 @@ const previewWith = (host: ActHost, input: Readonly<Record<string, unknown>>, ac
 const commitWith = (host: ActHost, planId: string, token: string, account = ACCOUNT) => commitAct(host, "github.api", planId, token, account)
 
 /** A plugin instance and the `act` host over its RPC handlers and one storage. */
-async function setup() {
+async function setup(runtime = runtimeFor()) {
   const store = storage()
   const grant = grantWiring({ storage: store }, AUDIENCE)
   assert.ok(grant !== undefined, "the host key and storage make a grant verifier")
+  const directory = await mkdtemp(join(tmpdir(), "github-grant-"))
   const host = hostContext()
-  const runtime = runtimeFor()
-  const registration = await register(host.context, manifest, handlersFor(runtime), { grant })
+  const registration = await register(host.context, manifest, handlersFor(runtime), {
+    grant,
+    execution: { path: join(directory, "execution.sqlite") },
+  })
   const actHost = actHostFor(host.handlers)
   return {
     store,
@@ -315,11 +334,40 @@ async function setup() {
     commitAct: (action: string, planId: string, token: string, account = ACCOUNT) => commitAct(actHost, action, planId, token, account),
     async close() {
       await registration.dispose()
+      await rm(directory, { recursive: true, force: true })
     },
   }
 }
 
 const write = (title: string) => ({ method: "POST", path: "/repos/example/work/issues", body: { title } })
+
+test("an unhosted RPC change asks through ctx.permission.assert with required metadata and no saved answer", async () => {
+  const key = generateKeyPairSync("ed25519")
+  await withKey(key, async () => {
+    const world = await setup()
+    try {
+      const preview = await world.preview(write("A forced question"))
+      world.host.asks.length = 0
+      const outcome = await act(world.actHost, {
+        installed: installed(),
+        action: "github.api",
+        grant: { consumer: CONSUMER, action: "github.api", account: ACCOUNT, manifestHash: manifestHash(manifest) },
+        consumer: CONSUMER,
+        phase: "commit",
+        planId: preview.planId,
+      })
+      assert.equal(outcome.ok, true, outcome.ok ? "" : outcome.failure.message)
+      const question = world.host.asks.find((ask) => ask.action === "github.commit_api")
+      assert.ok(question !== undefined, "the unhosted commit asked through ctx.permission.assert")
+      assert.equal(question.metadata?.required, true)
+      assert.equal(typeof question.metadata?.input, "object")
+      assert.equal(question.save, undefined, "a forced question offers no saved answer")
+      assert.deepEqual(world.host.emitted.map((item) => item.type), ["changed"])
+    } finally {
+      await world.close()
+    }
+  })
+})
 
 test("a host-signed grant previews and commits github.api through act", async () => {
   const key = generateKeyPairSync("ed25519")
@@ -337,7 +385,6 @@ test("a host-signed grant previews and commits github.api through act", async ()
       assert.equal(output.status, 201)
       assert.equal(output.ok, true)
       assert.deepEqual(world.host.emitted.map((item) => item.type), ["changed"])
-      assert.ok([...world.store.held.keys()].some((key) => key.startsWith(GRANT_RECEIPT_PREFIX)), "the grant receipt is stored")
     } finally {
       await world.close()
     }
@@ -403,7 +450,7 @@ test("a host with no published action key gets no grant verifier", async () => {
           const handler = host.handlers[method]
           if (handler === undefined) throw new Error(`no RPC handler for ${method}`)
           const answer = await handler(
-            { sessionID, input, ...(token === undefined ? {} : { grant: token, consumer }) },
+            { sessionID, input, ...(token === undefined ? {} : { grant: token }), ...(consumer === undefined ? {} : { consumer }) },
             { signal: new AbortController().signal, error: (type, message, data) => Object.assign(new Error(message), { type, data }) },
           )
           if (answer instanceof Error) throw answer
@@ -433,7 +480,7 @@ test("a host with no published action key gets no grant verifier", async () => {
           const handler = host.handlers[method]
           if (handler === undefined) throw new Error(`no RPC handler for ${method}`)
           const answer = await handler(
-            { sessionID, input, ...(token === undefined ? {} : { grant: token, consumer }) },
+            { sessionID, input, ...(token === undefined ? {} : { grant: token }), ...(consumer === undefined ? {} : { consumer }) },
             { signal: new AbortController().signal, error: (type, message, data) => Object.assign(new Error(message), { type, data }) },
           )
           if (answer instanceof Error) throw answer
@@ -486,7 +533,6 @@ test("the plugin's setup wires the grant verifier into register", async () => {
         assert.equal(output.status, 201)
         assert.ok(fake.calls.some((call) => call.startsWith("POST /repos/example/work/issues")), "the fake GitHub answered the write")
         assert.deepEqual(world.base.emitted.map((item) => item.type), ["changed"])
-        assert.ok([...store.held.keys()].some((held) => held.startsWith(GRANT_RECEIPT_PREFIX)), "the setup's verifier stored the receipt")
         const badPlan = await previewWith(host, write("An invalid grant from setup"))
         const bad = await commitWith(host, badPlan.planId, sign(other.privateKey, { planId: badPlan.planId }))
         assert.equal(bad.ok, false)
@@ -559,6 +605,8 @@ test("the published key shapes are read, and the fail-closed paths refuse", asyn
     ;(globalThis as Record<symbol, unknown>)[KEY] = { kid: KID, jwk }
     const wiring = grantWiring({ storage: { async get() { throw new Error("storage is down") }, async set() {} } }, AUDIENCE)
     assert.ok(wiring !== undefined)
+    const store = wiring.store
+    assert.ok(store !== undefined)
     const refused = await verifyGrant({
       grant: sign(key.privateKey, { planId: "plan_store" }),
       input: { planId: "plan_store" },
@@ -571,7 +619,7 @@ test("the published key shapes are read, and the fail-closed paths refuse", asyn
       account: ACCOUNT,
       manifest: manifestHash(manifest),
       now: NOW,
-      store: wiring.store,
+      store,
     })
     assert.equal(refused.ok, false)
     if (!refused.ok) assert.equal(refused.code, "GRANT_STORE_UNAVAILABLE")
@@ -667,6 +715,76 @@ test("a typed action's commit under another action's grant is refused", async ()
       const outcome = await world.commitAct("github.comment", preview.planId, sign(key.privateKey, { planId: preview.planId }))
       assert.equal(outcome.ok, false)
       if (!outcome.ok) assert.equal(outcome.failure.code, "GRANT_INVALID")
+    } finally {
+      await world.close()
+    }
+  })
+})
+
+test("a completed plan replays its first result without a second provider call", async () => {
+  const key = generateKeyPairSync("ed25519")
+  await withKey(key, async () => {
+    const fake = createFakeGitHub()
+    const runtime = runtimeFor({ overrides: { provider: createProvider({ deviceSignIn: true, fetch: fake.fetch }) } })
+    const world = await setup(runtime)
+    try {
+      const preview = await world.previewAct("github.comment", TYPED_CASES[0].input)
+      assert.equal(fake.calls.length, 0, "the preview wrote nothing")
+      const firstToken = sign(key.privateKey, { planId: preview.planId }, { act: "github.comment", capability: "github.commit_comment" })
+      const first = await world.commitAct("github.comment", preview.planId, firstToken)
+      assert.equal(first.ok, true, first.ok ? "" : first.failure.message)
+      assert.equal(fake.calls.length, 1)
+      assert.equal(fake.calls[0], "POST /repos/example/work/issues/7/comments")
+      const secondToken = sign(key.privateKey, { planId: preview.planId }, { act: "github.comment", capability: "github.commit_comment", jti: "grant_replay_comment_2" })
+      const replay = await world.commitAct("github.comment", preview.planId, secondToken)
+      assert.equal(replay.ok, true, replay.ok ? "" : replay.failure.message)
+      if (!first.ok || first.phase !== "commit" || !replay.ok || replay.phase !== "commit") return
+      assert.deepEqual(replay.result, first.result)
+      assert.equal(fake.calls.length, 1, "the duplicate replay did not call GitHub again")
+      const unknown = await world.commitAct(
+        "github.comment",
+        "plan_that_does_not_exist",
+        sign(key.privateKey, { planId: "plan_that_does_not_exist" }, { act: "github.comment", capability: "github.commit_comment", jti: "grant_unknown_plan" }),
+      )
+      assert.equal(unknown.ok, false)
+      if (!unknown.ok) assert.equal(unknown.failure.code, "PLAN_INVALID")
+      assert.equal(fake.calls.length, 1)
+    } finally {
+      await world.close()
+    }
+  })
+})
+
+test("a commit whose response is uncertain fails once and is not retried automatically", async () => {
+  const key = generateKeyPairSync("ed25519")
+  await withKey(key, async () => {
+    const base = createFakeGitHub()
+    let writes = 0
+    const fetch = async (url: string, init: RequestInit): Promise<Response> => {
+      if (url.endsWith("/repos/example/work/issues/7/comments") && (init.method ?? "GET") === "POST") {
+        writes++
+        throw new Error("connection reset after sending")
+      }
+      return base.fetch(url, init)
+    }
+    const runtime = runtimeFor({ overrides: { provider: createProvider({ deviceSignIn: true, fetch }) } })
+    const world = await setup(runtime)
+    try {
+      const preview = await world.previewAct("github.comment", TYPED_CASES[0].input)
+      const firstToken = sign(key.privateKey, { planId: preview.planId }, { act: "github.comment", capability: "github.commit_comment" })
+      const failed = await world.commitAct("github.comment", preview.planId, firstToken)
+      assert.equal(failed.ok, false)
+      if (!failed.ok) {
+        assert.equal(failed.failure.code, "UNAVAILABLE")
+        assert.match(failed.failure.message, /could not be confirmed|uncertain/i)
+        assert.match(failed.failure.next, /Do not retry automatically/i)
+      }
+      assert.equal(writes, 1)
+      const secondToken = sign(key.privateKey, { planId: preview.planId }, { act: "github.comment", capability: "github.commit_comment", jti: "grant_uncertain_retry" })
+      const again = await world.commitAct("github.comment", preview.planId, secondToken)
+      assert.equal(again.ok, false)
+      if (!again.ok) assert.equal(again.failure.code, "PLAN_USED")
+      assert.equal(writes, 1, "an uncertain commit is not replayed automatically")
     } finally {
       await world.close()
     }

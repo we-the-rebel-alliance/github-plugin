@@ -5,6 +5,7 @@ import type { MethodCall } from "@we-the-rebel-alliance/plugin-contract/register
 import type { UnguardedAgentsResult } from "@we-the-rebel-alliance/plugin-contract/access"
 import type { AccountWiring } from "../../src/accounts.ts"
 import { handlersFor, type HandlerRuntime } from "../../src/handlers/index.ts"
+import { loadOptions, repositoriesFor } from "../../src/accounts.ts"
 import { manifest, version } from "../../src/manifest.ts"
 import { createProvider } from "../../src/provider/client.ts"
 import { ownerOf } from "../../src/provider/events.ts"
@@ -49,7 +50,7 @@ export function fakeAccounts(options: Readonly<Record<string, unknown>> = OPTION
     async state(alias: string) {
       try {
         const credential = credentials(alias)
-        return { state: "ready", owner: ownerOf(credential.login, credential.host) }
+        return { state: "ready", owner: ownerOf(credential.id, credential.login, credential.host) }
       } catch (error) {
         return error instanceof SourceError && error.code === "NEEDS_SIGN_IN" ? { state: "needs_sign_in", reason: error.what } : { state: "error", reason: String(error) }
       }
@@ -61,14 +62,16 @@ export function fakeAccounts(options: Readonly<Record<string, unknown>> = OPTION
 /** A runtime with the real manifest, the fake provider and a fixed clock. */
 export function runtimeFor(input: { options?: Readonly<Record<string, unknown>>; missing?: readonly string[]; overrides?: Partial<HandlerRuntime> } = {}): HandlerRuntime {
   const fake = createFakeGitHub()
+  const options = loadOptions(input.options ?? OPTIONS)
   return {
     plugin: manifest.plugin.name,
     manifest,
     version,
-    hostVersion: "2.6.4",
+    hostVersion: "2.6.7",
     accounts: fakeAccounts(input.options ?? OPTIONS, input.missing ?? []),
     accountEvents: SILENT_ACCOUNT_EVENTS,
     provider: createProvider({ deviceSignIn: true, fetch: fake.fetch }),
+    repositories: (account) => repositoriesFor(options, account),
     root: process.cwd(),
     clock: () => NOW,
     nextStep: () => null,

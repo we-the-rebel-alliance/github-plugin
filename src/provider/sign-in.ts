@@ -1,5 +1,5 @@
 // The two GitHub sign-in methods: device flow with an OAuth App or a GitHub App (no client secret) and a pasted
-// personal access token. Both store an oauth-type credential labelled with the GitHub login. They attach to each
+// personal access token. Both store an oauth-type credential labeled with the GitHub login. They attach to each
 // alias's MCP server integration (or, on GitHub Enterprise Server, to the alias's own integration).
 //
 // A GitHub App with expiring user tokens returns an 8-hour access token and a 6-month refresh token. OpenCode renews an

@@ -236,9 +236,9 @@ function oauthError(code: string | undefined): SourceError {
     case "expired_token":
       return new SourceError({ code: "NEEDS_SIGN_IN", what: "The GitHub sign-in code expired before it was entered", next: RESTART })
     case "access_denied":
-      return new SourceError({ code: "UNAVAILABLE", what: "Sign-in was cancelled on GitHub", next: RESTART })
+      return new SourceError({ code: "UNAVAILABLE", what: "Sign-in was canceled on GitHub", next: RESTART })
     case "incorrect_device_code":
-      return new SourceError({ code: "UNAVAILABLE", what: "GitHub did not recognise the sign-in code", next: RESTART })
+      return new SourceError({ code: "UNAVAILABLE", what: "GitHub did not recognize the sign-in code", next: RESTART })
     case "device_flow_disabled":
       return new SourceError({
         code: "UNAVAILABLE",
@@ -248,7 +248,7 @@ function oauthError(code: string | undefined): SourceError {
     case "incorrect_client_credentials":
       return new SourceError({
         code: "UNAVAILABLE",
-        what: "GitHub does not recognise the OAuth client ID",
+        what: "GitHub does not recognize the OAuth client ID",
         next: "Check the plugin option clientId, or use a fine-grained personal access token.",
       })
     case "unsupported_grant_type":

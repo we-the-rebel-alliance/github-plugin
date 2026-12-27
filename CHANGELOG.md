@@ -1,9 +1,16 @@
 # Changelog
 
-## Unreleased
+## 0.0.0-beta (2026-12-27)
 
-- Move the plugin onto `plugin-contract` `v0.0.0-beta`, commit `06404083bb6a9f201e05c95410afefcbee0ca570`.
-  The plugin stays at version 0.0.11, because this change upgrades the contract and no release is cut with it.
+- **Contract:** moves to `plugin-contract` v0.0.0-beta.1, commit `db6f0b6c3d407022e0ec8527df9063589a33fc10`.
+- Bump the beta host baseline from exact OpenCode `2.6.6` to `2.6.7`, moving `@opencode/*` devDependencies to `2.6.7`
+  and keeping `tested` empty.
+- Move the plugin to `capabilities.version: 2` and package version `0.0.0-beta`, with exact OpenCode `2.6.6`
+  devDependencies and an empty `tested` list pending stock host verification.
+- Declare every action's title, description, combined `effects` and `reversible: false`; no action claims an undo action
+  that does not exist. Declare `repositories` scope on `github.issues` and `github.pulls`, enforce it in `issues`, and
+  refuse scope on the whole-source activity and notifications reads.
+- Add the synthetic v2 suite and presentation fixtures, and refresh the skills, generated docs and conformance fixture.
 
 ## 0.0.11 (2026-12-21)
 
@@ -43,7 +50,7 @@
 
 ## 0.0.8 (2026-12-14)
 
-Moves the plugin to OpenCode 2.5.1 and plugin-contract v0.6.0, and carries the organisation baseline into `AGENTS.md`.
+Moves the plugin to OpenCode 2.5.1 and plugin-contract v0.6.0, and carries the organization baseline into `AGENTS.md`.
 No method, schema, source or action changes, so nothing below breaks an install.
 
 - **OpenCode 2.5.1:** `@opencode/plugin`, `@opencode/sdk` and `@opencode/client` move from 2.4.5 to 2.5.1, and
@@ -57,9 +64,9 @@ No method, schema, source or action changes, so nothing below breaks an install.
 - **Traced account events:** `status` passes the call's `traceparent` and `tracestate` to
   `createAccountTelemetry().record`, so an `account.*@1` record continues the host's trace instead of starting a root
   one. `register` keeps the `telemetry: { version }` wiring that names the plugin's version in each call record.
-- **The organisation baseline:** `AGENTS.md` carries the managed `## Organisation baseline` block inside its 120-line
-  budget and names no 2.4.x literal, and `LICENSE` names the alliance as the copyright holder. The README managed
-  header is rendered by `repo-check`, which CI now runs as its own job through the reusable repository check.
+- **The organization baseline:** `AGENTS.md` carries the managed baseline block inside its 120-line budget and names
+  no 2.4.x literal, and `LICENSE` names the alliance as the copyright holder. The README managed header is rendered by
+  `repo-check`, which CI now runs as its own job through the reusable repository check.
 - **CI:** the reusable plugin CI and the reusable repository check follow `master`, and the reusable plugin release is
   pinned at commit `df619fa03ec7fcd69cf0c415170edc204c6418b9`.
 - `package.json`, `package-lock.json`, the built `dist/index.js`, `fixtures/conformance.json` and this changelog name
@@ -89,12 +96,12 @@ schema, source or action changes.
   optional `state`, `kind` and `limit`; the `github.issues` source makes it a provider for a dashboard, with one level
   of structured data.
 - The docs site sets code in self-hosted OpenMono 1.001 and text in self-hosted Inter 4.1, with `font: false` and the
-  faces' licences and SHA-256 pins kept in `docs/fonts/`; the docs job proves the built site carries them and asks no
+  faces' licenses and SHA-256 pins kept in `docs/fonts/`; the docs job proves the built site carries them and asks no
   font host.
-- CI, docs and release call the organisation's reusable workflows, pinned to one reviewed commit, with the merge queue
+- CI, docs and release call the organization's reusable workflows, pinned to one reviewed commit, with the merge queue
   trigger, the workflow-and-ref concurrency group and actionlint. `ci` is still the one required check, and the `pack`
   job it needs stays here because the reusable does not run it. The runner labels are in `.github/actionlint.yaml`.
-- The copies of the organisation's defaults go: the issue forms, the pull request template and `SECURITY.md` live once
+- The copies of the organization's defaults go: the issue forms, the pull request template and `SECURITY.md` live once
   in `we-the-rebel-alliance/.github`.
 - The contract resolves over `git+https://` in `package.json` and `package-lock.json`, so a fresh `npm ci` needs no SSH
   key, and the workflows' `insteadOf` workaround goes.
@@ -142,8 +149,6 @@ schema, source or action changes.
 
 - `/github-status` command and its TUI status dialog: the contract's `status` method (agent tool, Code Mode and RPC)
   answers the same state; a TUI dialog is outside the 4b scope.
-- `github.notifications` snapshot source: the notifications are part of the `github.activity` events feed, so a second
-  snapshot of the same inbox is redundant.
 - `describe`, the tools-RPC diagnostics method: contract v0 has no tools-RPC; `status` and the installed manifest are
   the diagnostics.
 - `unknownTools` option: the contract's `methods` and `access` own tool classification; the plugin no longer filters the

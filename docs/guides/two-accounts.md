@@ -52,7 +52,8 @@ The plugin generates one access rule per alias, so a rule or grant for `github-w
 ## Keep cursors apart
 
 A cursor belongs to the account and the sign-in that issued it. One issued for `work` is refused for `personal` with
-`CURSOR_INVALID`, and so is a cursor issued before the alias was signed in to another GitHub login. Keep one cursor per
+`CURSOR_INVALID`, and so is a cursor issued before the alias's verified numeric user id, current login, host, issuer or
+consent, grant or account revision changed. Keep one cursor per
 alias in an automation's state.
 
 ## An Enterprise Server beside github.com
@@ -64,4 +65,8 @@ A profile with `host` names a GitHub Enterprise Server:
 ```
 
 GitHub does not host an MCP server for an Enterprise Server, so that alias gets an integration of its own under the same
-name, with the same two sign-in methods, and `api` is its tool. No pass-through MCP tools exist for it.
+name, with the same two sign-in methods, and `api` (reads, with writes through `plan_api` and `commit_api`) and the
+typed actions are its tools. No pass-through MCP tools exist for it, and the same applies to an alias with a
+`repositories` ceiling. Raw MCP mutations work by class for every alias; strict-class and quota-spending calls ask every
+time, ordinary writes follow the person's rules, and `read-only` denies every non-read call. Use a typed action or
+`plan_api` then `commit_api` for reviewed changes.

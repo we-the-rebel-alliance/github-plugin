@@ -11,6 +11,7 @@ import type { Endpoints } from "./endpoints.ts"
 import { installStep, isAppToken, ownerOf } from "./github-app.ts"
 import { permissionName } from "./token-permissions.ts"
 import { graphqlKind, restKind, type Kind } from "./classify.ts"
+import { assertRepositoryAllowed, repositoryOfPath } from "../repositories.ts"
 
 export type Fetch = (url: string, init: RequestInit) => Promise<Response>
 
@@ -52,6 +53,7 @@ interface RestInput {
   readonly paginate?: boolean
   readonly maxPages?: number
   readonly maxItems?: number
+  readonly scope?: { readonly repositories: readonly string[] }
   readonly download?: { readonly path: string; readonly overwrite?: boolean }
   readonly upload?: { readonly path: string; readonly contentType: string }
 }
@@ -59,6 +61,7 @@ interface RestInput {
 /** One GraphQL call's input. */
 interface GraphqlInput {
   readonly graphql: { readonly query: string; readonly variables?: Readonly<Record<string, unknown>> }
+  readonly scope?: { readonly repositories: readonly string[] }
 }
 
 export type ApiInput = RestInput | GraphqlInput
@@ -96,6 +99,8 @@ export type CallDeps = {
   readonly maxReadBytes?: number
   /** The most bytes of one inline result: MAX_INLINE_BYTES, or what a caller that reads a source's own answer sets. */
   readonly maxInlineBytes?: number
+  /** The repositories every hop of this call may touch; undefined when no repository ceiling is active. */
+  readonly repositories?: ReadonlySet<string> | undefined
 }
 
 /** How a request may follow redirects: never for a change; for a read, within the API base; a download also to storage hosts. */
@@ -108,6 +113,15 @@ type RestTarget = { readonly url: URL; readonly path: string }
 
 function invalid(what: string, next: string): SourceError {
   return new SourceError({ code: "INPUT_INVALID", what, next })
+}
+
+/** A write whose request may have reached GitHub: the outcome is uncertain and is never retried automatically. */
+function uncertainWrite(what: string): SourceError {
+  return new SourceError({
+    code: "UNAVAILABLE",
+    what: `The outcome of ${what} is uncertain because the request may have reached GitHub`,
+    next: "Check GitHub before any new attempt; the plugin did not retry and will refuse to replay this plan.",
+  })
 }
 
 /** Characters a path segment holds as themselves (RFC 3986 pchar); percent-encoding one only hides it. */
@@ -184,6 +198,47 @@ function apiTarget(next: URL, method: HttpMethod, endpoints: Endpoints): RestTar
   return restTarget({ method, path: `${next.pathname.slice(basePath.length) || "/"}${next.search}` }, endpoints)
 }
 
+/** Refuse any path outside the repository ceiling before the provider sends it. */
+function assertScopedPath(allowed: ReadonlySet<string> | undefined, path: string, what: string): void {
+  if (allowed === undefined) return
+  const bare = path.split("?", 1)[0] ?? "/"
+  const repo = repositoryOfPath(bare)
+  if (repo === undefined) {
+    throw new SourceError({
+      code: "PERMISSION_DENIED",
+      what: `${what} is not scoped to one repository and cannot be restricted to the repositories ceiling`,
+      next: "Call a path under /repos/OWNER/REPO for an allowed repository.",
+    })
+  }
+  assertRepositoryAllowed(allowed, repo.slug, what)
+}
+
+/** The relative API or uploads path a URL addresses, or undefined when it is outside those exact origins. */
+function pathOfUrl(url: URL, endpoints: Endpoints): string | undefined {
+  for (const base of [new URL(endpoints.api), new URL(endpoints.uploads)]) {
+    const basePath = base.pathname.replace(/\/$/, "")
+    if (url.origin !== base.origin) continue
+    if (basePath !== "" && url.pathname !== basePath && !url.pathname.startsWith(`${basePath}/`)) continue
+    if (basePath === "" && !url.pathname.startsWith("/")) continue
+    return `${url.pathname.slice(basePath.length) || "/"}${url.search}`
+  }
+  return undefined
+}
+
+/** Refuse a hop before fetching it when its exact host or repository cannot be proven inside the ceiling. */
+function assertScopedUrl(allowed: ReadonlySet<string> | undefined, url: URL, endpoints: Endpoints, what: string): void {
+  if (allowed === undefined) return
+  const path = pathOfUrl(url, endpoints)
+  if (path === undefined) {
+    throw new SourceError({
+      code: "PERMISSION_DENIED",
+      what: `${what} leaves the GitHub API for ${url.host} and cannot be verified inside the repositories ceiling`,
+      next: "Use a repository-scoped API path, or ask the person to remove the repositories ceiling.",
+    })
+  }
+  assertScopedPath(allowed, path, what)
+}
+
 /** Resolves a download or upload path inside the project, following symbolic links. */
 async function projectPath(root: string, path: string): Promise<{ absolute: string; relative: string }> {
   const realRoot = await realpath(root)
@@ -207,6 +262,8 @@ export function describeCall(input: ApiInput, endpoints: Endpoints): { readonly 
 }
 
 export async function callRest(input: RestInput, target: RestTarget, deps: CallDeps): Promise<ApiOutput> {
+  // The ceiling is enforced before reading an upload file or making any provider request.
+  assertScopedPath(deps.repositories, target.path, `The ${input.method} ${target.path} request`)
   const accept = ACCEPT[input.accept ?? (input.download ? "octet-stream" : "json")]
   let body: string | Uint8Array | undefined
   const headers: Record<string, string> = { Accept: accept }
@@ -223,6 +280,7 @@ export async function callRest(input: RestInput, target: RestTarget, deps: CallD
     headers["Content-Type"] = "application/json"
   }
 
+  const write = input.upload !== undefined || restKind(input.method, target.path) === "write"
   if (input.download) {
     const overwrite = input.download.overwrite === true
     const file = await downloadTarget(deps.root, input.download.path, overwrite)
@@ -233,8 +291,14 @@ export async function callRest(input: RestInput, target: RestTarget, deps: CallD
   }
 
   const follow: Follow = input.method === "GET" || input.method === "HEAD" ? "api" : "never"
-  const response = await send(target.url, { method: input.method, headers, body }, deps, { follow, what: `${input.method} ${target.path}` })
-  const first = await readBody(response, input.method, deps.maxReadBytes)
+  const response = await send(target.url, { method: input.method, headers, body }, deps, { follow, what: `${input.method} ${target.path}`, write })
+  let first: Body
+  try {
+    first = await readBody(response, input.method, deps.maxReadBytes)
+  } catch (error) {
+    if (write) throw uncertainWrite(`${input.method} ${target.path}`)
+    throw error
+  }
   if (!input.paginate || input.method !== "GET" || !response.ok) return finish(response, first, deps, target.path)
 
   // Pages: join arrays, or the one array of a list object such as { total_count, items }.
@@ -243,17 +307,23 @@ export async function callRest(input: RestInput, target: RestTarget, deps: CallD
   let data = first.data
   let pages = 1
   let last = response
-  let next = nextLink(response, deps.endpoints)
+  let next = nextLink(response, deps.endpoints, target.path, deps.repositories)
   while (next && pages < maxPages && itemCount(data) < maxItems) {
     const page = await send(next.url, { method: "GET", headers }, deps, { follow: "api", what: `page ${pages + 1} of ${target.path}` })
     const read = await readBody(page, "GET", deps.maxReadBytes)
     if (!page.ok) return finish(page, read, deps, target.path)
     const joined = join_(data, read.data)
-    if (joined === undefined) break
+    if (joined === undefined) {
+      throw new SourceError({
+        code: "UNAVAILABLE",
+        what: `GitHub answered page ${pages + 1} of ${target.path} with a different list shape than the first page`,
+        next: "Call api again without paginate, or cancel pagination and check the result.",
+      })
+    }
     data = joined
     pages++
     last = page
-    next = nextLink(page, deps.endpoints)
+    next = nextLink(page, deps.endpoints, target.path, deps.repositories)
   }
   const capped = capItems(data, maxItems)
   const output = finish(last, { ...first, data: capped.data }, deps, target.path)
@@ -261,12 +331,28 @@ export async function callRest(input: RestInput, target: RestTarget, deps: CallD
 }
 
 export async function callGraphql(input: GraphqlInput, deps: CallDeps): Promise<ApiOutput> {
+  if (deps.repositories !== undefined) {
+    throw new SourceError({
+      code: "PERMISSION_DENIED",
+      what: "a GraphQL document can span repositories and cannot be restricted to the repositories ceiling",
+      next: "Use a repository-scoped REST path, or ask the person to remove the repositories ceiling.",
+    })
+  }
   const body = JSON.stringify({ query: input.graphql.query, ...(input.graphql.variables ? { variables: input.graphql.variables } : {}) })
+  const write = graphqlKind(input.graphql.query) === "write"
   const response = await send(new URL(deps.endpoints.graphql), { method: "POST", headers: { Accept: ACCEPT.json, "Content-Type": "application/json" }, body }, deps, {
     follow: "never",
     what: "the GraphQL request",
+    write,
   })
-  const output = finish(response, await readBody(response, "POST", deps.maxReadBytes), deps)
+  let payload: Body
+  try {
+    payload = await readBody(response, "POST", deps.maxReadBytes)
+  } catch (error) {
+    if (write) throw uncertainWrite("the GraphQL mutation")
+    throw error
+  }
+  const output = finish(response, payload, deps)
   const errors = (output.data as { errors?: unknown } | undefined)?.errors
   return Array.isArray(errors) && errors.length > 0 ? { ...output, ok: false } : output
 }
@@ -279,12 +365,14 @@ async function send(
   url: URL,
   init: { method: string; headers: Record<string, string>; body?: string | Uint8Array | undefined },
   deps: CallDeps,
-  policy: { follow: Follow; what: string },
+  policy: { follow: Follow; what: string; write?: boolean },
 ): Promise<Response> {
   const trusted = new Set([new URL(deps.endpoints.api).origin, new URL(deps.endpoints.uploads).origin, new URL(deps.endpoints.graphql).origin])
   let current = url
   const { method, body, headers } = init
   for (let hop = 0; ; hop++) {
+    // Every hop, including the first, an upload target and a redirect target, is checked before fetch.
+    assertScopedUrl(deps.repositories, current, deps.endpoints, policy.what)
     const auth: Record<string, string> = trusted.has(current.origin) ? { Authorization: `Bearer ${deps.token}`, "X-GitHub-Api-Version": API_VERSION } : {}
     let response: Response
     try {
@@ -296,6 +384,7 @@ async function send(
         ...(deps.signal ? { signal: deps.signal } : {}),
       })
     } catch {
+      if (policy.write === true) throw uncertainWrite(policy.what)
       deps.signal?.throwIfAborted()
       throw new SourceError({ code: "UNAVAILABLE", what: `Could not reach ${current.host}`, next: "Check your network, then try again." })
     }
@@ -303,12 +392,18 @@ async function send(
     if (!REDIRECTS.has(response.status) || !location) return response
     await response.body?.cancel().catch(() => undefined)
     const next = new URL(location, current)
-    if (policy.follow === "never") throw redirected(policy.what, next, quietly(() => apiTarget(next, method as HttpMethod, deps.endpoints)))
+    const onApiForRedirect = next.protocol === "https:" ? quietly(() => apiTarget(next, method as HttpMethod, deps.endpoints)) : undefined
+    if (deps.repositories !== undefined && onApiForRedirect !== undefined) {
+      assertScopedPath(deps.repositories, onApiForRedirect.path, `${policy.what} redirected to ${onApiForRedirect.path}`)
+    }
+    if (policy.follow === "never") throw redirected(policy.what, next, onApiForRedirect)
     const onApi = next.protocol === "https:" ? apiTarget(next, method as HttpMethod, deps.endpoints) : undefined
     if (hop >= MAX_REDIRECTS) throw new SourceError({ code: "UNAVAILABLE", what: `GitHub redirected more than ${MAX_REDIRECTS} times`, next: "Try again later." })
     if (next.protocol !== "https:") throw invalid("GitHub redirected to a non-HTTPS address", "Try again later.")
-    if (onApi) current = onApi.url
-    else if (policy.follow === "storage") current = next
+    if (onApi) {
+      assertScopedPath(deps.repositories, onApi.path, `${policy.what} redirected to ${onApi.path}`)
+      current = onApi.url
+    } else if (policy.follow === "storage") current = next
     else {
       throw new SourceError({
         code: "PERMISSION_DENIED",
@@ -560,15 +655,80 @@ function scopes(header: string | null): string[] {
 }
 
 /**
- * The next page, as a REST target on the API base; a link off the API base, or one whose path the plugin would not send
- * as written, ends the pagination silently: the result's `pagination.more` is then false.
+ * The next page, as a REST target on the API base. A malformed or off-base `next` link fails explicitly: a partial page
+ * is never returned as if pagination had ended.
  */
-function nextLink(response: Response, endpoints: Endpoints): RestTarget | undefined {
+function nextLink(
+  response: Response,
+  endpoints: Endpoints,
+  path: string,
+  allowed: ReadonlySet<string> | undefined,
+): RestTarget | undefined {
   const link = response.headers.get("link")
-  const match = link && /<([^>]+)>\s*;\s*rel="next"/.exec(link)
-  if (!match) return undefined
-  const url = URL.parse(match[1]!)
-  return url ? quietly(() => apiTarget(url, "GET", endpoints)) : undefined
+  if (link === null) return undefined
+  let candidate: string | undefined
+  let sawNext = false
+  for (const match of link.matchAll(/<([^>]*)>\s*;\s*([^,<]*)/g)) {
+    const params = match[2] ?? ""
+    let rel = false
+    for (const relation of params.matchAll(/rel\s*=\s*(?:"([^"]*)"|([^\s;,]+))/gi)) {
+      const values = (relation[1] ?? relation[2] ?? "").split(/\s+/)
+      if (values.includes("next")) rel = true
+    }
+    if (!rel) continue
+    sawNext = true
+    candidate = match[1]
+    break
+  }
+  if (!sawNext) {
+    if (/rel\s*=\s*(?:"[^"]*\bnext\b[^"]*"|next\b)/i.test(link)) {
+      throw new SourceError({
+        code: "UNAVAILABLE",
+        what: `GitHub answered ${path} with a malformed next-page Link header`,
+        next: "Call api again without paginate, or read one page at a time.",
+      })
+    }
+    return undefined
+  }
+  const rawCandidate = candidate ?? ""
+  const rawPath = /^https:\/\/[^/?#]+([^?#]*)/.exec(rawCandidate)?.[1] ?? ""
+  if (/%(?:2e|2f|5c)/i.test(rawPath) || rawPath.split("/").some((part) => part === "." || part === "..")) {
+    throw new SourceError({
+      code: "UNAVAILABLE",
+      what: `GitHub answered ${path} with a next-page link that hides a dot segment or encoded separator`,
+      next: "Call api again without paginate, or read one page at a time.",
+    })
+  }
+  const url = URL.parse(rawCandidate)
+  if (url === null || url.protocol !== "https:") {
+    throw new SourceError({
+      code: "UNAVAILABLE",
+      what: `GitHub answered ${path} with an invalid next-page link`,
+      next: "Call api again without paginate, or read one page at a time.",
+    })
+  }
+  if (url.origin !== new URL(endpoints.api).origin || !onApiBase(url, endpoints)) {
+    throw new SourceError({
+      code: "PERMISSION_DENIED",
+      what: `GitHub answered ${path} with a next-page link outside its API, to ${url.host}, and the plugin does not follow it`,
+      next: "Call api again without paginate, or read one page at a time.",
+    })
+  }
+  let target: RestTarget | undefined
+  try {
+    target = apiTarget(url, "GET", endpoints)
+  } catch {
+    target = undefined
+  }
+  if (target !== undefined) {
+    assertScopedPath(allowed, target.path, `The next page of ${path}`)
+    return target
+  }
+  throw new SourceError({
+    code: "UNAVAILABLE",
+    what: `GitHub answered ${path} with a next-page link the plugin will not send as written`,
+    next: "Call api again without paginate, or read one page at a time.",
+  })
 }
 
 /** The list inside a page: the page itself, or the only array field of a list object. */

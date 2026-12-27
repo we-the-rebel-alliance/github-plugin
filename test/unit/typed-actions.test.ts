@@ -261,8 +261,15 @@ async function registered(runtime = runtimeFor()) {
       },
     },
     tool: {
-      async transform(callback: (editor: { namespace(value: { readonly name: string }): void; add(tool: unknown): void }) => void) {
-        callback({ namespace() {}, add() {} })
+      async transform(
+        callback: (editor: {
+          namespace(value: { readonly name: string }): void
+          add(tool: unknown): void
+          list(): readonly { readonly id: string; readonly options?: { readonly permission?: unknown } }[]
+          update(id: string, update: (tool: Record<string, unknown>) => void): void
+        }) => void,
+      ) {
+        callback({ namespace() {}, add() {}, list: () => [], update() {} })
         return { async dispose() {} }
       },
     },

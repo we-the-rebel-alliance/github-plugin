@@ -19,7 +19,7 @@ export const TOKEN_PERMISSIONS = {
   discussions: "Discussions",
 } as const
 
-/** Organisation permissions for the team, issue type and member tools; not prefilled. */
+/** Organization permissions for the team, issue type and member tools; not prefilled. */
 const ORGANIZATION_PERMISSIONS = { members: "Members", issue_types: "Issue Types" } as const
 
 /** The name GitHub's token page shows for a permission parameter, or the parameter itself. */

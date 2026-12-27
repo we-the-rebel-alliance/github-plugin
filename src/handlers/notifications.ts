@@ -33,7 +33,7 @@ const INPUT: JsonSchema = {
   type: "object",
   properties: {
     source: { type: "string", description: "The source to read; only github." },
-    limit: { type: "integer", minimum: 1, maximum: 30, description: "The most notifications to list, newest first; default 20." },
+    limit: { type: "integer", minimum: 1, maximum: 30, default: 20, description: "The most notifications to list, newest first; default 20." },
   },
   additionalProperties: false,
 }
@@ -42,15 +42,23 @@ const INPUT: JsonSchema = {
 export function notificationsHandler(runtime: HandlerRuntime): MethodHandler {
   return {
     description:
-      "Read the signed-in user's newest GitHub notifications, read and unread, newest first, as an inbox snapshot: each item carries its id, title, repository, time and a web page, and an unread one is marked important. `unread` counts the inbox only when the read saw all of it, and is null for a sample. Use the mcp:list_notifications tool for filters beyond the newest few.",
+      "Read the signed-in user's GitHub notifications as an inbox snapshot, newest first: id, title, repository, time, URL and important marker; unread counts only a whole inbox. Inputs: source (\"github\"), limit (1-30, default 20). Use list_notifications for filters.",
     input: INPUT,
     output: SNAPSHOT,
     async run(input, call) {
       const source = input.source
       if (source !== undefined && (typeof source !== "string" || source !== SOURCE)) refuseSource(runtime.plugin, String(source))
+      if (Object.hasOwn(input, "scope")) refuseInput(["scope is not a filter of github.notifications; the inbox source is read whole"])
       const limit = input.limit
       if (limit !== undefined && (typeof limit !== "number" || !Number.isInteger(limit) || limit < 1 || limit > 30)) {
         refuseInput(["limit must be an integer from 1 to 30"])
+      }
+      if (runtime.repositories(call.account) !== undefined) {
+        throw new SourceError({
+          code: "PERMISSION_DENIED",
+          what: "the notifications inbox spans every repository and cannot be restricted to a repositories ceiling",
+          next: "Remove the account's repositories ceiling, or use a repository-scoped method.",
+        })
       }
       const credential = await credentialFor(runtime, call)
       try {

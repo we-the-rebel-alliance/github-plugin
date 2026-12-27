@@ -1,0 +1,51 @@
+{
+  "neutral": {
+    "stage": "review",
+    "account": "sample-account",
+    "scopes": ["repo", "read:org", "read:user"]
+  },
+  "brands": [
+    {
+      "name": "Sample Host",
+      "accent": "#3454bc",
+      "stage": "review"
+    },
+    {
+      "name": "Second & Host",
+      "accent": "#7a2e1d",
+      "stage": "waiting"
+    }
+  ],
+  "target": {
+    "host": "github.com",
+    "subject": "ana-work",
+    "workspace": "example-work",
+    "provider": "github",
+    "alias": "work",
+    "attempt": "attempt-1"
+  },
+  "observation": {
+    "target": {
+      "host": "github.com",
+      "subject": "ana-work",
+      "workspace": "example-work",
+      "provider": "github",
+      "alias": "work",
+      "attempt": "attempt-1"
+    },
+    "state": "ready",
+    "grantedScopes": ["repo", "read:user"]
+  },
+  "wrongAccount": {
+    "target": {
+      "host": "github.com",
+      "subject": "ana-personal",
+      "workspace": "example-work",
+      "provider": "github",
+      "alias": "work",
+      "attempt": "attempt-1"
+    },
+    "state": "ready",
+    "grantedScopes": ["repo", "read:org"]
+  }
+}

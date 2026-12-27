@@ -89,6 +89,6 @@ npx plugin-kit record --account personal
 
 Releases are tags, not npm packages. A release is prepared in one pull request,
 `chore(release): prepare vX.Y.Z`: the version in `package.json` and `package-lock.json`, the `CHANGELOG.md` section, and
-`npx plugin-kit docs` if the manifest changed. The owner pushes the tag after `master`'s CI passed; the release workflow
+`npx plugin-kit docs` if the manifest changed. An annotated tag `v<version>` on a green commit of `master` starts the release workflow, which
 checks that the tag is on `master` and names the version, packs the committed `dist/`, and creates the GitHub release
 with the tarball, the conformance report and `SHA256SUMS`.

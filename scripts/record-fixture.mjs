@@ -9,8 +9,9 @@ import { mkdirSync, writeFileSync } from "node:fs"
 import { generateKeyPairSync } from "node:crypto"
 import { signGrant } from "@we-the-rebel-alliance/plugin-contract/grant"
 import { manifest, packageName } from "../src/manifest.ts"
+import { handlersFor } from "../src/handlers/index.ts"
 import { NOW } from "../test/support/github-fake.ts"
-import { recordAction, runtimeFor, run } from "../test/support/runtime.ts"
+import { callFor, recordAction, runtimeFor, run } from "../test/support/runtime.ts"
 
 const runtime = runtimeFor()
 const activitySource = manifest.sources.find((item) => item.id === "github.activity")
@@ -27,7 +28,7 @@ const since = "2026-11-01T00:00:00.000Z"
 const apiWrite = { method: "POST", path: "/repos/example/work/issues", body: { title: "A test issue" } }
 
 /** One replayable input per action, so every preview answers a plan the commit can run. */
-export const ACTION_INPUTS = {
+const ACTION_INPUTS = {
   "github.api": apiWrite,
   "github.revoke": {},
   "github.comment": { owner: "example", repo: "work", number: 7, body: "The runbook is linked from the issue." },
@@ -78,8 +79,10 @@ const inbox = await run(runtime, "notifications", { source: "github", limit: 20 
 const sent = []
 const status = await run(runtime, "status", {}, "work", sent)
 // One change, so the fixture names every event the manifest declares: changed after the write, status and account from
-// the status read.
-await run(runtime, "api", { method: "POST", path: "/repos/example/work/issues", body: { title: "A test issue" } }, "work", sent)
+// the status read. Direct api writes are refused, so the write goes through the reviewed plan and commit.
+const apiTable = handlersFor(runtime)
+const apiPlan = await apiTable["plan_api"].run(apiWrite, callFor("work"))
+await apiTable["commit_api"].run({}, { ...callFor("work", sent), plan: apiPlan })
 const emitted = [...new Set(sent.map((item) => item.event))]
 
 // One non-local action proves the grant verifier: a valid grant and #40's four refusals. The key is the fixture's own,

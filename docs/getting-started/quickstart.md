@@ -11,8 +11,8 @@ alias is in the tool name: `github_<tool>` for `default` and `github-<alias>_<to
 
 ## Ask the API for what the tools lack
 
-`api` sends one REST or GraphQL call with the same credential. It is one `admin` method, so OpenCode asks before every
-call, a read included:
+`api` reads one REST or GraphQL call with the same credential. It is one `admin` method, so OpenCode asks before every
+call, a read included. Direct writes through `api` are refused; for a write use `plan_api` then `commit_api`:
 
 ```js
 await tools.github.api({
@@ -47,8 +47,8 @@ for (const row of table.data.rows) console.log(row.kind, row.number, row.title)
 ```
 
 A dashboard declares `github.issues` as a provider with those params and picks the row fields it draws. The source is a
-sample, not a total; use the vendor's `list_issues` and `search_issues` tools for totals and filters beyond `state` and
-`kind`.
+sample, not a total; use the vendor's `list_issues` for structured filters and `search_issues` for GitHub search
+qualifiers and totals.
 
 ## Read a page of activity
 
@@ -65,9 +65,10 @@ has the full recipe.
 
 ## Where the account goes
 
-`api`, `events_list`, `issues` and `probe` take `account` when more than one alias is configured. The pass-through MCP
-tools take none: the alias is in the tool name, `github_<tool>` for `default` and `github-<alias>_<tool>` for another
-alias.
+`api`, `events_list`, `issues` and `probe` take `account`; pass it explicitly. With more than one alias and no account,
+the call is refused with `ACCOUNT_REQUIRED`. The pass-through MCP read tools take none: the alias is in the tool name,
+`github_<tool>` for `default` and `github-<alias>_<tool>` for another alias. An alias with a `host` or a `repositories`
+ceiling has no pass-through MCP tools.
 
 ## Next
 

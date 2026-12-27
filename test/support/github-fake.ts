@@ -15,15 +15,23 @@ export const ACCOUNTS: Readonly<Record<string, Credential>> = {
     get token() {
       return WORK_ACCESS
     },
+    id: "4242001",
     login: "ana-work",
+    issuer: "https://github.com",
+    revision: "fixture-work|github-token|4242001|ana-work|github.com|https://github.com",
   },
   personal: {
     get token() {
       return PERSONAL_ACCESS
     },
+    id: "4242002",
     login: "ana-personal",
+    issuer: "https://github.com",
+    revision: "fixture-personal|github-token|4242002|ana-personal|github.com|https://github.com",
   },
 }
+
+const USER_IDS: Readonly<Record<string, number>> = { "ana-work": 4242001, "ana-personal": 4242002 }
 
 interface RawIssue {
   readonly id: number
@@ -298,12 +306,13 @@ function graphqlRepository(account: AccountData, variables: Record<string, unkno
   return { issues: { nodes: issues }, pullRequests: { nodes: pullRequests } }
 }
 
-/** What one fake GitHub recorded: the requests, without a token, so a test can check what was asked. */
 /** What one test adds to the work account: extra issues at times it chooses. */
 export interface FakeOptions {
   readonly extraWorkIssues?: readonly RawIssue[]
   /** API paths that answer 500 this time, to exercise a partial page. */
   readonly failPaths?: readonly string[]
+  /** Refuse REST and GraphQL paths for a repository another account owns, as GitHub does. */
+  readonly strictRepositories?: boolean
 }
 
 interface FakeGitHub {
@@ -342,7 +351,13 @@ export function createFakeGitHub(options: FakeOptions = {}): FakeGitHub {
     if (account === undefined) return json({ message: "Bad credentials" }, 401)
 
     if (options.failPaths?.includes(pathname)) return json({ message: "Server error" }, 500)
-    if (pathname === "/user") return json({ login })
+    if (options.strictRepositories) {
+      const repositoryPath = /^\/repos\/([^/]+)\/([^/]+)(?:\/|$)/.exec(pathname)
+      if (repositoryPath !== null && `${repositoryPath[1]}/${repositoryPath[2]}` !== repositoryOf(account)) {
+        return json({ message: "Not Found" }, 404)
+      }
+    }
+    if (pathname === "/user") return json({ id: USER_IDS[login], login })
     if (pathname === "/search/issues") {
       const query = url.searchParams.get("q") ?? ""
       const pullRequest = query.includes("is:pull-request")

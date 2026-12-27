@@ -7,7 +7,7 @@ import { SOURCE } from "../provider/events.ts"
 /** `probe`: the owner and the provider sign-in's scopes for one account. */
 export function probeHandler(runtime: HandlerRuntime): MethodHandler {
   return {
-    description: "Read the signed-in GitHub owner for one account. Use it to tell accounts apart; it reads no content.",
+    description: 'Verify one GitHub account with GET /user and return its immutable owner id (github:<numeric id>) and current login; reads no content. Input: optional source "github"; account selects the alias. Use status to inspect every alias and next step.',
     input: {
       type: "object",
       properties: { source: { type: "string", description: "The source to probe; only github." } },
@@ -22,7 +22,13 @@ export function probeHandler(runtime: HandlerRuntime): MethodHandler {
       try {
         const answer = await runtime.provider.probe({
           credential,
-          request: { alias: call.account, login: credential.login, host: credential.host, service: serviceOf(credential) },
+          request: {
+            alias: call.account,
+            userId: credential.id,
+            host: credential.host,
+            issuer: credential.issuer,
+            service: serviceOf(credential),
+          },
         })
         await runtime.accounts.clear(call.account)
         return answer

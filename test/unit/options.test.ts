@@ -11,6 +11,7 @@ test("the defaults are the narrow set the manifest states", () => {
   assert.equal(options.lockdown, false)
   assert.deepEqual(options.toolsets, DEFAULT_TOOLSETS)
   assert.deepEqual(options.scopes, ["repo", "read:org"])
+  assert.equal(options.repositories, undefined)
   assert.equal(options.clientId, undefined)
   assert.equal(options.appSlug, undefined)
 })
@@ -22,6 +23,7 @@ test("an option the person sets wins over its default", () => {
     allowUntestedHost: true,
     lockdown: true,
     toolsets: ["context", "repos"],
+    repositories: ["example/work"],
     clientId: "Iv1.0123456789abcdef",
     appSlug: "our-github-app",
     scopes: ["repo"],
@@ -31,6 +33,7 @@ test("an option the person sets wins over its default", () => {
   assert.equal(options.allowUntestedHost, true)
   assert.equal(options.lockdown, true)
   assert.deepEqual(options.toolsets, ["context", "repos"])
+  assert.deepEqual(options.repositories, ["example/work"])
   assert.equal(options.clientId, "Iv1.0123456789abcdef")
   assert.equal(options.appSlug, "our-github-app")
   assert.deepEqual(options.scopes, ["repo"])
@@ -40,6 +43,7 @@ test("a repeated toolset or scope is kept once, in its order", () => {
   const options = loadOptions({ toolsets: ["repos", "issues", "repos"], scopes: ["repo", "repo", "read:org"] })
   assert.deepEqual(options.toolsets, ["repos", "issues"])
   assert.deepEqual(options.scopes, ["repo", "read:org"])
+  assert.equal(options.repositories, undefined)
 })
 
 test("an unknown option is OPTIONS_INVALID, never ignored", () => {
@@ -93,4 +97,17 @@ test("the connection screen describes the default device sign-in scopes", () => 
   const { connection } = JSON.parse(readFileSync(file, "utf8"))
   const scopes = [...loadOptions(undefined).scopes]
   assert.deepEqual(Object.keys(connection.scopeDescriptions).sort(), scopes.sort())
+})
+
+test("repositories are normalized sorted unique owner/repo values, per alias or global", () => {
+  const options = loadOptions({
+    repositories: ["example/work", "example/other", "example/work"],
+    accounts: { restricted: { repositories: ["example/only"] } },
+  })
+  assert.deepEqual(options.repositories, ["example/other", "example/work"])
+  assert.deepEqual(options.accounts["restricted"]?.repositories, ["example/only"])
+  for (const value of [[], ["example"], ["../work"], ["example/.."], [7], "example/work"]) {
+    assert.throws(() => loadOptions({ repositories: value }), /OPTIONS_INVALID:/, JSON.stringify(value))
+    assert.throws(() => loadOptions({ accounts: { work: { repositories: value } } }), /OPTIONS_INVALID:/, JSON.stringify(value))
+  }
 })

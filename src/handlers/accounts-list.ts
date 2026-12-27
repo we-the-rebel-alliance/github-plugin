@@ -31,7 +31,7 @@ const ACCOUNTS_LIST_OUTPUT = {
 /** List every signed-in GitHub alias without failing on signed-out aliases. */
 export function accountsListHandler(runtime: HandlerRuntime): MethodHandler {
   return {
-    description: "List every signed-in GitHub account alias with its login, host and active state.",
+    description: "List every signed-in GitHub alias with its login, host and active flag; takes no input and omits signed-out aliases. Use status to see every alias state, problems and next step, or probe to verify one alias token.",
     input: EMPTY,
     output: ACCOUNTS_LIST_OUTPUT,
     async run(_input, call: MethodCall) {

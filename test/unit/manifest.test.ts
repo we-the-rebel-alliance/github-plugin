@@ -6,9 +6,22 @@ import { manifest, packageName, version } from "../../src/manifest.ts"
 
 const methods = Object.entries(manifest.methods)
 
-test("the package is the github plugin at 0.0.11", () => {
+const REPOSITORIES_SCOPE = {
+  keys: [
+    {
+      key: "repositories",
+      kind: "set",
+      independent: false,
+      dynamic: false,
+      describe: "Repositories the person selected, each written owner/repo; a read must name one of them.",
+    },
+  ],
+  describe: "Repositories to read, each written as owner/repo.",
+}
+
+test("the package is the github plugin at 0.0.0-beta", () => {
   assert.equal(packageName, "@we-the-rebel-alliance/github-plugin")
-  assert.equal(version, "0.0.11")
+  assert.equal(version, "0.0.0-beta")
   assert.equal(manifest.plugin.name, "github")
   assert.equal(manifest.plugin.title, "GitHub")
   assert.equal(manifest.plugin.vendor.id, "github")
@@ -17,9 +30,9 @@ test("the package is the github plugin at 0.0.11", () => {
 test("the manifest is the contract's, and the namespace line fits its budget", () => {
   const checked = checkManifest(manifest)
   assert.equal(checked.ok, true, checked.ok ? "" : checked.problems.join("; "))
-  assert.ok(manifest.plugin.summary.length <= 400)
-  assert.equal(manifest.plugin.host.opencode, ">=2.5.1 <2.7.0")
-  assert.deepEqual(manifest.plugin.host.tested, ["2.6.4", "2.5.1"])
+  assert.ok(manifest.plugin.summary.length <= 300)
+  assert.equal(manifest.plugin.host.opencode, "2.6.7")
+  assert.deepEqual(manifest.plugin.host.tested, [])
 })
 
 test("every callable is declared once: 125 methods, the inventory's classes", () => {
@@ -42,7 +55,12 @@ test("the methods that take an account say so, and only status, accounts_list an
   assert.deepEqual(manifest.methods["probe"]?.operations, ["users.get"])
   assert.deepEqual(manifest.methods["events_list"]?.operations, ["search.issues", "search.commits", "notifications.list"])
   assert.equal(manifest.methods["api"]?.class, "admin")
-  assert.deepEqual(manifest.methods["api"]?.operations, ["rest.read", "rest.write", "graphql.query", "graphql.mutation", "download", "upload"])
+  assert.deepEqual(manifest.methods["api"]?.operations, ["rest.read", "graphql.query", "download"])
+  assert.deepEqual(manifest.methods["commit_api"]?.operations, ["rest.write", "graphql.mutation", "upload"])
+  const preview = (manifest.actions[0]?.output as { anyOf?: readonly { properties?: Record<string, unknown> }[] } | undefined)?.anyOf?.[0]
+  assert.ok(preview?.properties?.["account"] !== undefined)
+  assert.ok(preview?.properties?.["targets"] !== undefined)
+  assert.ok(preview?.properties?.["permissions"] !== undefined)
 })
 
 test("a pass-through tool's operation is its own name, and the dangerous names carry their class", () => {
@@ -56,6 +74,11 @@ test("a pass-through tool's operation is its own name, and the dangerous names c
   assert.equal(manifest.methods["mcp:update_issue_comment"]?.class, "send")
   assert.equal(manifest.methods["mcp:create_repository_ruleset"]?.class, "admin")
   assert.equal(manifest.methods["mcp:custom_properties_write"]?.class, "admin")
+  for (const [name, item] of methods) {
+    if (!name.startsWith("mcp:") || item.class === "read") continue
+    const strict = ["send", "share", "delete", "admin", "export"].includes(item.class)
+    assert.equal(item.effect, strict ? "ask" : undefined, name)
+  }
 })
 
 test("the activity source is declared once, with its service, operations and limits", () => {
@@ -64,12 +87,14 @@ test("the activity source is declared once, with its service, operations and lim
   assert.equal(source.id, "github.activity")
   assert.equal(source.kind, "events")
   assert.equal(source.category, "code")
+  assert.equal(source.identityService, "github")
   assert.equal(source.method, "events_list")
   assert.deepEqual(source.input, { source: "github" })
   assert.equal(typeof source.service === "object" ? source.service.id : source.service, "github.activity")
   assert.equal(source.private, true)
   assert.equal(source.cost?.class, "free")
   assert.ok((source.maxBytes ?? 0) > 0 && (source.maxBytes ?? 0) <= 1_048_576)
+  assert.equal(source.scope, undefined, "the activity source is read whole")
   const operations = manifest.methods["events_list"]?.operations ?? []
   for (const operation of source.operations ?? []) assert.ok(operations.includes(operation), operation)
 })
@@ -92,6 +117,16 @@ test("the issues source is a snapshot table with a repository's owner, repo, sta
   assert.deepEqual(source.params?.["state"]?.enum, ["open", "closed", "all"])
   assert.deepEqual(source.params?.["kind"]?.enum, ["issues", "pull_requests", "both"])
   assert.equal(source.params?.["limit"]?.maximum, 100)
+  for (const [param, capability] of Object.entries({
+    owner: "github.issues.owner",
+    repo: "github.issues.repo",
+    state: "github.issues.state",
+    kind: "github.issues.kind",
+    limit: "github.issues.limit",
+  })) {
+    assert.deepEqual(source.params?.[param]?.binding, { kind: "authority", capability }, param)
+  }
+  assert.deepEqual(source.scope, REPOSITORIES_SCOPE)
   const operations = manifest.methods["issues"]?.operations ?? []
   for (const operation of source.operations ?? []) assert.ok(operations.includes(operation), operation)
 })
@@ -113,6 +148,15 @@ test("the pulls source shares the issues method, and its input selects pull requ
   assert.deepEqual(source.params?.["state"]?.enum, ["open", "closed", "all"])
   // The fixed input's own key cannot be a param, so the source says pull requests one way only.
   assert.equal(source.params?.["kind"], undefined)
+  for (const [param, capability] of Object.entries({
+    owner: "github.pulls.owner",
+    repo: "github.pulls.repo",
+    state: "github.pulls.state",
+    limit: "github.pulls.limit",
+  })) {
+    assert.deepEqual(source.params?.[param]?.binding, { kind: "authority", capability }, param)
+  }
+  assert.deepEqual(source.scope, REPOSITORIES_SCOPE)
   const operations = manifest.methods["issues"]?.operations ?? []
   for (const operation of source.operations ?? []) assert.ok(operations.includes(operation), operation)
 })
@@ -133,6 +177,8 @@ test("the notifications source is an inbox snapshot read by the notifications me
   assert.equal(source.maxBytes, 65_536)
   assert.equal(source.params?.["limit"]?.maximum, 30)
   assert.equal(source.params?.["limit"]?.default, 20)
+  assert.deepEqual(source.params?.["limit"]?.binding, { kind: "authority", capability: "github.notifications.limit" })
+  assert.equal(source.scope, undefined, "the notifications source is read whole")
   assert.deepEqual(manifest.methods["notifications"]?.operations, ["notifications.list"])
   assert.equal(manifest.methods["notifications"]?.class, "read")
 })
@@ -172,7 +218,9 @@ test("the plugin's own writes are declared as actions, and pass-through tools ar
   ])
   const action = manifest.actions[0]!
   assert.equal(action.id, "github.api")
-  assert.equal(action.effect, "irreversible")
+  assert.deepEqual(action.effects, ["notify", "irreversible"])
+  assert.equal(action.reversible, false)
+  assert.ok(action.title.length > 0 && action.description.length > 0)
   assert.equal(manifest.methods[action.preview]?.class, "read")
   assert.equal(manifest.methods[action.preview]?.plans, true)
   assert.equal(manifest.methods[action.commit]?.commits, action.preview)
@@ -180,8 +228,11 @@ test("the plugin's own writes are declared as actions, and pass-through tools ar
   assert.notEqual(action.preview, action.commit)
   assert.equal(action.input["type"], "object")
   assert.deepEqual(untitledProperties(action.input, action.id), [])
+  assert.ok((action.input as { properties?: Record<string, unknown> }).properties?.["scope"] !== undefined)
   const revokeAction = manifest.actions[1]!
-  assert.equal(revokeAction.effect, "local")
+  assert.deepEqual(revokeAction.effects, ["local"])
+  assert.equal(revokeAction.reversible, false)
+  assert.ok(revokeAction.title.length > 0 && revokeAction.description.length > 0)
   assert.equal(manifest.methods[revokeAction.preview]?.plans, true)
   assert.equal(manifest.methods[revokeAction.commit]?.commits, revokeAction.preview)
   assert.deepEqual(untitledProperties(revokeAction.input, revokeAction.id), [])
@@ -211,17 +262,21 @@ test("every typed action names its own preview and commit, with a titled input, 
       assert.ok(manifest.sources.some((source) => source.id === prefix || source.id.startsWith(`${prefix}.`)), `${action.id}: ${prefix}`)
     }
   }
-  // A merge cannot be undone, and a label or a notification read can.
+  // A merge is irreversible; no action declares a separate undo action, so every action is reversible: false.
   const merge = manifest.actions.find((action) => action.id === "github.pr-merge")
-  assert.equal(merge?.effect, "irreversible")
-  assert.equal(merge?.reversible, undefined)
-  for (const id of ["github.label-add", "github.notification-read"]) {
-    const action = manifest.actions.find((held) => held.id === id)
-    assert.equal(action?.effect, "local", id)
-    assert.equal(action?.reversible, true, id)
+  assert.deepEqual(merge?.effects, ["notify", "irreversible"])
+  for (const action of manifest.actions) {
+    assert.equal(action.reversible, false, action.id)
+    assert.equal(Object.hasOwn(action, "undo"), false, action.id)
+    assert.ok(action.title.length > 0 && action.title.length <= 80, action.id)
+    assert.ok(action.description.length > 0 && action.description.length <= 500, action.id)
+    assert.ok(Array.isArray(action.effects) && action.effects.length > 0, action.id)
   }
-  for (const id of ["github.comment", "github.pr-review"]) {
-    assert.equal(manifest.actions.find((held) => held.id === id)?.effect, "notify", id)
+  for (const id of ["github.comment", "github.issue-create", "github.issue-update", "github.pr-review", "github.pr-create", "github.label-add"]) {
+    assert.deepEqual(manifest.actions.find((held) => held.id === id)?.effects, ["notify"], id)
+  }
+  for (const id of ["github.revoke", "github.notification-read"]) {
+    assert.deepEqual(manifest.actions.find((held) => held.id === id)?.effects, ["local"], id)
   }
 })
 
@@ -252,7 +307,9 @@ test("the options carry access, accounts and the plugin's own settings, each wit
   assert.equal(options.properties["access"]?.default, "all")
   assert.equal((options.properties["allowUntestedHost"] as { default?: unknown } | undefined)?.default, false)
   assert.ok(options.properties["accounts"] !== undefined)
+  assert.ok(options.properties["repositories"] !== undefined)
   const profile = (options.properties["accounts"] as { additionalProperties?: { properties?: Record<string, unknown> } }).additionalProperties
   assert.ok(profile?.properties?.["host"] !== undefined)
+  assert.ok(profile?.properties?.["repositories"] !== undefined)
   assert.deepEqual(manifest.accounts?.via, "mcp")
 })
