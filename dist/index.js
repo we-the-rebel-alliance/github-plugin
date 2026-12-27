@@ -1,6 +1,6 @@
 import { createRequire } from "node:module";
 const require = createRequire(import.meta.url);
-// @we-the-rebel-alliance/github-plugin 0.0.0-beta.3. Built by scripts/bundle.mjs; do not edit.
+// @we-the-rebel-alliance/github-plugin 0.0.0-beta.4. Built by scripts/bundle.mjs; do not edit.
 var __create = Object.create;
 var __defProp = Object.defineProperty;
 var __getOwnPropDesc = Object.getOwnPropertyDescriptor;
@@ -29213,10 +29213,11 @@ var NOTIFICATION_LOOKBACK_MS = 6 * 60 * 6e4;
 var LOOKBACK_REMEMBERED = 16;
 var AFTER_SECOND = "\uFFFF";
 var COVERED = /* @__PURE__ */ new Set(["Issue", "PullRequest"]);
-var STREAMS = ["i", "p", "c", "n"];
+var STREAMS = ["i", "p", "r", "c", "n"];
 var STREAM_IDS = {
   i: "github:issues",
   p: "github:pull_requests",
+  r: "github:review_requests",
   c: "github:commits",
   n: "github:notifications"
 };
@@ -29348,10 +29349,21 @@ function notificationItem(raw, account) {
     })
   };
 }
+function throwHttpError(path, output) {
+  if (output.status === 429 || output.rateLimited === true) {
+    throw new SourceError({
+      code: "RATE_LIMITED",
+      what: `GitHub rate-limited ${path} with ${output.status}`,
+      next: output.nextStep ?? "Wait for the rate limit to reset, then call events_list again with the same cursor.",
+      ...output.retryAfterSec !== void 0 ? { retryAfterSec: output.retryAfterSec } : {}
+    });
+  }
+  fail3("UNAVAILABLE", `GitHub answered ${path} with ${output.status}`, output.nextStep ?? "Call events_list again with the same cursor; if it keeps failing, read the plugin's status.");
+}
 async function list2(get, path, query, pick4, allowed = [], maxBytes) {
   const output = await get(path, query, maxBytes);
   if (allowed.includes(output.status)) return void 0;
-  if (!output.ok) fail3("UNAVAILABLE", `GitHub answered ${path} with ${output.status}`, output.nextStep ?? "Call events_list again with the same cursor; if it keeps failing, read the plugin's status.");
+  if (!output.ok) throwHttpError(path, output);
   const items = pick4(output.data);
   if (!Array.isArray(items) && !output.truncated) fail3("UNAVAILABLE", `GitHub answered ${path} without a list`, "Call events_list again with the same cursor; if it keeps failing, read the plugin's status.");
   const data = record3(output.data) ? output.data : {};
@@ -29371,10 +29383,12 @@ var secondOf = (at) => Math.floor(at / 1e3) * 1e3;
 async function search(get, spec, from, need, budget, end) {
   const hold = { items: [], complete: false, last: from.t, start: from };
   const cut3 = secondOf(end);
+  const startFloor = secondOf(startOf(from));
   const items = [];
   const keys = /* @__PURE__ */ new Set();
   let last = from.t;
-  let at = startOf(from);
+  let at = startFloor;
+  let upper = cut3;
   let size = SEARCH_PER_PAGE;
   let read = false;
   let requests = 0;
@@ -29387,7 +29401,7 @@ async function search(get, spec, from, need, budget, end) {
     return true;
   };
   while (take()) {
-    const answer = await searchPage(get, spec, `${isoSeconds(at)}..${isoSeconds(cut3)}`, 1, size);
+    const answer = await searchPage(get, spec, `${isoSeconds(at)}..${isoSeconds(upper)}`, 1, size);
     if (answer === OVER) {
       if (size > SEARCH_SMALL_PAGE) {
         size = SEARCH_SMALL_PAGE;
@@ -29397,13 +29411,26 @@ async function search(get, spec, from, need, budget, end) {
       if (items.length > 0) return { ...hold, stuck: at, ...lost() };
       return pastLarge(get, spec, from, at, cut3, budget);
     }
-    if (answer.incomplete) return hold;
+    if (answer.incomplete) {
+      if (upper > at && requests < SEARCH_PAGES && budget.left > 0) {
+        const half = Math.floor((upper - at) / 2e3) * 1e3;
+        upper = half > 0 ? at + half : at;
+        continue;
+      }
+      if (items.length > 0 && items.some((item3) => item3.t < last)) {
+        return { items: items.sort(compare), complete: false, last, start: from, ...lost() };
+      }
+      if (items.length === 0 && at > startFloor) {
+        return { items: [], complete: false, last: at, start: { t: at - 1e3, i: AFTER_SECOND }, ...lost() };
+      }
+      return hold;
+    }
     read = true;
     let newest = at;
     for (const raw of answer.items) {
       const item3 = spec.make(raw);
       if (!item3) continue;
-      if (item3.t <= end) newest = Math.max(at, item3.t);
+      if (item3.t <= end) newest = Math.max(newest, item3.t);
       const key = `${item3.id}@${item3.t}`;
       if (compare(item3, from) > 0 && !keys.has(key)) {
         keys.add(key);
@@ -29411,8 +29438,14 @@ async function search(get, spec, from, need, budget, end) {
       }
     }
     const ended = answer.items.length === 0 || (answer.total !== void 0 ? answer.items.length >= answer.total : answer.items.length < size);
-    if (ended) return { items: items.sort(compare), complete: true, last, start: from, ...lost() };
-    last = Math.max(last, newest);
+    if (ended) {
+      if (upper >= cut3) return { items: items.sort(compare), complete: true, last, start: from, ...lost() };
+      last = Math.max(last, upper + 1e3);
+      at = upper + 1e3;
+      upper = cut3;
+      continue;
+    }
+    last = Math.max(last, secondOf(newest));
     const next = secondOf(newest);
     if (next > at) at = next;
     else {
@@ -29428,12 +29461,18 @@ async function search(get, spec, from, need, budget, end) {
       if (whole.oversized !== void 0) oversized ??= whole.oversized;
       last = Math.max(last, second + 1e3);
       at = second + 1e3;
-      if (at > cut3) return { items: items.sort(compare), complete: true, last, start: from, ...lost() };
+      if (at > upper) {
+        if (upper >= cut3) return { items: items.sort(compare), complete: true, last, start: from, ...lost() };
+        upper = cut3;
+      }
     }
     if (items.length > need && items.some((item3) => item3.t < last)) break;
   }
   if (!read) return hold;
-  if (items.every((item3) => item3.t === last)) return { ...hold, stuck: last, ...lost() };
+  if (items.length === 0 && at > startFloor) {
+    return { items: [], complete: false, last: at, start: { t: at - 1e3, i: AFTER_SECOND }, ...lost() };
+  }
+  if (items.every((item3) => secondOf(item3.t) === secondOf(last))) return { ...hold, stuck: secondOf(last), ...lost() };
   return { items: items.sort(compare), complete: false, last, start: from, ...lost() };
 }
 async function pastLarge(get, spec, from, at, cut3, budget) {
@@ -29472,11 +29511,12 @@ var walkOffset = (key) => {
   const match = WALK_KEY.exec(key);
   return match ? Number.parseInt(match[1], 36) : void 0;
 };
-async function searchSecond(get, spec, from, second, budget, first = false) {
+async function searchSecond(get, spec, from, rawSecond, budget, first = false) {
+  const second = secondOf(rawSecond);
   const hold = { items: [], complete: false, last: second + 1e3, start: from, held: true };
   const past = { t: second, i: AFTER_SECOND };
   const at = isoSeconds(second);
-  const after = from.t === second && from.walk !== void 0 ? walkOffset(from.i) : void 0;
+  const after = secondOf(from.t) === second && from.walk !== void 0 ? walkOffset(from.i) : void 0;
   const walking = after !== void 0;
   const begin = walking ? after + 1 : 0;
   const mayWalk = walking || first && compare(from, { t: second, i: "" }) <= 0;
@@ -29489,7 +29529,7 @@ async function searchSecond(get, spec, from, second, budget, first = false) {
   let oversized = false;
   let skippedTo;
   const walked = (ended) => {
-    const items = entries.filter((entry) => entry.offset >= begin).map((entry) => ({ ...entry.item, i: walkKey(entry.offset) }));
+    const items = entries.filter((entry) => entry.offset >= begin).map((entry) => ({ ...entry.item, t: second, i: walkKey(entry.offset) }));
     const lost = oversized ? { oversized: second } : {};
     const walk = { total: total ?? read, size };
     if (ended && items.length === 0) return { items: [], complete: false, last: second + 1e3, start: past, ...lost };
@@ -29530,7 +29570,7 @@ async function searchSecond(get, spec, from, second, budget, first = false) {
       answer.items.forEach((raw, index) => {
         const item3 = spec.make(raw);
         const offset = (page - 1) * size + index;
-        if (item3 && item3.t === second && offset >= begin && (walking || compare(item3, from) > 0) && !ids.has(item3.id)) {
+        if (item3 && secondOf(item3.t) === second && offset >= begin && (walking || compare(item3, from) > 0) && !ids.has(item3.id)) {
           ids.add(item3.id);
           entries.push({ offset, item: item3 });
         }
@@ -29554,14 +29594,33 @@ async function searchSecond(get, spec, from, second, budget, first = false) {
   }
 }
 var seenKey = (item3) => createHash7("sha256").update(`${item3.i}@${item3.t}`).digest("hex").slice(0, 8);
+var PERMANENT_NOTIFICATION_STATUSES = /* @__PURE__ */ new Set([404, 422]);
 async function notifications(get, state, account, cut3) {
   const { position } = state;
   const base2 = startOf(position);
   const before = isoSeconds(Math.floor(cut3 / 1e3) * 1e3 + 1e3);
   const ask = async (since2, page, perPage) => {
-    const read = await list2(get, "/notifications", { all: true, participating: true, since: isoSeconds(since2), before, per_page: perPage, page }, (data) => data, [401, 403, 404, 422], EVENTS_MAX_BYTES);
-    if (read?.truncated === true) fail3("TOO_LARGE", `GitHub's answer to /notifications is over ${EVENTS_MAX_BYTES / (1024 * 1024)} MB, the most events_list reads whole`, "Nothing in events_list changes it: the answer is over the bytes events_list reads whole.");
-    return read;
+    const output = await get("/notifications", { all: true, participating: true, since: isoSeconds(since2), before, per_page: perPage, page }, EVENTS_MAX_BYTES);
+    if (PERMANENT_NOTIFICATION_STATUSES.has(output.status)) return void 0;
+    if (output.status === 403 && output.rateLimited !== true) {
+      if (output.missingPermission === true) return void 0;
+      fail3("PERMISSION_DENIED", "GitHub refused /notifications with 403", output.nextStep ?? "Check the sign-in's notifications permission, then call events_list again with the same cursor.");
+    }
+    if (output.status === 401) {
+      fail3("UNAVAILABLE", "GitHub answered /notifications with 401", output.nextStep ?? "Verify the sign-in has the notifications scope, then call events_list again with the same cursor.");
+    }
+    if (!output.ok) throwHttpError("/notifications", output);
+    if (!Array.isArray(output.data) && !output.truncated) {
+      fail3("UNAVAILABLE", "GitHub answered /notifications without a list", "Call events_list again with the same cursor; if it keeps failing, read the plugin's status.");
+    }
+    if (output.truncated) {
+      fail3("TOO_LARGE", `GitHub's answer to /notifications is over ${EVENTS_MAX_BYTES / (1024 * 1024)} MB, the most events_list reads whole`, "Nothing in events_list changes it: the answer is over the bytes events_list reads whole.");
+    }
+    return {
+      items: Array.isArray(output.data) ? output.data : [],
+      incomplete: false,
+      truncated: false
+    };
   };
   const has = async (since2, n) => {
     const read = await ask(since2, n, 1);
@@ -29650,7 +29709,7 @@ var refuseCursor = () => fail3(
   START_AGAIN
 );
 var SEEN = /^([0-9a-f]{8})([0-9a-z]{1,11})$/;
-var CURSOR_FORMAT = 3;
+var CURSOR_FORMAT = 4;
 var CURSOR_MAX = 960;
 var timeText = (at) => at % 1e3 === 0 ? (at / 1e3).toString(36) : `~${at.toString(36)}`;
 var TIME2 = /^(~?)([0-9a-z]{1,11})$/;
@@ -29695,14 +29754,14 @@ function current(state) {
     if (t === void 0) return void 0;
     const i = entry[1];
     if (entry.length === 2) return { t, i };
-    if (index >= 3) return void 0;
+    if (index >= 4) return void 0;
     const total = typeof entry[2] === "string" && /^[0-9a-z]{1,3}$/.test(entry[2]) ? Number.parseInt(entry[2], 36) : void 0;
     const size = typeof entry[3] === "string" ? Number.parseInt(entry[3], 36) : void 0;
     const walks = entry.length === 4 && walkOffset(i) !== void 0 && total !== void 0 && total <= SEARCH_CAP && (size === 1 || size === SEARCH_SMALL_PAGE || size === SEARCH_PER_PAGE);
     return walks ? { t, i, walk: { total, size } } : void 0;
   });
   if (keys.length !== STREAMS.length || keys.some((key) => key === void 0)) return refuseCursor();
-  const from = { i: keys[0], p: keys[1], c: keys[2], n: keys[3] };
+  const from = { i: keys[0], p: keys[1], r: keys[2], c: keys[3], n: keys[4] };
   const times = ["g", "u", "q"].map((name) => state[name] === void 0 ? void 0 : timeOf(state[name]) ?? refuseCursor());
   if (!(Array.isArray(state["l"]) && state["l"].length === 2)) return refuseCursor();
   const lookback = state["l"];
@@ -29712,7 +29771,7 @@ function current(state) {
   if (Array.isArray(heldState) && heldState.length === 2) {
     const index = heldState[0];
     const second = timeOf(heldState[1]);
-    const stream = typeof index === "number" && index >= 0 && index <= 2 ? ["i", "p", "c"][index] : void 0;
+    const stream = typeof index === "number" && index >= 0 && index <= 3 ? ["i", "p", "r", "c"][index] : void 0;
     if (stream !== void 0 && second !== void 0) held = { stream, second };
   }
   return { ...withLookback(from, times, behind, lookback[1]), ...held === void 0 ? {} : { held } };
@@ -29776,8 +29835,9 @@ async function listEvents(get, input) {
     grant: revisionDigest(input.grant ?? "none"),
     account: revisionDigest(input.accountRevision ?? `${hostKey}|${issuer}|${userId}|${login}`)
   };
-  const start = { t: startTime(request, now), i: "" };
-  const state = request.cursor !== void 0 ? stateOf(request.cursor, alias, login, userId, hostKey, issuer, owner, revisions) : { from: { i: start, p: start, c: start, n: start }, notified: { position: start, floor: start.t + 1e3, seen: /* @__PURE__ */ new Map() } };
+  const rawStart = startTime(request, now);
+  const start = { t: request.since === void 0 ? secondOf(rawStart) : rawStart, i: "" };
+  const state = request.cursor !== void 0 ? stateOf(request.cursor, alias, login, userId, hostKey, issuer, owner, revisions) : { from: { i: start, p: start, r: start, c: start, n: start }, notified: { position: start, floor: start.t + 1e3, seen: /* @__PURE__ */ new Map() } };
   const from = state.from;
   const end = state.cut ?? Math.floor(now - SETTLE_MS);
   const failed = [];
@@ -29795,6 +29855,7 @@ async function listEvents(get, input) {
     // An item belongs to the stream that read it, so that stream's position moves past it.
     i: { path: "/search/issues", sort: "updated", query: (range) => `is:issue involves:${login} updated:${range}`, make: (raw) => streamOf(issueItem(raw, alias), "i") },
     p: { path: "/search/issues", sort: "updated", query: (range) => `is:pull-request involves:${login} updated:${range}`, make: (raw) => streamOf(issueItem(raw, alias), "p") },
+    r: { path: "/search/issues", sort: "updated", query: (range) => `is:pull-request review-requested:${login} -involves:${login} updated:${range}`, make: (raw) => streamOf(issueItem(raw, alias), "r") },
     c: { path: "/search/commits", sort: "committer-date", query: (range) => `author:${login} committer-date:${range}`, make: (raw) => commitItem(raw, alias) }
   };
   const searchGet = requiresSignIn(get, service);
@@ -29802,10 +29863,11 @@ async function listEvents(get, input) {
   const searched = {
     i: { items: [], complete: true, last: Number.POSITIVE_INFINITY, start: from.i },
     p: { items: [], complete: true, last: Number.POSITIVE_INFINITY, start: from.p },
+    r: { items: [], complete: true, last: Number.POSITIVE_INFINITY, start: from.r },
     c: { items: [], complete: true, last: Number.POSITIVE_INFINITY, start: from.c }
   };
-  const searchStreams = ["i", "p", "c"];
-  const heldSecond = (stream) => from[stream].walk !== void 0 ? from[stream].t : state.held?.stream === stream && state.held.second >= from[stream].t ? state.held.second : void 0;
+  const searchStreams = ["i", "p", "r", "c"];
+  const heldSecond = (stream) => from[stream].walk !== void 0 ? secondOf(from[stream].t) : state.held?.stream === stream && state.held.second >= secondOf(from[stream].t) ? state.held.second : void 0;
   const firsts = searchStreams.filter((stream) => heldSecond(stream) !== void 0).sort((a, b) => heldSecond(a) - heldSecond(b));
   const others = searchStreams.filter((stream) => !firsts.includes(stream) && startOf(from[stream]) <= end);
   for (const stream of firsts) {
@@ -29830,7 +29892,7 @@ async function listEvents(get, input) {
     }
     budget.left -= allowed - allowance.left;
   }
-  const stuck = ["i", "p", "c"].flatMap((stream) => searched[stream].stuck === void 0 ? [] : [{ stream, second: searched[stream].stuck }]);
+  const stuck = searchStreams.flatMap((stream) => searched[stream].stuck === void 0 ? [] : [{ stream, second: searched[stream].stuck }]);
   for (const { stream, second } of stuck.sort((a, b) => a.second - b.second || (a.stream < b.stream ? -1 : 1))) {
     try {
       searched[stream] = await searchSecond(searchGet, searches[stream], searched[stream].start, second, budget);
@@ -29859,6 +29921,7 @@ async function listEvents(get, input) {
   const positions = {
     i: searched.i.start,
     p: searched.p.start,
+    r: searched.r.start,
     c: searched.c.start,
     n: notified.readable ? notified.state.position : from.n
   };
@@ -29870,9 +29933,10 @@ async function listEvents(get, input) {
     const refused2 = refusedIds.has(item3.event.external_id);
     if (!refused2 && listed.length === fits) break;
     if (!refused2) listed.push(item3);
-    if (compare(item3, positions[item3.s]) > 0) {
-      const walk = item3.s === "n" ? void 0 : searched[item3.s].walk;
-      positions[item3.s] = { t: item3.t, i: item3.i, ...walk !== void 0 && walkOffset(item3.i) !== void 0 ? { walk } : {} };
+    const walk = item3.s === "n" ? void 0 : searched[item3.s].walk;
+    const nextPos = walk !== void 0 && walkOffset(item3.i) !== void 0 ? { t: secondOf(item3.t), i: item3.i, walk } : { t: item3.t, i: item3.i };
+    if (compare(nextPos, positions[item3.s]) > 0) {
+      positions[item3.s] = nextPos;
     }
     if (item3.s === "n") {
       seen.set(seenKey(item3), item3.t);
@@ -29887,22 +29951,24 @@ async function listEvents(get, input) {
   lookback = remembered.floor;
   for (const stream of searchStreams) {
     const { ends, items } = searched[stream];
-    if (ends && items.length > 0 && positions[stream].i === items[items.length - 1].i && positions[stream].t === items[0].t) positions[stream] = { t: items[0].t, i: AFTER_SECOND };
+    if (ends && items.length > 0 && positions[stream].i === items[items.length - 1].i && secondOf(positions[stream].t) === secondOf(items[0].t)) {
+      positions[stream] = { t: secondOf(items[0].t), i: AFTER_SECOND };
+    }
   }
   const held = searchStreams.flatMap((stream) => {
     const { held: wanting, ends, items, last } = searched[stream];
     const position = positions[stream];
     if (position.walk !== void 0) return [];
     if (wanting) return [{ stream, second: last - 1e3 }];
-    const second = items[0]?.t;
-    return ends && second !== void 0 && position.t === second && position.i !== AFTER_SECOND ? [{ stream, second }] : [];
+    const second = items[0] === void 0 ? void 0 : secondOf(items[0].t);
+    return ends && second !== void 0 && secondOf(position.t) === second && position.i !== AFTER_SECOND ? [{ stream, second }] : [];
   }).sort((a, b) => a.second - b.second)[0];
   const passed = notified.readable && !outside && state.notified.position.t < now - NOTIFICATION_RETENTION_MS;
   const entered = (stream, second) => compare(from[stream], { t: second, i: "" }) <= 0 && compare(positions[stream], { t: second, i: "" }) > 0;
   const lostSince = [
     ...notified.readable && (outside || notified.truncated || passed) ? [state.notified.position.t] : [],
-    ...["i", "p", "c"].flatMap((stream) => searched[stream].skipped ?? []),
-    ...["i", "p", "c"].flatMap((stream) => {
+    ...searchStreams.flatMap((stream) => searched[stream].skipped ?? []),
+    ...searchStreams.flatMap((stream) => {
       const second = searched[stream].oversized;
       return second !== void 0 && entered(stream, second) ? [second] : [];
     })
@@ -29947,7 +30013,7 @@ async function probeEvents(get, input) {
   }
   const output = await get("/user", {});
   if (output.status === 401) signIn2(service);
-  if (!output.ok) fail3("UNAVAILABLE", `GitHub answered /user with ${output.status}`, output.nextStep ?? "Read the plugin's status, then call probe again.");
+  if (!output.ok) throwHttpError("/user", output);
   const confirmed = verifiedUserOf(output.data);
   if (confirmed === void 0) fail3("UNAVAILABLE", "GitHub's answer to /user named no verified numeric account id and login", "Read the plugin's status, then call probe again.");
   if (confirmed.id !== input.userId) fail3("UNAVAILABLE", "The GitHub token belongs to another account than the sign-in recorded", `${signInStep(service)} Use the right account, then call probe again.`);
@@ -30683,6 +30749,130 @@ var ACCEPT = {
   "octet-stream": "application/octet-stream"
 };
 var METHODS = ["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE"];
+function publicApiOutput(output) {
+  if (output.rateLimited === void 0 && output.retryAfterSec === void 0 && output.missingPermission === void 0) return output;
+  const { rateLimited: _rateLimited, retryAfterSec: _retryAfterSec, missingPermission: _missingPermission, ...rest } = output;
+  return rest;
+}
+var MAX_RETRY_AFTER_SEC = 86400;
+var MONTHS = {
+  Jan: 0,
+  Feb: 1,
+  Mar: 2,
+  Apr: 3,
+  May: 4,
+  Jun: 5,
+  Jul: 6,
+  Aug: 7,
+  Sep: 8,
+  Oct: 9,
+  Nov: 10,
+  Dec: 11
+};
+var IMF_FIXDATE = /^(?:Mon|Tue|Wed|Thu|Fri|Sat|Sun), (\d{2}) (Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) (\d{4}) (\d{2}):(\d{2}):(\d{2}) GMT$/;
+var RFC850_DATE = /^(?:Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday), (\d{2})-(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)-(\d{2}) (\d{2}):(\d{2}):(\d{2}) GMT$/;
+var ASCTIME_DATE = /^(?:Mon|Tue|Wed|Thu|Fri|Sat|Sun) (Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) ( \d|\d{2}) (\d{2}):(\d{2}):(\d{2}) (\d{4})$/;
+var ISO_DATE_TIME = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2})(?:\.(\d+))?)?(Z|([+-])(\d{2}):(\d{2}))$/;
+function strictUtcMs(year, month, day, hour, minute, second, ms = 0) {
+  if (month < 0 || month > 11 || day < 1 || day > 31 || hour < 0 || hour > 23 || minute < 0 || minute > 59 || second < 0 || second > 59) return void 0;
+  const at = Date.UTC(year, month, day, hour, minute, second, ms);
+  const check2 = new Date(at);
+  if (!Number.isFinite(at) || check2.getUTCFullYear() !== year || check2.getUTCMonth() !== month || check2.getUTCDate() !== day || check2.getUTCHours() !== hour || check2.getUTCMinutes() !== minute || check2.getUTCSeconds() !== second) {
+    return void 0;
+  }
+  return at;
+}
+function parseDateHeaderMs(trimmed, nowMs) {
+  const imf = IMF_FIXDATE.exec(trimmed);
+  if (imf !== null) {
+    const month = MONTHS[imf[2]];
+    return month === void 0 ? void 0 : strictUtcMs(Number(imf[3]), month, Number(imf[1]), Number(imf[4]), Number(imf[5]), Number(imf[6]));
+  }
+  const rfc850 = RFC850_DATE.exec(trimmed);
+  if (rfc850 !== null) {
+    const month = MONTHS[rfc850[2]];
+    if (month === void 0) return void 0;
+    const twoDigit = Number(rfc850[3]);
+    const nowYear = new Date(nowMs).getUTCFullYear();
+    let year = Math.floor(nowYear / 100) * 100 + twoDigit;
+    if (year - nowYear > 50) year -= 100;
+    else if (nowYear - year > 50) year += 100;
+    return strictUtcMs(year, month, Number(rfc850[1]), Number(rfc850[4]), Number(rfc850[5]), Number(rfc850[6]));
+  }
+  const asctime = ASCTIME_DATE.exec(trimmed);
+  if (asctime !== null) {
+    const month = MONTHS[asctime[1]];
+    return month === void 0 ? void 0 : strictUtcMs(Number(asctime[6]), month, Number(asctime[2].trim()), Number(asctime[3]), Number(asctime[4]), Number(asctime[5]));
+  }
+  const iso = ISO_DATE_TIME.exec(trimmed);
+  if (iso !== null) {
+    const year = Number(iso[1]);
+    const month = Number(iso[2]) - 1;
+    const day = Number(iso[3]);
+    const hour = Number(iso[4]);
+    const minute = Number(iso[5]);
+    const second = iso[6] === void 0 ? 0 : Number(iso[6]);
+    const ms = iso[7] === void 0 ? 0 : Number(iso[7].padEnd(3, "0").slice(0, 3));
+    const wall = strictUtcMs(year, month, day, hour, minute, second, ms);
+    if (wall === void 0) return void 0;
+    if (iso[8] === "Z") return wall;
+    const offsetHour = Number(iso[10]);
+    const offsetMin = Number(iso[11]);
+    if (offsetHour > 23 || offsetMin > 59) return void 0;
+    const offsetMs = (offsetHour * 60 + offsetMin) * 6e4 * (iso[9] === "+" ? 1 : -1);
+    return wall - offsetMs;
+  }
+  return void 0;
+}
+function clampRetryAfterSec(seconds2) {
+  if (!Number.isFinite(seconds2) || seconds2 < 0) return void 0;
+  const rounded = Math.ceil(seconds2);
+  const normalized = rounded === 0 ? 0 : rounded;
+  return Math.min(normalized, MAX_RETRY_AFTER_SEC);
+}
+function parseRetryAfterSec(value, nowMs = Date.now()) {
+  if (value === null) return void 0;
+  const trimmed = value.trim();
+  if (trimmed === "") return void 0;
+  if (/^\d+(?:\.\d+)?$/.test(trimmed)) return clampRetryAfterSec(Number(trimmed));
+  const at = parseDateHeaderMs(trimmed, nowMs);
+  if (at === void 0) return void 0;
+  return clampRetryAfterSec(Math.max(0, (at - nowMs) / 1e3));
+}
+var RATE_LIMIT_MESSAGE = /secondary rate limit|api rate limit exceeded|abuse detection/i;
+function isRateLimitResponse(status, headers, data) {
+  if (status === 429) return true;
+  if (status !== 403) return false;
+  if (headers.get("x-ratelimit-remaining") === "0") return true;
+  if (headers.has("retry-after") && (headers.get("retry-after")?.trim() ?? "") !== "") return true;
+  const message2 = data?.message;
+  return typeof message2 === "string" && RATE_LIMIT_MESSAGE.test(message2);
+}
+function rateLimitFrom(response, data, nowMs) {
+  if (!isRateLimitResponse(response.status, response.headers, data)) return {};
+  let retryAfterSec = parseRetryAfterSec(response.headers.get("retry-after"), nowMs);
+  if (retryAfterSec === void 0 && response.headers.get("x-ratelimit-remaining") === "0") {
+    const rawReset = response.headers.get("x-ratelimit-reset")?.trim() ?? "";
+    if (/^\d+(?:\.\d+)?$/.test(rawReset)) {
+      const reset = Number(rawReset);
+      if (Number.isFinite(reset) && reset > 0) retryAfterSec = clampRetryAfterSec(Math.max(0, reset - nowMs / 1e3));
+    }
+  }
+  return { rateLimited: true, ...retryAfterSec !== void 0 ? { retryAfterSec } : {} };
+}
+function isMissingPermission(response, deps, data) {
+  if (response.status !== 403) return false;
+  if ((response.headers.get("x-github-sso")?.trim() ?? "") !== "") return false;
+  const message2 = data?.message;
+  const said = (pattern) => typeof message2 === "string" && pattern.test(message2);
+  const app = isAppToken(deps.token);
+  const rawPermissions = response.headers.get("x-accepted-github-permissions")?.trim() ?? "";
+  if (said(/not accessible by integration/i) || app && rawPermissions !== "" && acceptedPermissions(rawPermissions).length > 0) return true;
+  const accepted = scopes(response.headers.get("x-accepted-oauth-scopes"));
+  const grantedHeader = response.headers.get("x-oauth-scopes");
+  if (!app && grantedHeader !== null && accepted.length > 0 && !accepted.some((scope2) => scopes(grantedHeader).includes(scope2))) return true;
+  return said(/not accessible by personal access token/i);
+}
 function invalid(what, next) {
   return new SourceError({ code: "INPUT_INVALID", what, next });
 }
@@ -31045,8 +31235,11 @@ function base(response) {
   return { ok: response.ok, status: response.status, ...rateLimit ? { rateLimit } : {} };
 }
 function finish(response, body, deps, path) {
-  const output = { ...base(response), ...body.contentType ? { contentType: body.contentType } : {}, truncated: body.truncated, trust: TRUST2 };
-  const nextStep = failureStep(response, deps, body.data, path);
+  const nowMs = deps.now?.() ?? Date.now();
+  const rate = response.ok ? {} : rateLimitFrom(response, body.data, nowMs);
+  const missingPermission = !response.ok && rate.rateLimited !== true && isMissingPermission(response, deps, body.data) ? { missingPermission: true } : {};
+  const output = { ...base(response), ...body.contentType ? { contentType: body.contentType } : {}, truncated: body.truncated, trust: TRUST2, ...rate, ...missingPermission };
+  const nextStep = failureStep(response, deps, body.data, path, nowMs);
   if (body.binary !== void 0) {
     const save2 = "pass download: { path } to save it";
     return { ...output, truncated: false, nextStep: nextStep ?? `The response is ${body.binary} bytes of ${body.contentType}; ${save2}.` };
@@ -31062,7 +31255,7 @@ function finish(response, body, deps, path) {
     ...nextStep ? { nextStep } : truncated ? { nextStep: `The result was cut at ${inline === MAX_INLINE_BYTES ? "100,000" : inline.toLocaleString("en-US")} bytes. Narrow it with query parameters such as per_page${deps.enterprise ? "" : ", or read one file with mcp:get_file_contents"}.` } : {}
   };
 }
-function failureStep(response, deps, data, path) {
+function failureStep(response, deps, data, path, nowMs) {
   if (response.ok) return void 0;
   if (response.status === 401) return `GitHub rejected the saved sign-in. ${signInStep(deps.service)}`;
   if (response.headers.get("x-ratelimit-remaining") === "0") {
@@ -31071,9 +31264,11 @@ function failureStep(response, deps, data, path) {
   }
   const message2 = data?.message;
   const said = (pattern) => typeof message2 === "string" && pattern.test(message2);
-  if ((response.status === 403 || response.status === 429) && (response.headers.has("retry-after") || said(/secondary rate limit/i))) {
-    const wait = Number(response.headers.get("retry-after"));
-    return `GitHub's secondary rate limit stopped this call. Wait ${Number.isFinite(wait) && wait > 0 ? `${wait} seconds` : "a minute"}, then try again, and make fewer calls at once.`;
+  if (isRateLimitResponse(response.status, response.headers, data)) {
+    const wait = parseRetryAfterSec(response.headers.get("retry-after"), nowMs);
+    const secondary = said(/secondary rate limit|abuse detection/i) || response.status === 403 && response.headers.get("x-ratelimit-remaining") !== "0";
+    const label = secondary ? "GitHub's secondary rate limit stopped this call." : "GitHub rate-limited this call.";
+    return `${label} Wait ${wait !== void 0 ? `${wait} seconds` : "a minute"}, then try again, and make fewer calls at once.`;
   }
   const sso = response.headers.get("x-github-sso");
   if (response.status === 403 && sso) {
@@ -33314,7 +33509,8 @@ function createProvider(options) {
       ...credential.host === void 0 ? {} : { enterprise: true },
       ...input.repositories === void 0 ? {} : { repositories: input.repositories },
       ...input.maxReadBytes === void 0 ? {} : { maxReadBytes: input.maxReadBytes },
-      ...input.maxInlineBytes === void 0 ? {} : { maxInlineBytes: input.maxInlineBytes }
+      ...input.maxInlineBytes === void 0 ? {} : { maxInlineBytes: input.maxInlineBytes },
+      ...input.now === void 0 ? {} : { now: input.now }
     };
   };
   const get = (credential, input) => {
@@ -33322,6 +33518,7 @@ function createProvider(options) {
     return async (path, query, maxBytes) => {
       const deps = depsFor(credential, {
         ...input.signal === void 0 ? {} : { signal: input.signal },
+        ...input.now === void 0 ? {} : { now: input.now },
         root: "/",
         maxReadBytes: maxBytes ?? EVENTS_MAX_BYTES,
         maxInlineBytes: maxBytes ?? EVENTS_MAX_BYTES
@@ -33341,7 +33538,7 @@ function createProvider(options) {
       });
       const described = describeCall(input.input, endpoints);
       const output = "graphql" in input.input ? await callGraphql(input.input, deps) : await callRest(input.input, restTarget(input.input, endpoints), deps);
-      return { output, changed: described.kind === "write" };
+      return { output: publicApiOutput(output), changed: described.kind === "write" };
     },
     async issues(input) {
       const deps = depsFor(input.credential, {
@@ -33367,7 +33564,7 @@ function createProvider(options) {
     },
     async page(input) {
       const identity = credentialIdentity(input.credential);
-      const getRead = get(input.credential, { ...input.signal === void 0 ? {} : { signal: input.signal } });
+      const getRead = get(input.credential, { ...input.signal === void 0 ? {} : { signal: input.signal }, now: () => input.request.now });
       return listEvents(getRead, {
         ...input.request,
         login: identity.login,

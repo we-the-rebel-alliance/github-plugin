@@ -1,8 +1,8 @@
 // The activity source: the issues and pull requests the signed-in user is involved in, the commits they authored, and
 // the notifications they may read, as one merged feed with a cursor.
 //
-// GitHub has no single feed for these. The source reads three searches (issues, pull requests, commits) and the
-// notifications inbox, merges them by time and lists one page oldest first. The cursor carries each stream's position,
+// GitHub has no single feed for these. The source reads four searches (issues, pull requests, review-requested pull
+// requests, commits) and the notifications inbox, merges them by time and lists one page oldest first. The cursor carries each stream's position,
 // the read's cut, a gap it answered and the notifications' lookback, so a page never repeats an item and a late
 // notification is listed once.
 import { createHash } from "node:crypto"
@@ -54,7 +54,7 @@ export const EVENTS_MAX_BYTES = 32 * 1024 * 1024
 const SEARCH_PAGES = 6
 /** GitHub answers at most this many results for one search query, whatever its total_count says. */
 const SEARCH_CAP = 1000
-/** The most search requests one call makes, across its three searches: GitHub allows 30 a minute for a signed-in user. */
+/** The most search requests one call makes, across its four searches: GitHub allows 30 a minute for a signed-in user. */
 const SEARCH_BUDGET = 30
 /** The most notifications one call reads (10 pages of 50); a backlog over it is walked oldest first across calls. */
 const NOTIFICATION_CAP = 500
@@ -73,13 +73,14 @@ const AFTER_SECOND = "\uffff"
 const COVERED = new Set(["Issue", "PullRequest"])
 
 type Data = Record<string, unknown>
-/** Issues, pull requests, commits and notifications: GitHub searches issues and pull requests separately. */
-type StreamName = "i" | "p" | "c" | "n"
-const STREAMS: readonly StreamName[] = ["i", "p", "c", "n"]
+/** Issues, pull requests, review-requested pull requests, commits and notifications. */
+type StreamName = "i" | "p" | "r" | "c" | "n"
+const STREAMS: readonly StreamName[] = ["i", "p", "r", "c", "n"]
 /** The external id a page's `failed[]` uses when a whole stream could not be read. */
 const STREAM_IDS: Readonly<Record<StreamName, string>> = {
   i: "github:issues",
   p: "github:pull_requests",
+  r: "github:review_requests",
   c: "github:commits",
   n: "github:notifications",
 }
@@ -273,14 +274,27 @@ interface Answer {
   readonly truncated: boolean
 }
 
+/** A GET's failure as a contract SourceError: RATE_LIMITED (with retryAfterSec when known) or UNAVAILABLE. */
+function throwHttpError(path: string, output: ApiOutput): never {
+  if (output.status === 429 || output.rateLimited === true) {
+    throw new SourceError({
+      code: "RATE_LIMITED",
+      what: `GitHub rate-limited ${path} with ${output.status}`,
+      next: output.nextStep ?? "Wait for the rate limit to reset, then call events_list again with the same cursor.",
+      ...(output.retryAfterSec !== undefined ? { retryAfterSec: output.retryAfterSec } : {}),
+    })
+  }
+  fail("UNAVAILABLE", `GitHub answered ${path} with ${output.status}`, output.nextStep ?? "Call events_list again with the same cursor; if it keeps failing, read the plugin's status.")
+}
+
 /**
- * A GET's list, or UNAVAILABLE; `allowed` lists the statuses that mean "not for this sign-in", read as none, and
- * `maxBytes` is how much of the answer to read whole. A cut answer is reported, not failed.
+ * A GET's list, or a contract SourceError; `allowed` lists the statuses that mean "not for this sign-in", read as none,
+ * and `maxBytes` is how much of the answer to read whole. A cut answer is reported, not failed.
  */
 async function list(get: Get, path: string, query: Record<string, string | number | boolean>, pick: (data: unknown) => unknown, allowed: readonly number[] = [], maxBytes?: number): Promise<Answer | undefined> {
   const output = await get(path, query, maxBytes)
   if (allowed.includes(output.status)) return undefined
-  if (!output.ok) fail("UNAVAILABLE", `GitHub answered ${path} with ${output.status}`, output.nextStep ?? "Call events_list again with the same cursor; if it keeps failing, read the plugin's status.")
+  if (!output.ok) throwHttpError(path, output)
   const items = pick(output.data)
   if (!Array.isArray(items) && !output.truncated) fail("UNAVAILABLE", `GitHub answered ${path} without a list`, "Call events_list again with the same cursor; if it keeps failing, read the plugin's status.")
   const data = record(output.data) ? output.data : {}
@@ -353,10 +367,12 @@ const secondOf = (at: number) => Math.floor(at / 1000) * 1000
 async function search(get: Get, spec: Search, from: Key, need: number, budget: Budget, end: number): Promise<SearchRead> {
   const hold: SearchRead = { items: [], complete: false, last: from.t, start: from }
   const cut = secondOf(end)
+  const startFloor = secondOf(startOf(from))
   const items: Item[] = []
   const keys = new Set<string>()
   let last = from.t
-  let at = startOf(from)
+  let at = startFloor
+  let upper = cut
   let size = SEARCH_PER_PAGE
   let read = false
   let requests = 0
@@ -369,7 +385,7 @@ async function search(get: Get, spec: Search, from: Key, need: number, budget: B
     return true
   }
   while (take()) {
-    const answer = await searchPage(get, spec, `${isoSeconds(at)}..${isoSeconds(cut)}`, 1, size)
+    const answer = await searchPage(get, spec, `${isoSeconds(at)}..${isoSeconds(upper)}`, 1, size)
     if (answer === OVER) {
       if (size > SEARCH_SMALL_PAGE) {
         size = SEARCH_SMALL_PAGE
@@ -379,15 +395,29 @@ async function search(get: Get, spec: Search, from: Key, need: number, budget: B
       if (items.length > 0) return { ...hold, stuck: at, ...lost() }
       return pastLarge(get, spec, from, at, cut, budget)
     }
-    // GitHub's search timed out and may have left results out: list nothing past the position, and read it again on the
-    // next call, rather than move past what it left out.
-    if (answer.incomplete) return hold
+    // GitHub's search timed out and may have left results out: split the date window in half rather than stalling or
+    // moving past what it left out.
+    if (answer.incomplete) {
+      if (upper > at && requests < SEARCH_PAGES && budget.left > 0) {
+        const half = Math.floor((upper - at) / 2000) * 1000
+        upper = half > 0 ? at + half : at
+        continue
+      }
+      // Keep any earlier completed sub-windows instead of discarding progress and re-bisecting forever.
+      if (items.length > 0 && items.some((item) => item.t < last)) {
+        return { items: items.sort(compare), complete: false, last, start: from, ...lost() }
+      }
+      if (items.length === 0 && at > startFloor) {
+        return { items: [], complete: false, last: at, start: { t: at - 1000, i: AFTER_SECOND }, ...lost() }
+      }
+      return hold
+    }
     read = true
     let newest = at
     for (const raw of answer.items) {
       const item = spec.make(raw)
       if (!item) continue
-      if (item.t <= end) newest = Math.max(at, item.t)
+      if (item.t <= end) newest = Math.max(newest, item.t)
       const key = `${item.id}@${item.t}`
       if (compare(item, from) > 0 && !keys.has(key)) {
         keys.add(key)
@@ -396,8 +426,14 @@ async function search(get: Get, spec: Search, from: Key, need: number, budget: B
     }
     // total_count says where the results end; without it, a short page does.
     const ended = answer.items.length === 0 || (answer.total !== undefined ? answer.items.length >= answer.total : answer.items.length < size)
-    if (ended) return { items: items.sort(compare), complete: true, last, start: from, ...lost() }
-    last = Math.max(last, newest)
+    if (ended) {
+      if (upper >= cut) return { items: items.sort(compare), complete: true, last, start: from, ...lost() }
+      last = Math.max(last, upper + 1000)
+      at = upper + 1000
+      upper = cut
+      continue
+    }
+    last = Math.max(last, secondOf(newest))
     const next = secondOf(newest)
     if (next > at) at = next
     else {
@@ -414,12 +450,18 @@ async function search(get: Get, spec: Search, from: Key, need: number, budget: B
       if (whole.oversized !== undefined) oversized ??= whole.oversized
       last = Math.max(last, second + 1000)
       at = second + 1000
-      if (at > cut) return { items: items.sort(compare), complete: true, last, start: from, ...lost() }
+      if (at > upper) {
+        if (upper >= cut) return { items: items.sort(compare), complete: true, last, start: from, ...lost() }
+        upper = cut
+      }
     }
     if (items.length > need && items.some((item) => item.t < last)) break
   }
   if (!read) return hold
-  if (items.every((item) => item.t === last)) return { ...hold, stuck: last, ...lost() }
+  if (items.length === 0 && at > startFloor) {
+    return { items: [], complete: false, last: at, start: { t: at - 1000, i: AFTER_SECOND }, ...lost() }
+  }
+  if (items.every((item) => secondOf(item.t) === secondOf(last))) return { ...hold, stuck: secondOf(last), ...lost() }
   return { items: items.sort(compare), complete: false, last, start: from, ...lost() }
 }
 
@@ -485,11 +527,12 @@ const walkOffset = (key: string) => {
  * One second of a search stream, read whole with a query for that second alone, in the plugin's own order (by order
  * key, a hash of each id), so the position walks its items across calls whatever order GitHub gives them in.
  */
-async function searchSecond(get: Get, spec: Search, from: Key, second: number, budget: Budget, first = false): Promise<SearchRead> {
+async function searchSecond(get: Get, spec: Search, from: Key, rawSecond: number, budget: Budget, first = false): Promise<SearchRead> {
+  const second = secondOf(rawSecond)
   const hold: SearchRead = { items: [], complete: false, last: second + 1000, start: from, held: true }
   const past: Key = { t: second, i: AFTER_SECOND }
   const at = isoSeconds(second)
-  const after = from.t === second && from.walk !== undefined ? walkOffset(from.i) : undefined
+  const after = secondOf(from.t) === second && from.walk !== undefined ? walkOffset(from.i) : undefined
   const walking = after !== undefined
   const begin = walking ? after + 1 : 0
   const mayWalk = walking || (first && compare(from, { t: second, i: "" }) <= 0)
@@ -502,7 +545,10 @@ async function searchSecond(get: Get, spec: Search, from: Key, second: number, b
   let oversized = false
   let skippedTo: number | undefined
   const walked = (ended: boolean): SearchRead => {
-    const items = entries.filter((entry) => entry.offset >= begin).map((entry) => ({ ...entry.item, i: walkKey(entry.offset) }))
+    // Dense-second offset walks anchor sort key `t` to the floored second and emit items in provider offset order
+    // (`!00`, `!01`, ...) rather than sub-second `occurred_at` order across pages or streams, while preserving each
+    // event's exact `occurred_at`. GitHub REST search timestamps are normally whole-second.
+    const items = entries.filter((entry) => entry.offset >= begin).map((entry) => ({ ...entry.item, t: second, i: walkKey(entry.offset) }))
     const lost = oversized ? { oversized: second } : {}
     const walk: Walk = { total: total ?? read, size }
     if (ended && items.length === 0) return { items: [], complete: false, last: second + 1000, start: past, ...lost }
@@ -543,7 +589,7 @@ async function searchSecond(get: Get, spec: Search, from: Key, second: number, b
       answer.items.forEach((raw, index) => {
         const item = spec.make(raw)
         const offset = (page - 1) * size + index
-        if (item && item.t === second && offset >= begin && (walking || compare(item, from) > 0) && !ids.has(item.id)) {
+        if (item && secondOf(item.t) === second && offset >= begin && (walking || compare(item, from) > 0) && !ids.has(item.id)) {
           ids.add(item.id)
           entries.push({ offset, item })
         }
@@ -588,15 +634,36 @@ interface NotificationsRead extends Read {
   readonly truncated: boolean
 }
 
+/** Permanent /notifications statuses where the endpoint is unsupported or disabled for this sign-in. */
+const PERMANENT_NOTIFICATION_STATUSES = new Set([404, 422])
+
 /** Notifications under the read's cut, oldest first. */
 async function notifications(get: Get, state: Notified, account: string, cut: number): Promise<NotificationsRead> {
   const { position } = state
   const base = startOf(position)
   const before = isoSeconds(Math.floor(cut / 1000) * 1000 + 1000)
   const ask: Ask = async (since, page, perPage) => {
-    const read = await list(get, "/notifications", { all: true, participating: true, since: isoSeconds(since), before, per_page: perPage, page }, (data) => data, [401, 403, 404, 422], EVENTS_MAX_BYTES)
-    if (read?.truncated === true) fail("TOO_LARGE", `GitHub's answer to /notifications is over ${EVENTS_MAX_BYTES / (1024 * 1024)} MB, the most events_list reads whole`, "Nothing in events_list changes it: the answer is over the bytes events_list reads whole.")
-    return read
+    const output = await get("/notifications", { all: true, participating: true, since: isoSeconds(since), before, per_page: perPage, page }, EVENTS_MAX_BYTES)
+    if (PERMANENT_NOTIFICATION_STATUSES.has(output.status)) return undefined
+    if (output.status === 403 && output.rateLimited !== true) {
+      if (output.missingPermission === true) return undefined
+      fail("PERMISSION_DENIED", "GitHub refused /notifications with 403", output.nextStep ?? "Check the sign-in's notifications permission, then call events_list again with the same cursor.")
+    }
+    if (output.status === 401) {
+      fail("UNAVAILABLE", "GitHub answered /notifications with 401", output.nextStep ?? "Verify the sign-in has the notifications scope, then call events_list again with the same cursor.")
+    }
+    if (!output.ok) throwHttpError("/notifications", output)
+    if (!Array.isArray(output.data) && !output.truncated) {
+      fail("UNAVAILABLE", "GitHub answered /notifications without a list", "Call events_list again with the same cursor; if it keeps failing, read the plugin's status.")
+    }
+    if (output.truncated) {
+      fail("TOO_LARGE", `GitHub's answer to /notifications is over ${EVENTS_MAX_BYTES / (1024 * 1024)} MB, the most events_list reads whole`, "Nothing in events_list changes it: the answer is over the bytes events_list reads whole.")
+    }
+    return {
+      items: Array.isArray(output.data) ? output.data : [],
+      incomplete: false,
+      truncated: false,
+    }
   }
   /** Whether the window from `since` holds an n-th notification; undefined when GitHub will not say. */
   const has = async (since: number, n: number) => {
@@ -705,13 +772,13 @@ interface CursorState {
   readonly gapAt?: number
   readonly cut?: number
   readonly lostAt?: number
-  readonly held?: { readonly stream: "i" | "p" | "c"; readonly second: number }
+  readonly held?: { readonly stream: "i" | "p" | "r" | "c"; readonly second: number }
 }
 
 const SEEN = /^([0-9a-f]{8})([0-9a-z]{1,11})$/
 
 /** The cursor's format, `k` in it. */
-const CURSOR_FORMAT = 3
+const CURSOR_FORMAT = 4
 /** The most characters a cursor of the current format has, well under the contract's MAX_CURSOR_LENGTH (1024). */
 const CURSOR_MAX = 960
 /** A time in a cursor: whole seconds in base 36, or `~` and milliseconds in base 36 for a time inside a second. */
@@ -786,14 +853,14 @@ function current(state: Record<string, unknown>): CursorState {
     const i = entry[1] as string
     if (entry.length === 2) return { t, i }
     // Only a search position walks a second.
-    if (index >= 3) return undefined
+    if (index >= 4) return undefined
     const total = typeof entry[2] === "string" && /^[0-9a-z]{1,3}$/.test(entry[2]) ? Number.parseInt(entry[2], 36) : undefined
     const size = typeof entry[3] === "string" ? Number.parseInt(entry[3], 36) : undefined
     const walks = entry.length === 4 && walkOffset(i) !== undefined && total !== undefined && total <= SEARCH_CAP && (size === 1 || size === SEARCH_SMALL_PAGE || size === SEARCH_PER_PAGE)
     return walks ? { t, i, walk: { total, size: size! } } : undefined
   })
   if (keys.length !== STREAMS.length || keys.some((key) => key === undefined)) return refuseCursor()
-  const from = { i: keys[0]!, p: keys[1]!, c: keys[2]!, n: keys[3]! }
+  const from = { i: keys[0]!, p: keys[1]!, r: keys[2]!, c: keys[3]!, n: keys[4]! }
   const times = ["g", "u", "q"].map((name) => (state[name] === undefined ? undefined : (timeOf(state[name]) ?? refuseCursor())))
   if (!(Array.isArray(state["l"]) && state["l"].length === 2)) return refuseCursor()
   const lookback = state["l"] as unknown[]
@@ -803,7 +870,7 @@ function current(state: Record<string, unknown>): CursorState {
   if (Array.isArray(heldState) && heldState.length === 2) {
     const index = heldState[0]
     const second = timeOf(heldState[1])
-    const stream = typeof index === "number" && index >= 0 && index <= 2 ? (["i", "p", "c"] as const)[index] : undefined
+    const stream = typeof index === "number" && index >= 0 && index <= 3 ? (["i", "p", "r", "c"] as const)[index] : undefined
     if (stream !== undefined && second !== undefined) held = { stream, second }
   }
   return { ...withLookback(from, times, behind, lookback[1]), ...(held === undefined ? {} : { held }) }
@@ -918,11 +985,14 @@ export async function listEvents(get: Get, input: PageRequest): Promise<EventsLi
     grant: revisionDigest(input.grant ?? "none"),
     account: revisionDigest(input.accountRevision ?? `${hostKey}|${issuer}|${userId}|${login}`),
   }
-  const start: Key = { t: startTime(request, now), i: "" }
+  // Floor the default 24-hour start timestamp to whole seconds so GitHub's whole-second search resolution aligns
+  // with `mayWalk` on a dense first second; keep an explicit `request.since` exact.
+  const rawStart = startTime(request, now)
+  const start: Key = { t: request.since === undefined ? secondOf(rawStart) : rawStart, i: "" }
   const state: CursorState =
     request.cursor !== undefined
       ? stateOf(request.cursor, alias, login, userId, hostKey, issuer, owner, revisions)
-      : { from: { i: start, p: start, c: start, n: start }, notified: { position: start, floor: start.t + 1000, seen: new Map() } }
+      : { from: { i: start, p: start, r: start, c: start, n: start }, notified: { position: start, floor: start.t + 1000, seen: new Map() } }
   const from = state.from
   // The read's cut, pinned on its first page: an event is listed once it is SETTLE_MS old, and nothing newer than the cut
   // is listed on any page of the read; the next read lists it.
@@ -940,24 +1010,28 @@ export async function listEvents(get: Get, input: PageRequest): Promise<EventsLi
   const failedRead = (start: Key): SearchRead => ({ items: [], complete: false, last: Number.POSITIVE_INFINITY, start })
 
   // GitHub refuses a search for issues and pull requests together from a GitHub App user token (HTTP 422): one each.
-  const searches: Record<"i" | "p" | "c", Search> = {
+  // Review-requested pull requests not covered by involves:${login} have their own disjoint stream (`r`), so each
+  // search stream keeps independent watermarks, walk offsets and held/stuck state without losing or duplicating PRs.
+  const searches: Record<"i" | "p" | "r" | "c", Search> = {
     // An item belongs to the stream that read it, so that stream's position moves past it.
     i: { path: "/search/issues", sort: "updated", query: (range) => `is:issue involves:${login} updated:${range}`, make: (raw) => streamOf(issueItem(raw, alias), "i") },
     p: { path: "/search/issues", sort: "updated", query: (range) => `is:pull-request involves:${login} updated:${range}`, make: (raw) => streamOf(issueItem(raw, alias), "p") },
+    r: { path: "/search/issues", sort: "updated", query: (range) => `is:pull-request review-requested:${login} -involves:${login} updated:${range}`, make: (raw) => streamOf(issueItem(raw, alias), "r") },
     c: { path: "/search/commits", sort: "committer-date", query: (range) => `author:${login} committer-date:${range}`, make: (raw) => commitItem(raw, alias) },
   }
   const searchGet = requiresSignIn(get, service)
   const budget: Budget = { left: SEARCH_BUDGET }
-  const searched: Record<"i" | "p" | "c", SearchRead> = {
+  const searched: Record<"i" | "p" | "r" | "c", SearchRead> = {
     i: { items: [], complete: true, last: Number.POSITIVE_INFINITY, start: from.i },
     p: { items: [], complete: true, last: Number.POSITIVE_INFINITY, start: from.p },
+    r: { items: [], complete: true, last: Number.POSITIVE_INFINITY, start: from.r },
     c: { items: [], complete: true, last: Number.POSITIVE_INFINITY, start: from.c },
   }
   // A second a call could not read whole for want of requests is read first: a held second (`h` in the cursor), or one
   // its stream walks across calls.
-  const searchStreams = ["i", "p", "c"] as const
-  const heldSecond = (stream: "i" | "p" | "c") =>
-    from[stream].walk !== undefined ? from[stream].t : state.held?.stream === stream && state.held.second >= from[stream].t ? state.held.second : undefined
+  const searchStreams = ["i", "p", "r", "c"] as const
+  const heldSecond = (stream: "i" | "p" | "r" | "c") =>
+    from[stream].walk !== undefined ? secondOf(from[stream].t) : state.held?.stream === stream && state.held.second >= secondOf(from[stream].t) ? state.held.second : undefined
   const firsts = searchStreams.filter((stream) => heldSecond(stream) !== undefined).sort((a, b) => heldSecond(a)! - heldSecond(b)!)
   const others = searchStreams.filter((stream) => !firsts.includes(stream) && startOf(from[stream]) <= end)
   for (const stream of firsts) {
@@ -984,7 +1058,7 @@ export async function listEvents(get: Get, input: PageRequest): Promise<EventsLi
     budget.left -= allowed - allowance.left
   }
   // A stream whose read found only one second reads that second whole, with what is left of the budget.
-  const stuck = (["i", "p", "c"] as const).flatMap((stream) => (searched[stream].stuck === undefined ? [] : [{ stream, second: searched[stream].stuck! }]))
+  const stuck = searchStreams.flatMap((stream) => (searched[stream].stuck === undefined ? [] : [{ stream, second: searched[stream].stuck! }]))
   for (const { stream, second } of stuck.sort((a, b) => a.second - b.second || (a.stream < b.stream ? -1 : 1))) {
     try {
       searched[stream] = await searchSecond(searchGet, searches[stream], searched[stream].start, second, budget)
@@ -1024,6 +1098,7 @@ export async function listEvents(get: Get, input: PageRequest): Promise<EventsLi
   const positions: Record<StreamName, Key> = {
     i: searched.i.start,
     p: searched.p.start,
+    r: searched.r.start,
     c: searched.c.start,
     n: notified.readable ? notified.state.position : from.n,
   }
@@ -1036,9 +1111,10 @@ export async function listEvents(get: Get, input: PageRequest): Promise<EventsLi
     if (!refused && listed.length === fits) break
     if (!refused) listed.push(item)
     // A late notification lies behind the position: it never moves the position back.
-    if (compare(item, positions[item.s]) > 0) {
-      const walk = item.s === "n" ? undefined : searched[item.s].walk
-      positions[item.s] = { t: item.t, i: item.i, ...(walk !== undefined && walkOffset(item.i) !== undefined ? { walk } : {}) }
+    const walk = item.s === "n" ? undefined : searched[item.s].walk
+    const nextPos: Key = walk !== undefined && walkOffset(item.i) !== undefined ? { t: secondOf(item.t), i: item.i, walk } : { t: item.t, i: item.i }
+    if (compare(nextPos, positions[item.s]) > 0) {
+      positions[item.s] = nextPos
     }
     if (item.s === "n") {
       seen.set(seenKey(item), item.t)
@@ -1055,7 +1131,9 @@ export async function listEvents(get: Get, input: PageRequest): Promise<EventsLi
   // A second read to its end, and listed all of it, is past: the next call does not read it again.
   for (const stream of searchStreams) {
     const { ends, items } = searched[stream]
-    if (ends && items.length > 0 && positions[stream].i === items[items.length - 1]!.i && positions[stream].t === items[0]!.t) positions[stream] = { t: items[0]!.t, i: AFTER_SECOND }
+    if (ends && items.length > 0 && positions[stream].i === items[items.length - 1]!.i && secondOf(positions[stream].t) === secondOf(items[0]!.t)) {
+      positions[stream] = { t: secondOf(items[0]!.t), i: AFTER_SECOND }
+    }
   }
   // The earliest second held for want of requests, or read whole and listed in part, which the next call reads first.
   const held = searchStreams
@@ -1064,19 +1142,19 @@ export async function listEvents(get: Get, input: PageRequest): Promise<EventsLi
       const position = positions[stream]
       if (position.walk !== undefined) return []
       if (wanting) return [{ stream, second: last - 1000 }]
-      const second = items[0]?.t
-      return ends && second !== undefined && position.t === second && position.i !== AFTER_SECOND ? [{ stream, second }] : []
+      const second = items[0] === undefined ? undefined : secondOf(items[0].t)
+      return ends && second !== undefined && secondOf(position.t) === second && position.i !== AFTER_SECOND ? [{ stream, second }] : []
     })
     .sort((a, b) => a.second - b.second)[0]
 
   // History lost: notifications GitHub no longer keeps or will not page to, a second with more search results than
   // GitHub answers, or a search result alone over what events_list reads whole.
   const passed = notified.readable && !outside && state.notified.position.t < now - NOTIFICATION_RETENTION_MS
-  const entered = (stream: "i" | "p" | "c", second: number) => compare(from[stream], { t: second, i: "" }) <= 0 && compare(positions[stream], { t: second, i: "" }) > 0
+  const entered = (stream: "i" | "p" | "r" | "c", second: number) => compare(from[stream], { t: second, i: "" }) <= 0 && compare(positions[stream], { t: second, i: "" }) > 0
   const lostSince = [
     ...(notified.readable && (outside || notified.truncated || passed) ? [state.notified.position.t] : []),
-    ...(["i", "p", "c"] as const).flatMap((stream) => searched[stream].skipped ?? []),
-    ...(["i", "p", "c"] as const).flatMap((stream) => {
+    ...searchStreams.flatMap((stream) => searched[stream].skipped ?? []),
+    ...searchStreams.flatMap((stream) => {
       const second = searched[stream].oversized
       return second !== undefined && entered(stream, second) ? [second] : []
     }),
@@ -1139,7 +1217,7 @@ export async function probeEvents(get: Get, input: ProbeRequest): Promise<ProbeR
   }
   const output = await get("/user", {})
   if (output.status === 401) signIn(service)
-  if (!output.ok) fail("UNAVAILABLE", `GitHub answered /user with ${output.status}`, output.nextStep ?? "Read the plugin's status, then call probe again.")
+  if (!output.ok) throwHttpError("/user", output)
   const confirmed = verifiedUserOf(output.data)
   if (confirmed === undefined) fail("UNAVAILABLE", "GitHub's answer to /user named no verified numeric account id and login", "Read the plugin's status, then call probe again.")
   if (confirmed.id !== input.userId) fail("UNAVAILABLE", "The GitHub token belongs to another account than the sign-in recorded", `${signInStep(service)} Use the right account, then call probe again.`)

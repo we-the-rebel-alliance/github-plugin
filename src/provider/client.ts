@@ -4,7 +4,7 @@
  * This directory is the only place a GitHub URL is named. An alias's credential carries its host (github.com, or a
  * GitHub Enterprise host), and every request is built from that host's endpoint set.
  */
-import { callGraphql, callRest, describeCall, restTarget, type ApiInput, type ApiOutput, type CallDeps, type Fetch } from "./api.ts"
+import { callGraphql, callRest, describeCall, publicApiOutput, restTarget, type ApiInput, type ApiOutput, type CallDeps, type Fetch } from "./api.ts"
 import { endpointsFor, type Endpoints } from "./endpoints.ts"
 import { EVENTS_MAX_BYTES, listEvents, probeEvents, type Get, type PageRequest, type ProbeRequest } from "./events.ts"
 import { credentialIdentity } from "./identity.ts"
@@ -81,6 +81,7 @@ export function createProvider(options: ProviderOptions): Provider {
       maxReadBytes?: number
       maxInlineBytes?: number
       repositories?: ReadonlySet<string> | undefined
+      now?: () => number
     },
   ): CallDeps => {
     // Every provider route requires the current verified identity; a login or label alone is never accepted.
@@ -98,14 +99,16 @@ export function createProvider(options: ProviderOptions): Provider {
       ...(input.repositories === undefined ? {} : { repositories: input.repositories }),
       ...(input.maxReadBytes === undefined ? {} : { maxReadBytes: input.maxReadBytes }),
       ...(input.maxInlineBytes === undefined ? {} : { maxInlineBytes: input.maxInlineBytes }),
+      ...(input.now === undefined ? {} : { now: input.now }),
     }
   }
 
-  const get = (credential: Credential, input: { signal?: AbortSignal | undefined }): Get => {
+  const get = (credential: Credential, input: { signal?: AbortSignal | undefined; now?: () => number }): Get => {
     const endpoints = endpointsFor(credential.host)
     return async (path, query, maxBytes) => {
       const deps = depsFor(credential, {
         ...(input.signal === undefined ? {} : { signal: input.signal }),
+        ...(input.now === undefined ? {} : { now: input.now }),
         root: "/",
         maxReadBytes: maxBytes ?? EVENTS_MAX_BYTES,
         maxInlineBytes: maxBytes ?? EVENTS_MAX_BYTES,
@@ -126,7 +129,7 @@ export function createProvider(options: ProviderOptions): Provider {
       })
       const described = describeCall(input.input, endpoints)
       const output = "graphql" in input.input ? await callGraphql(input.input, deps) : await callRest(input.input, restTarget(input.input, endpoints), deps)
-      return { output, changed: described.kind === "write" }
+      return { output: publicApiOutput(output), changed: described.kind === "write" }
     },
 
     async issues(input) {
@@ -156,7 +159,7 @@ export function createProvider(options: ProviderOptions): Provider {
 
     async page(input) {
       const identity = credentialIdentity(input.credential)
-      const getRead = get(input.credential, { ...(input.signal === undefined ? {} : { signal: input.signal }) })
+      const getRead = get(input.credential, { ...(input.signal === undefined ? {} : { signal: input.signal }), now: () => input.request.now })
       return listEvents(getRead, {
         ...input.request,
         login: identity.login,

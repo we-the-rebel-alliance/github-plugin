@@ -4,10 +4,12 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { test } from "node:test"
 import { createHash } from "node:crypto"
+import { decodeBoundCursor } from "@we-the-rebel-alliance/plugin-contract/cursor"
 import { parseEventsListInput, SourceError } from "@we-the-rebel-alliance/plugin-contract/events"
 import { findSource } from "@we-the-rebel-alliance/plugin-contract/manifest"
 import { acceptAnswer } from "@we-the-rebel-alliance/plugin-contract/read"
 import { manifest } from "../../src/manifest.ts"
+import { parseRetryAfterSec } from "../../src/provider/api.ts"
 import { createProvider } from "../../src/provider/client.ts"
 import type { ApiOutput } from "../../src/provider/api.ts"
 import { issuesSnapshot } from "../../src/provider/issues.ts"
@@ -745,4 +747,919 @@ test("a cursor is bound to consent, grant and account revisions, and case is nev
   })
   const commit = withEmail.events.find((event) => event.external_id.startsWith("example/work@abcdef"))
   assert.equal(commit?.actors[0]?.id, "mailto:Ana.Work@Example.Test")
+})
+
+test("parseRetryAfterSec parses delta seconds, HTTP dates and rejects invalid values", () => {
+  assert.equal(parseRetryAfterSec("42", NOW), 42)
+  assert.equal(parseRetryAfterSec("1.2", NOW), 2)
+  assert.equal(Object.is(parseRetryAfterSec("0", NOW), 0), true)
+  assert.equal(parseRetryAfterSec("99999999999999999999999999999999", NOW), 86_400)
+  assert.equal(parseRetryAfterSec(new Date(NOW + 90_000).toUTCString(), NOW), 90)
+  assert.equal(parseRetryAfterSec(new Date(NOW + 30 * 86_400_000).toUTCString(), NOW), 86_400)
+  assert.equal(Object.is(parseRetryAfterSec(new Date(NOW - 5_000).toUTCString(), NOW), 0), true)
+  assert.equal(parseRetryAfterSec(new Date(NOW + 45_000).toISOString(), NOW), 45)
+  const utcBase = Date.parse("2026-12-27T12:00:00.000Z")
+  // RFC 9110 §5.6.7: asctime HTTP-dates are always GMT regardless of host TZ.
+  assert.equal(parseRetryAfterSec("Sun Dec 27 12:01:00 2026", utcBase), 60)
+  // Leap year and ISO timezone offsets remain supported.
+  assert.equal(parseRetryAfterSec("2028-02-29T12:00:30Z", Date.parse("2028-02-29T12:00:00Z")), 30)
+  assert.equal(parseRetryAfterSec("2026-12-27T14:01:00+02:00", utcBase), 60)
+  assert.equal(parseRetryAfterSec("2026-12-27T07:01:00-05:00", utcBase), 60)
+  for (const invalid of [
+    "-5",
+    "-1",
+    "-0",
+    ".5",
+    "123.",
+    "5 minutes",
+    "",
+    "not-a-delay",
+    "Sun, 31 Feb 2026 12:01:00 GMT",
+    "Sun, 29 Feb 2026 12:00:00 GMT",
+    "2026-02-31T12:01:00Z",
+    "2026-04-31T12:00:00Z",
+    "Sun, 27 Dec 2026 12:00:60 GMT",
+    "Sun, 27 Dec 2026 24:00:00 GMT",
+    "2026-12-27T12:00:00+25:00",
+    null,
+  ]) {
+    assert.equal(parseRetryAfterSec(invalid, utcBase), undefined, String(invalid))
+  }
+})
+
+test("429 Retry-After (seconds and HTTP date) and 403 rate limits emit RATE_LIMITED with retryAfterSec", async () => {
+  const since = "2026-11-01T00:00:00.000Z"
+  const httpDate = new Date(NOW + 120_000).toUTCString()
+  const resetEpoch = Math.floor((NOW + 75_000) / 1000)
+  const cases = [
+    {
+      name: "429 delta seconds",
+      status: 429,
+      headers: { "retry-after": "37" },
+      body: { message: "Too many requests" },
+      expected: { external_id: "github:commits", code: "RATE_LIMITED", retryAfterSec: 37 },
+    },
+    {
+      name: "429 HTTP date",
+      status: 429,
+      headers: { "retry-after": httpDate },
+      body: { message: "Too many requests" },
+      expected: { external_id: "github:commits", code: "RATE_LIMITED", retryAfterSec: 120 },
+    },
+    {
+      name: "403 secondary rate limit with Retry-After",
+      status: 403,
+      headers: { "retry-after": "60" },
+      body: { message: "You have exceeded a secondary rate limit." },
+      expected: { external_id: "github:commits", code: "RATE_LIMITED", retryAfterSec: 60 },
+    },
+    {
+      name: "403 primary rate limit with X-RateLimit-Reset",
+      status: 403,
+      headers: { "x-ratelimit-remaining": "0", "x-ratelimit-reset": String(resetEpoch) },
+      body: { message: "API rate limit exceeded" },
+      expected: { external_id: "github:commits", code: "RATE_LIMITED", retryAfterSec: 75 },
+    },
+  ] as const
+  for (const item of cases) {
+    const fake = createFakeGitHub()
+    const provider = createProvider({
+      deviceSignIn: true,
+      fetch: async (url, init) => {
+        if (url.includes("/search/commits")) {
+          return new Response(JSON.stringify(item.body), {
+            status: item.status,
+            headers: { "content-type": "application/json", ...item.headers },
+          })
+        }
+        return fake.fetch(url, init)
+      },
+    })
+    const page = await provider.page({
+      credential: work,
+      request: { alias: "work", login: work.login, request: request({ since, limit: 100 }), now: NOW, service: "GitHub" },
+    })
+    assert.deepEqual(page.failed, [item.expected], item.name)
+    assert.equal(page.more, true, item.name)
+    const accepted = acceptAnswer(findSource(manifest, "github.activity")!, "work", page)
+    assert.equal(accepted.ok, true, accepted.ok ? "" : `${item.name}: ${accepted.failure.message}`)
+  }
+})
+
+test("provider.api strips internal rate-limit metadata and distinguishes 429 vs secondary rate limit wording", async () => {
+  const secondary = createProvider({
+    deviceSignIn: true,
+    fetch: async () =>
+      new Response(JSON.stringify({ message: "You have exceeded a secondary rate limit." }), {
+        status: 403,
+        headers: { "content-type": "application/json", "retry-after": "30" },
+      }),
+  })
+  const answer = await secondary.api({ credential: work, input: { method: "GET", path: "/repos/example/work" }, root: process.cwd() })
+  assert.equal(answer.output.status, 403)
+  assert.equal(Object.hasOwn(answer.output, "rateLimited"), false)
+  assert.equal(Object.hasOwn(answer.output, "retryAfterSec"), false)
+  assert.equal(Object.hasOwn(answer.output, "missingPermission"), false)
+  assert.match(answer.output.nextStep ?? "", /secondary rate limit.*30 seconds/i)
+
+  const plain429 = createProvider({
+    deviceSignIn: true,
+    fetch: async () =>
+      new Response(JSON.stringify({ message: "Too many requests" }), {
+        status: 429,
+        headers: { "content-type": "application/json", "retry-after": "12" },
+      }),
+  })
+  const answer429 = await plain429.api({ credential: work, input: { method: "GET", path: "/repos/example/work" }, root: process.cwd() })
+  assert.match(answer429.output.nextStep ?? "", /GitHub rate-limited this call\. Wait 12 seconds/)
+  assert.doesNotMatch(answer429.output.nextStep ?? "", /secondary rate limit/i)
+
+  const badRetry = createProvider({
+    deviceSignIn: true,
+    fetch: async () =>
+      new Response(JSON.stringify({ message: "Too many requests" }), {
+        status: 429,
+        headers: {
+          "content-type": "application/json",
+          "retry-after": "Sun, 31 Feb 2026 12:01:00 GMT",
+          "x-ratelimit-remaining": "0",
+          "x-ratelimit-reset": String(Math.floor(NOW / 1000) + 60),
+        },
+      }),
+  })
+  const badPage = await badRetry.page({
+    credential: work,
+    request: { alias: "work", login: work.login, request: request({ since: "2026-11-01T00:00:00.000Z", limit: 100 }), now: NOW, service: "GitHub" },
+  })
+  assert.ok(badPage.failed?.every((entry) => entry.code === "RATE_LIMITED" && entry.retryAfterSec === 60))
+})
+
+test("notifications distinguishes permanent errors from rate limits, 401 and 5xx", async () => {
+  const since = "2026-11-01T00:00:00.000Z"
+  const transient = [
+    {
+      name: "429",
+      status: 429,
+      headers: { "retry-after": "25" },
+      body: { message: "Too many requests" },
+      expected: { external_id: "github:notifications", code: "RATE_LIMITED", retryAfterSec: 25 },
+    },
+    {
+      name: "403 secondary rate limit",
+      status: 403,
+      headers: { "retry-after": "90" },
+      body: { message: "You have exceeded a secondary rate limit." },
+      expected: { external_id: "github:notifications", code: "RATE_LIMITED", retryAfterSec: 90 },
+    },
+    {
+      name: "403 primary rate limit",
+      status: 403,
+      headers: { "x-ratelimit-remaining": "0", "x-ratelimit-reset": String(Math.floor((NOW + 40_000) / 1000)) },
+      body: { message: "API rate limit exceeded" },
+      expected: { external_id: "github:notifications", code: "RATE_LIMITED", retryAfterSec: 40 },
+    },
+    {
+      name: "403 SAML SSO with scope headers",
+      status: 403,
+      headers: { "x-github-sso": "required; url=https://github.com/orgs/example/sso", "x-accepted-oauth-scopes": "notifications", "x-oauth-scopes": "" },
+      body: { message: "Resource protected by organization SAML enforcement." },
+      expected: { external_id: "github:notifications", code: "PERMISSION_DENIED" },
+    },
+    {
+      name: "403 missing x-oauth-scopes header",
+      status: 403,
+      headers: { "x-accepted-oauth-scopes": "notifications" },
+      body: { message: "Forbidden" },
+      expected: { external_id: "github:notifications", code: "PERMISSION_DENIED" },
+    },
+    {
+      name: "403 App token with empty x-accepted-github-permissions",
+      status: 403,
+      token: `ghu_${"a".repeat(36)}`,
+      headers: { "x-accepted-github-permissions": "" },
+      body: { message: "Forbidden" },
+      expected: { external_id: "github:notifications", code: "PERMISSION_DENIED" },
+    },
+    {
+      name: "401 transient after search succeeded",
+      status: 401,
+      headers: {},
+      body: { message: "Unauthorized" },
+      expected: { external_id: "github:notifications", code: "UNAVAILABLE" },
+    },
+    {
+      name: "503 server error",
+      status: 503,
+      headers: {},
+      body: { message: "Service unavailable" },
+      expected: { external_id: "github:notifications", code: "UNAVAILABLE" },
+    },
+  ] as const
+  for (const item of transient) {
+    const fake = createFakeGitHub()
+    const provider = createProvider({
+      deviceSignIn: true,
+      fetch: async (url, init) => {
+        if (url.includes("/notifications")) {
+          return new Response(JSON.stringify(item.body), {
+            status: item.status,
+            headers: { "content-type": "application/json", ...item.headers },
+          })
+        }
+        const headers = new Headers(init.headers)
+        if ("token" in item) headers.set("authorization", `Bearer ${work.token}`)
+        return fake.fetch(url, { ...init, headers })
+      },
+    })
+    const credential = "token" in item ? { ...work, token: item.token } : work
+    const page = await provider.page({
+      credential,
+      request: { alias: "work", login: work.login, request: request({ since, limit: 100 }), now: NOW, service: "GitHub" },
+    })
+    assert.deepEqual(page.failed, [item.expected], item.name)
+    assert.equal(page.more, true, item.name)
+    assert.ok(page.events.length > 0, `${item.name} still returns search events`)
+  }
+  const permanent = [
+    { name: "404", status: 404, headers: {}, body: { message: "Not Found" } },
+    { name: "422", status: 422, headers: {}, body: { message: "Unprocessable" } },
+    { name: "403 missing OAuth scope", status: 403, headers: { "x-accepted-oauth-scopes": "notifications", "x-oauth-scopes": "repo" }, body: { message: "Forbidden" } },
+    { name: "403 missing PAT permission", status: 403, headers: { "x-ratelimit-remaining": "4999" }, body: { message: "Resource not accessible by personal access token" } },
+  ] as const
+  for (const item of permanent) {
+    const fake = createFakeGitHub()
+    const provider = createProvider({
+      deviceSignIn: true,
+      fetch: async (url, init) => {
+        if (url.includes("/notifications")) {
+          return new Response(JSON.stringify(item.body), {
+            status: item.status,
+            headers: { "content-type": "application/json", ...item.headers },
+          })
+        }
+        return fake.fetch(url, init)
+      },
+    })
+    const page = await provider.page({
+      credential: work,
+      request: { alias: "work", login: work.login, request: request({ since, limit: 100 }), now: NOW, service: "GitHub" },
+    })
+    assert.equal(page.failed, undefined, item.name)
+    assert.equal(page.more, false, item.name)
+  }
+})
+
+test("90-day backfill handles >1,000 search results, 429 and restart without duplicates or missed events", async () => {
+  const ninetyDaysMs = 90 * 24 * 60 * 60_000
+  const startMs = NOW - ninetyDaysMs
+  const since = new Date(startMs).toISOString()
+  // 1,150 distinct issues spaced 90 minutes apart across the 90-day window.
+  const totalIssues = 1150
+  const issues = Array.from({ length: totalIssues }, (_, index) => {
+    const number = index + 1
+    const updated_at = new Date(startMs + (index + 1) * 90 * 60_000).toISOString().replace(".000Z", "Z")
+    return {
+      id: 50_000 + number,
+      number,
+      title: `Backfill issue ${number}`,
+      body: `Item ${number}.`,
+      state: "open",
+      updated_at,
+      html_url: `https://github.com/example/work/issues/${number}`,
+      repository_url: "https://api.github.com/repos/example/work",
+      user: { login: "ana-work" },
+      labels: [],
+      assignees: [],
+    }
+  })
+  const expectedIds = issues.map((issue) => `example/work#${issue.number}@${new Date(issue.updated_at).toISOString()}`)
+  let injected429 = false
+  let injectedIncomplete = false
+  const makeFetch = (injectFailures: boolean) => async (raw: string): Promise<Response> => {
+    const url = new URL(raw)
+    if (url.pathname === "/search/issues") {
+      const query = url.searchParams.get("q") ?? ""
+      if (query.includes("is:pull-request")) {
+        return new Response(JSON.stringify({ total_count: 0, incomplete_results: false, items: [] }), {
+          status: 200,
+          headers: { "content-type": "application/json" },
+        })
+      }
+      const perPage = Number.parseInt(url.searchParams.get("per_page") ?? "30", 10)
+      const page = Number.parseInt(url.searchParams.get("page") ?? "1", 10)
+      // Enforce GitHub's real 1,000-result Search API cap.
+      if (page * perPage > 1000) {
+        return new Response(JSON.stringify({ message: "Only the first 1000 search results are available" }), {
+          status: 422,
+          headers: { "content-type": "application/json" },
+        })
+      }
+      const match = /updated:(\S+?)\.\.(\S+?)(?:\s|$)/.exec(query)
+      const from = match ? Date.parse(match[1]!) : 0
+      const to = match ? Date.parse(match[2]!) : Number.POSITIVE_INFINITY
+      const matched = issues.filter((issue) => {
+        const at = Date.parse(issue.updated_at)
+        return at >= from && at <= to
+      })
+      if (injectFailures && !injectedIncomplete && matched.length > 500) {
+        injectedIncomplete = true
+        return new Response(JSON.stringify({ total_count: matched.length, incomplete_results: true, items: [] }), {
+          status: 200,
+          headers: { "content-type": "application/json" },
+        })
+      }
+      if (injectFailures && !injected429 && matched.length < 700 && matched.length > 300) {
+        injected429 = true
+        return new Response(JSON.stringify({ message: "Too many requests" }), {
+          status: 429,
+          headers: { "content-type": "application/json", "retry-after": "15" },
+        })
+      }
+      return new Response(
+        JSON.stringify({ total_count: matched.length, incomplete_results: false, items: matched.slice((page - 1) * perPage, page * perPage) }),
+        { status: 200, headers: { "content-type": "application/json" } },
+      )
+    }
+    if (url.pathname === "/search/commits") {
+      return new Response(JSON.stringify({ total_count: 0, incomplete_results: false, items: [] }), {
+        status: 200,
+        headers: { "content-type": "application/json" },
+      })
+    }
+    if (url.pathname === "/notifications") {
+      return new Response(JSON.stringify([]), { status: 200, headers: { "content-type": "application/json" } })
+    }
+    return new Response(JSON.stringify({ message: "Not Found" }), { status: 404, headers: { "content-type": "application/json" } })
+  }
+
+  let provider = createProvider({ deviceSignIn: true, fetch: makeFetch(true) })
+  let cursor: string | undefined
+  let saw429 = false
+  let sawGap = false
+  const collected: string[] = []
+  for (let pageNumber = 0; pageNumber < 40; pageNumber++) {
+    const page = await provider.page({
+      credential: work,
+      request: {
+        alias: "work",
+        login: work.login,
+        request: request({ limit: 150, ...(pageNumber === 0 ? { since } : {}), ...(cursor === undefined ? {} : { cursor }) }),
+        now: NOW,
+        service: "GitHub",
+      },
+    })
+    // Every returned page stays oldestFirst (contract §7).
+    for (let index = 1; index < page.events.length; index++) {
+      assert.ok(Date.parse(page.events[index - 1]!.occurred_at) <= Date.parse(page.events[index]!.occurred_at), `page ${pageNumber} is oldestFirst`)
+    }
+    if (page.gap !== undefined) sawGap = true
+    if (page.failed?.some((entry) => entry.code === "RATE_LIMITED" && entry.retryAfterSec === 15)) {
+      saw429 = true
+      // Simulate process restart by building a brand-new provider instance resuming from the returned cursor.
+      provider = createProvider({ deviceSignIn: true, fetch: makeFetch(false) })
+    }
+    collected.push(...page.events.map((event) => event.external_id))
+    cursor = page.cursor
+    if (!page.more) break
+  }
+  assert.equal(injectedIncomplete, true, "incomplete_results window split ran")
+  assert.equal(saw429, true, "429 failure surfaced with retryAfterSec")
+  assert.equal(sawGap, true, "90-day window reports notification retention gap")
+  assert.equal(new Set(collected).size, collected.length, "no duplicate events across pages or restart")
+  assert.deepEqual(collected, expectedIds, "every issue in the 90-day window was returned exactly once in order")
+})
+
+test("pull requests cover review-requested items in a separate stream, preserving dense-second walk, held and ends", async () => {
+  const since = "2026-11-21T09:59:00.000Z"
+  const denseSecond = "2026-11-21T10:00:00Z"
+  const makePr = (number: number, author: string, assignees: string[], updatedAt = denseSecond) => ({
+    id: 8000 + number,
+    number,
+    title: `PR ${number}`,
+    body: `PR ${number}.`,
+    state: "open",
+    updated_at: updatedAt,
+    html_url: `https://github.com/example/work/pull/${number}`,
+    repository_url: "https://api.github.com/repos/example/work",
+    user: { login: author },
+    labels: [],
+    assignees: assignees.map((login) => ({ login })),
+    pull_request: {},
+  })
+  // 130 PRs involving ana-work and 120 disjoint review-requested PRs in the exact same second.
+  const involvedPrs = Array.from({ length: 130 }, (_, index) => makePr(1 + index, "ana-work", []))
+  const reviewPrs = Array.from({ length: 120 }, (_, index) => makePr(1001 + index, "other-work", []))
+  const expectedIds = [...involvedPrs, ...reviewPrs].map((pr) => `example/work#${pr.number}@${new Date(pr.updated_at).toISOString()}`).sort()
+  const provider = createProvider({
+    deviceSignIn: true,
+    fetch: async (raw) => {
+      const url = new URL(raw)
+      if (url.pathname === "/search/issues") {
+        const query = url.searchParams.get("q") ?? ""
+        const perPage = Number.parseInt(url.searchParams.get("per_page") ?? "30", 10)
+        const page = Number.parseInt(url.searchParams.get("page") ?? "1", 10)
+        if (query.includes("is:pull-request")) {
+          const isReviewOnly = query.includes("review-requested:") && query.includes("-involves:")
+          const source = isReviewOnly ? reviewPrs : involvedPrs
+          const match = /updated:(\S+?)\.\.(\S+?)(?:\s|$)/.exec(query)
+          const from = match ? Date.parse(match[1]!) : 0
+          const to = match ? Date.parse(match[2]!) : Number.POSITIVE_INFINITY
+          const matched = source.filter((pr) => {
+            const at = Date.parse(pr.updated_at)
+            return at >= from && at <= to
+          })
+          return new Response(
+            JSON.stringify({ total_count: matched.length, incomplete_results: false, items: matched.slice((page - 1) * perPage, page * perPage) }),
+            { status: 200, headers: { "content-type": "application/json" } },
+          )
+        }
+      }
+      if (url.pathname === "/notifications") {
+        return new Response(JSON.stringify([]), { status: 200, headers: { "content-type": "application/json" } })
+      }
+      return new Response(JSON.stringify({ total_count: 0, incomplete_results: false, items: [] }), {
+        status: 200,
+        headers: { "content-type": "application/json" },
+      })
+    },
+  })
+  const collected: string[] = []
+  let cursor: string | undefined
+  for (let pageNumber = 0; pageNumber < 20; pageNumber++) {
+    const page = await provider.page({
+      credential: work,
+      request: {
+        alias: "work",
+        login: work.login,
+        request: request({ limit: 40, ...(pageNumber === 0 ? { since } : {}), ...(cursor === undefined ? {} : { cursor }) }),
+        now: NOW,
+        service: "GitHub",
+      },
+    })
+    collected.push(...page.events.map((event) => event.external_id))
+    cursor = page.cursor
+    if (!page.more) break
+  }
+  assert.equal(new Set(collected).size, collected.length, "no duplicate PRs across held/walk pages")
+  assert.deepEqual([...collected].sort(), expectedIds, "all involves and review-requested PRs in the dense second were delivered")
+})
+
+test("fractional-ms clock through incomplete_results splitting into a dense second drops no items, and later incomplete keeps earlier progress", async () => {
+  const nowWithMs = Date.parse("2026-11-25T09:00:00.456Z")
+  const windowStartSec = Math.floor((nowWithMs - 24 * 60 * 60_000) / 1000) * 1000
+  const denseMs = windowStartSec + 6 * 60 * 60_000
+  const denseIso = new Date(denseMs).toISOString().replace(".000Z", "Z")
+  const lateMs = windowStartSec + 20 * 60 * 60_000
+  const denseIssues = Array.from({ length: 110 }, (_, index) => ({
+    id: 90_000 + index,
+    number: 1 + index,
+    title: `Dense ${index + 1}`,
+    body: `Dense item ${index + 1}.`,
+    state: "open",
+    updated_at: denseIso,
+    html_url: `https://github.com/example/work/issues/${index + 1}`,
+    repository_url: "https://api.github.com/repos/example/work",
+    user: { login: "ana-work" },
+    labels: [],
+    assignees: [],
+  }))
+  const lateIssue = {
+    id: 99_999,
+    number: 500,
+    title: "Late issue",
+    body: "Late.",
+    state: "open",
+    updated_at: new Date(lateMs).toISOString().replace(".000Z", "Z"),
+    html_url: "https://github.com/example/work/issues/500",
+    repository_url: "https://api.github.com/repos/example/work",
+    user: { login: "ana-work" },
+    labels: [],
+    assignees: [],
+  }
+  const allIssues = [...denseIssues, lateIssue]
+  let sawInitialSplit = false
+  let failLateIncomplete = true
+  const provider = createProvider({
+    deviceSignIn: true,
+    fetch: async (raw) => {
+      const url = new URL(raw)
+      if (url.pathname === "/search/issues" && (url.searchParams.get("q") ?? "").includes("is:issue")) {
+        const query = url.searchParams.get("q") ?? ""
+        const perPage = Number.parseInt(url.searchParams.get("per_page") ?? "30", 10)
+        const page = Number.parseInt(url.searchParams.get("page") ?? "1", 10)
+        const match = /updated:(\S+?)\.\.(\S+?)(?:\s|$)/.exec(query)
+        const from = match ? Date.parse(match[1]!) : 0
+        const to = match ? Date.parse(match[2]!) : Number.POSITIVE_INFINITY
+        if (!sawInitialSplit && to - from > 18 * 60 * 60_000) {
+          sawInitialSplit = true
+          return new Response(JSON.stringify({ total_count: 111, incomplete_results: true, items: [] }), {
+            status: 200,
+            headers: { "content-type": "application/json" },
+          })
+        }
+        // Simulate a later sub-window timing out after the dense first half succeeded.
+        if (failLateIncomplete && from > denseMs && to >= lateMs) {
+          return new Response(JSON.stringify({ total_count: 1, incomplete_results: true, items: [] }), {
+            status: 200,
+            headers: { "content-type": "application/json" },
+          })
+        }
+        const matched = allIssues.filter((issue) => {
+          const at = Date.parse(issue.updated_at)
+          return at >= from && at <= to
+        })
+        return new Response(
+          JSON.stringify({ total_count: matched.length, incomplete_results: false, items: matched.slice((page - 1) * perPage, page * perPage) }),
+          { status: 200, headers: { "content-type": "application/json" } },
+        )
+      }
+      if (url.pathname === "/notifications") {
+        return new Response(JSON.stringify([]), { status: 200, headers: { "content-type": "application/json" } })
+      }
+      return new Response(JSON.stringify({ total_count: 0, incomplete_results: false, items: [] }), {
+        status: 200,
+        headers: { "content-type": "application/json" },
+      })
+    },
+  })
+  // First call has no `since`, so startTime preserves `.456` ms from `nowWithMs`.
+  const first = await provider.page({
+    credential: work,
+    request: { alias: "work", login: work.login, request: request({ limit: 200 }), now: nowWithMs, service: "GitHub" },
+  })
+  assert.equal(sawInitialSplit, true)
+  // All 110 dense-second items were emitted even though the later sub-window returned incomplete_results!
+  assert.equal(first.events.length, 110, `expected 110 dense items preserved, got ${first.events.length}`)
+  assert.equal(first.more, true)
+  failLateIncomplete = false
+  const second = await provider.page({
+    credential: work,
+    request: { alias: "work", login: work.login, request: request({ cursor: first.cursor, limit: 200 }), now: nowWithMs, service: "GitHub" },
+  })
+  assert.deepEqual(
+    second.events.map((event) => event.external_id),
+    [`example/work#500@${new Date(lateMs).toISOString()}`],
+  )
+  assert.equal(second.more, false)
+})
+
+test("fractional-ms items on a non-ended page do not advance last past the unfinished second on incomplete exit", async () => {
+  const since = "2026-11-21T09:59:00.000Z"
+  const itemA = {
+    id: 9501,
+    number: 1,
+    title: "Early fractional item",
+    body: "A.",
+    state: "open",
+    updated_at: "2026-11-21T10:00:00.200Z",
+    html_url: "https://github.com/example/work/issues/1",
+    repository_url: "https://api.github.com/repos/example/work",
+    user: { login: "ana-work" },
+    labels: [],
+    assignees: [],
+  }
+  const itemB = {
+    ...itemA,
+    id: 9502,
+    number: 2,
+    title: "Late fractional item",
+    updated_at: "2026-11-21T10:00:00.700Z",
+    html_url: "https://github.com/example/work/issues/2",
+  }
+  const itemC = {
+    ...itemA,
+    id: 9503,
+    number: 3,
+    title: "Unseen sibling in same second",
+    updated_at: "2026-11-21T10:00:00.100Z",
+    html_url: "https://github.com/example/work/issues/3",
+  }
+  let issueCalls = 0
+  let injectIncomplete = true
+  const provider = createProvider({
+    deviceSignIn: true,
+    fetch: async (raw) => {
+      const url = new URL(raw)
+      if (url.pathname === "/search/issues" && (url.searchParams.get("q") ?? "").includes("is:issue")) {
+        issueCalls++
+        if (injectIncomplete) {
+          // Call 1 returns a non-ended page with fractional ms .200 and .700; call 2 enters searchSecond and returns incomplete.
+          if (issueCalls === 1) {
+            return new Response(JSON.stringify({ total_count: 3, incomplete_results: false, items: [itemA, itemB] }), {
+              status: 200,
+              headers: { "content-type": "application/json" },
+            })
+          }
+          return new Response(JSON.stringify({ total_count: 3, incomplete_results: true, items: [] }), {
+            status: 200,
+            headers: { "content-type": "application/json" },
+          })
+        }
+        return new Response(JSON.stringify({ total_count: 3, incomplete_results: false, items: [itemC, itemA, itemB] }), {
+          status: 200,
+          headers: { "content-type": "application/json" },
+        })
+      }
+      if (url.pathname === "/notifications") {
+        return new Response(JSON.stringify([]), { status: 200, headers: { "content-type": "application/json" } })
+      }
+      return new Response(JSON.stringify({ total_count: 0, incomplete_results: false, items: [] }), {
+        status: 200,
+        headers: { "content-type": "application/json" },
+      })
+    },
+  })
+  const first = await provider.page({
+    credential: work,
+    request: { alias: "work", login: work.login, request: request({ since, limit: 100 }), now: NOW, service: "GitHub" },
+  })
+  // Because `last` stayed floored at 10:00:00.000Z, itemA (.200Z) must NOT be emitted before itemC (.100Z) is read.
+  assert.deepEqual(first.events, [])
+  assert.equal(first.more, true)
+  injectIncomplete = false
+  const second = await provider.page({
+    credential: work,
+    request: { alias: "work", login: work.login, request: request({ cursor: first.cursor, limit: 100 }), now: NOW, service: "GitHub" },
+  })
+  assert.deepEqual(
+    second.events.map((event) => event.external_id),
+    [
+      "example/work#3@2026-11-21T10:00:00.100Z",
+      "example/work#1@2026-11-21T10:00:00.200Z",
+      "example/work#2@2026-11-21T10:00:00.700Z",
+    ],
+  )
+  assert.equal(second.more, false)
+})
+
+test("fractional-ms dense-second walk collects all 300 items without stalling, and ends/held preserve fractional ms", async () => {
+  const since = "2026-11-21T09:59:00.000Z"
+  const baseMs = Date.parse("2026-11-21T10:00:00.000Z")
+  // Decreasing fractional milliseconds so the largest ms sits near the start of the walk, not the end.
+  const denseIssues = Array.from({ length: 300 }, (_, index) => {
+    const number = index + 1
+    const ms = 999 - (index % 1000)
+    const updated_at = new Date(baseMs + ms).toISOString()
+    return {
+      id: 70_000 + number,
+      number,
+      title: `Walk issue ${number}`,
+      body: `Item ${number}.`,
+      state: "open",
+      updated_at,
+      html_url: `https://github.com/example/work/issues/${number}`,
+      repository_url: "https://api.github.com/repos/example/work",
+      user: { login: "ana-work" },
+      labels: [],
+      assignees: [],
+    }
+  })
+  const expectedIds = denseIssues.map((issue) => `example/work#${issue.number}@${issue.updated_at}`)
+  // Stream just past EVENTS_MAX_BYTES when per_page > 10 so searchSecond drops to size=10 and enters cross-call walk.
+  const oversized = (): Response => {
+    const chunk = new Uint8Array(1024 * 1024)
+    let sent = 0
+    return new Response(
+      new ReadableStream<Uint8Array>({
+        pull(controller) {
+          if (sent > 33) {
+            controller.close()
+            return
+          }
+          sent++
+          controller.enqueue(chunk)
+        },
+      }),
+      { status: 200, headers: { "content-type": "application/json" } },
+    )
+  }
+  const walkProvider = createProvider({
+    deviceSignIn: true,
+    fetch: async (raw) => {
+      const url = new URL(raw)
+      if (url.pathname === "/search/issues" && (url.searchParams.get("q") ?? "").includes("is:issue")) {
+        const query = url.searchParams.get("q") ?? ""
+        const perPage = Number.parseInt(url.searchParams.get("per_page") ?? "30", 10)
+        const page = Number.parseInt(url.searchParams.get("page") ?? "1", 10)
+        if (perPage > 10) return oversized()
+        const match = /updated:(\S+?)\.\.(\S+?)(?:\s|$)/.exec(query)
+        const from = match ? Date.parse(match[1]!) : 0
+        const to = match ? Date.parse(match[2]!) + 999 : Number.POSITIVE_INFINITY
+        const matched = denseIssues.filter((issue) => {
+          const at = Date.parse(issue.updated_at)
+          return at >= from && at <= to
+        })
+        return new Response(
+          JSON.stringify({ total_count: matched.length, incomplete_results: false, items: matched.slice((page - 1) * perPage, page * perPage) }),
+          { status: 200, headers: { "content-type": "application/json" } },
+        )
+      }
+      if (url.pathname === "/notifications") {
+        return new Response(JSON.stringify([]), { status: 200, headers: { "content-type": "application/json" } })
+      }
+      return new Response(JSON.stringify({ total_count: 0, incomplete_results: false, items: [] }), {
+        status: 200,
+        headers: { "content-type": "application/json" },
+      })
+    },
+  })
+  const collected: string[] = []
+  let cursor: string | undefined
+  let more = true
+  for (let pageNumber = 0; pageNumber < 10; pageNumber++) {
+    const page = await walkProvider.page({
+      credential: work,
+      request: {
+        alias: "work",
+        login: work.login,
+        request: request({ limit: 500, ...(pageNumber === 0 ? { since } : {}), ...(cursor === undefined ? {} : { cursor }) }),
+        now: NOW,
+        service: "GitHub",
+      },
+    })
+    collected.push(...page.events.map((event) => event.external_id))
+    cursor = page.cursor
+    more = page.more
+    if (!more) break
+  }
+  assert.equal(more, false, "dense fractional-ms walk terminated cleanly")
+  assert.equal(new Set(collected).size, collected.length, "no duplicate items across walk pages")
+  // Dense-second offset walks anchor sort key `t` to the floored second, emitting items in provider offset order
+  // (`!00`, `!01`, ...) rather than sub-second `occurred_at` order while preserving each event's exact `occurred_at`.
+  assert.deepEqual(collected, expectedIds, "all 300 fractional-ms items were collected in provider offset order with exact occurred_at")
+
+  // Verify ends and held on fractional-ms items forced through searchSecond (limit: 2 across 3 items).
+  const trio = [200, 500, 700].map((ms, index) => ({
+    id: 75_000 + index,
+    number: 1 + index,
+    title: `Frac ${ms}`,
+    body: `Frac ${ms}.`,
+    state: "open",
+    updated_at: new Date(baseMs + ms).toISOString(),
+    html_url: `https://github.com/example/work/issues/${index + 1}`,
+    repository_url: "https://api.github.com/repos/example/work",
+    user: { login: "ana-work" },
+    labels: [],
+    assignees: [],
+  }))
+  const trioQueries: string[] = []
+  const singleSecond = "updated:2026-11-21T10:00:00Z..2026-11-21T10:00:00Z"
+  const trioProvider = createProvider({
+    deviceSignIn: true,
+    fetch: async (raw) => {
+      const url = new URL(raw)
+      if (url.pathname === "/search/issues" && (url.searchParams.get("q") ?? "").includes("is:issue")) {
+        const query = url.searchParams.get("q") ?? ""
+        const perPage = Number.parseInt(url.searchParams.get("per_page") ?? "30", 10)
+        trioQueries.push(query)
+        const match = /updated:(\S+?)\.\.(\S+?)(?:\s|$)/.exec(query)
+        const from = match ? Date.parse(match[1]!) : 0
+        const to = match ? Date.parse(match[2]!) + 999 : Number.POSITIVE_INFINITY
+        const matched = trio.filter((issue) => {
+          const at = Date.parse(issue.updated_at)
+          return at >= from && at <= to
+        })
+        // Return an oversized response on the wide query so pastLarge() hands the second directly to searchSecond() (ends: true).
+        const isWide = !query.includes(singleSecond)
+        if (isWide && perPage > 1) return oversized()
+        const items = isWide ? matched.slice(0, 1) : matched
+        return new Response(JSON.stringify({ total_count: matched.length, incomplete_results: false, items }), {
+          status: 200,
+          headers: { "content-type": "application/json" },
+        })
+      }
+      if (url.pathname === "/notifications") {
+        return new Response(JSON.stringify([]), { status: 200, headers: { "content-type": "application/json" } })
+      }
+      return new Response(JSON.stringify({ total_count: 0, incomplete_results: false, items: [] }), {
+        status: 200,
+        headers: { "content-type": "application/json" },
+      })
+    },
+  })
+  const firstPage = await trioProvider.page({
+    credential: work,
+    request: { alias: "work", login: work.login, request: request({ since: "2026-11-21T10:00:00.000Z", limit: 2 }), now: NOW, service: "GitHub" },
+  })
+  assert.deepEqual(firstPage.events.map((event) => event.external_id), [
+    "example/work#1@2026-11-21T10:00:00.200Z",
+    "example/work#2@2026-11-21T10:00:00.500Z",
+  ])
+  assert.equal(firstPage.more, true)
+  const decodedFirst = decodeBoundCursor({ plugin: "github", source: "github", account: "work" }, firstPage.cursor)
+  assert.equal(decodedFirst.ok, true)
+  if (!decodedFirst.ok) return
+  assert.ok(Array.isArray(decodedFirst.state["h"]), "page 1 cursor records held second h")
+  assert.equal((decodedFirst.state["h"] as unknown[])[0], 0, "held second targets stream i")
+  trioQueries.length = 0
+  const secondPage = await trioProvider.page({
+    credential: work,
+    request: { alias: "work", login: work.login, request: request({ cursor: firstPage.cursor, limit: 2 }), now: NOW, service: "GitHub" },
+  })
+  assert.ok(trioQueries[0]?.includes(singleSecond), `expected page 2 to resume with ${singleSecond}, got ${trioQueries[0]}`)
+  assert.deepEqual(secondPage.events.map((event) => event.external_id), ["example/work#3@2026-11-21T10:00:00.700Z"])
+  const decodedSecond = decodeBoundCursor({ plugin: "github", source: "github", account: "work" }, secondPage.cursor)
+  assert.equal(decodedSecond.ok, true)
+  if (!decodedSecond.ok) return
+  assert.equal(decodedSecond.state["h"], undefined, "held second is cleared once the second finishes")
+  assert.equal(((decodedSecond.state["p"] as unknown[][])[0] ?? [])[1], "\uffff", "stream i advances past the finished second")
+  const thirdPage = await trioProvider.page({
+    credential: work,
+    request: { alias: "work", login: work.login, request: request({ cursor: secondPage.cursor, limit: 2 }), now: NOW, service: "GitHub" },
+  })
+  assert.deepEqual(thirdPage.events, [])
+  assert.equal(thirdPage.more, false)
+})
+
+test("default 24h start with fractional-ms now floors to whole second so mayWalk completes a dense first second", async () => {
+  const nowWithMs = Date.parse("2026-11-25T09:00:00.456Z")
+  const firstSecondMs = Math.floor((nowWithMs - 24 * 60 * 60_000) / 1000) * 1000
+  const denseFirstSecond = Array.from({ length: 300 }, (_, index) => {
+    const number = index + 1
+    const updated_at = new Date(firstSecondMs).toISOString().replace(".000Z", "Z")
+    return {
+      id: 88_000 + number,
+      number,
+      title: `First-second issue ${number}`,
+      body: `Item ${number}.`,
+      state: "open",
+      updated_at,
+      html_url: `https://github.com/example/work/issues/${number}`,
+      repository_url: "https://api.github.com/repos/example/work",
+      user: { login: "ana-work" },
+      labels: [],
+      assignees: [],
+    }
+  })
+  const expectedIds = denseFirstSecond.map((issue) => `example/work#${issue.number}@${new Date(issue.updated_at).toISOString()}`)
+  const oversized = (): Response => {
+    const chunk = new Uint8Array(1024 * 1024)
+    let sent = 0
+    return new Response(
+      new ReadableStream<Uint8Array>({
+        pull(controller) {
+          if (sent > 33) {
+            controller.close()
+            return
+          }
+          sent++
+          controller.enqueue(chunk)
+        },
+      }),
+      { status: 200, headers: { "content-type": "application/json" } },
+    )
+  }
+  const provider = createProvider({
+    deviceSignIn: true,
+    fetch: async (raw) => {
+      const url = new URL(raw)
+      if (url.pathname === "/search/issues" && (url.searchParams.get("q") ?? "").includes("is:issue")) {
+        const query = url.searchParams.get("q") ?? ""
+        const perPage = Number.parseInt(url.searchParams.get("per_page") ?? "30", 10)
+        const page = Number.parseInt(url.searchParams.get("page") ?? "1", 10)
+        if (perPage > 10) return oversized()
+        const match = /updated:(\S+?)\.\.(\S+?)(?:\s|$)/.exec(query)
+        const from = match ? Date.parse(match[1]!) : 0
+        const to = match ? Date.parse(match[2]!) + 999 : Number.POSITIVE_INFINITY
+        const matched = denseFirstSecond.filter((issue) => {
+          const at = Date.parse(issue.updated_at)
+          return at >= from && at <= to
+        })
+        return new Response(
+          JSON.stringify({ total_count: matched.length, incomplete_results: false, items: matched.slice((page - 1) * perPage, page * perPage) }),
+          { status: 200, headers: { "content-type": "application/json" } },
+        )
+      }
+      if (url.pathname === "/notifications") {
+        return new Response(JSON.stringify([]), { status: 200, headers: { "content-type": "application/json" } })
+      }
+      return new Response(JSON.stringify({ total_count: 0, incomplete_results: false, items: [] }), {
+        status: 200,
+        headers: { "content-type": "application/json" },
+      })
+    },
+  })
+  const collected: string[] = []
+  let cursor: string | undefined
+  let more = true
+  for (let pageNumber = 0; pageNumber < 10; pageNumber++) {
+    // Omit `since` on page 0 so the default FIRST_RUN_HOURS = 24 start runs against fractional-ms `nowWithMs`.
+    const page = await provider.page({
+      credential: work,
+      request: {
+        alias: "work",
+        login: work.login,
+        request: request({ limit: 500, ...(cursor === undefined ? {} : { cursor }) }),
+        now: nowWithMs,
+        service: "GitHub",
+      },
+    })
+    collected.push(...page.events.map((event) => event.external_id))
+    cursor = page.cursor
+    more = page.more
+    if (!more) break
+  }
+  assert.equal(more, false, "dense first second under default fractional-ms start terminated cleanly")
+  assert.equal(new Set(collected).size, collected.length)
+  assert.deepEqual(collected, expectedIds)
 })
