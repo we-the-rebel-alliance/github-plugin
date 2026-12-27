@@ -202,6 +202,10 @@ test("per-account access enforces ask-changes and read-only on vendor MCP tools"
     skill: {
       transform: async () => ({ dispose: async () => undefined }),
     },
+    storage: {
+      get: async () => undefined,
+      set: async () => undefined,
+    },
     event: {
       publish: async () => undefined,
       subscribe: async function* () {},

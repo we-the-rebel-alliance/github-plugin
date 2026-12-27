@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.0.0-beta.6 (2026-12-27)
+
+- **Contract:** moves to `plugin-contract` v0.0.0-beta.4, commit `df67af905f984eb7d88ec2eae63bedfa25e61bc2`, preserving `retryAfterSec` across contract error helpers and RPC failures.
+- **Options-based OAuth:** accepts and validates `options.oauth` against the contract schema (`redirectUri` and optional `clientId` HTTPS URLs, omitting `client_secret` and callback ports) while keeping hosted MCP server `oauth` empty (`{}`), because GitHub's hosted MCP server advertises neither dynamic client registration nor client ID metadata documents and sign-in uses GitHub device flow or a fine-grained personal access token.
+- **Quiet skills until connected:** registers the plugin's skills only when at least one account is ready, updating the registration on status and account changes and disposing cleanly on teardown.
+- **Dynamic accounts:** adds `accounts_add` and `accounts_remove` methods backed by `createDynamicAccountsManager` (`accounts.dynamic.v1` in plugin storage) with live profile resolution through `getAccounts`, so accounts can be added or removed at runtime without editing `opencode.json` or restarting the plugin while sibling accounts stay live.
+
 ## 0.0.0-beta.5 (2026-12-27)
 
 - Bind `github.comment`, `github.issue-update`, `github.pr-review`, `github.pr-merge`, `github.label-add`, `github.pr-automerge` and `github.assign` to `github.activity` (alongside `github.issues` and `github.pulls`), and omit `promptField` from `github.issue-update` because its fields are structured rather than one free-text message.

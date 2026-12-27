@@ -199,6 +199,10 @@ test("create_or_update_file and push_files ask every time under an allow-all rul
     skill: {
       transform: async () => ({ dispose: async () => undefined }),
     },
+    storage: {
+      get: async () => undefined,
+      set: async () => undefined,
+    },
     event: {
       publish: async () => undefined,
       subscribe: async function* () {},

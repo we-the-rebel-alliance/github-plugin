@@ -42,6 +42,7 @@ export function statusHandler(runtime: HandlerRuntime): MethodHandler {
       if (next !== null && problems.length === 0) problems.push(next)
       const unguarded = await unguardedOf(call)
       const statuses = accountStatuses(runtime.accounts.accounts, signals)
+      if (runtime.onStatuses !== undefined) await runtime.onStatuses(statuses)
       runtime.accountEvents.record(statuses.filter((status) => status.reason !== STILL_CONNECTING), {
         traceparent: call.traceparent,
         ...(call.tracestate === undefined ? {} : { tracestate: call.tracestate }),

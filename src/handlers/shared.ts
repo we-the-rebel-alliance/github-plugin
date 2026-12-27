@@ -1,5 +1,5 @@
 /** The shapes, refusals and bus nudges the handlers share. */
-import type { AccountTelemetry } from "@we-the-rebel-alliance/plugin-contract/accounts"
+import type { AccountStatus, AccountTelemetry } from "@we-the-rebel-alliance/plugin-contract/accounts"
 import { SourceError } from "@we-the-rebel-alliance/plugin-contract/events"
 import type { JsonSchema, Manifest } from "@we-the-rebel-alliance/plugin-contract/manifest"
 import type { UnguardedAgentsResult } from "@we-the-rebel-alliance/plugin-contract/access"
@@ -48,6 +48,8 @@ export interface HandlerRuntime {
   nextStep(): string | null
   /** The last state status answered, so a change is one `status` nudge. */
   statusState: { last: string | undefined; lastAccounts: Map<string, string> }
+  /** Called with the latest account statuses so optional surfaces (such as quiet skills) stay in sync. */
+  readonly onStatuses?: ((statuses: readonly AccountStatus[]) => Promise<void> | void) | undefined
 }
 
 /**

@@ -25,7 +25,7 @@ runs every test with Node 24's own test runner.
 | `test/unit/permissions.test.ts` | `api` and commits ask, `read-only` denies non-read routes, raw MCP mutations work by class while a pass-through MCP read still runs, and the quota-spending tools are forced |
 | `test/unit/repairs.test.ts` | delete-method classification on `label_write` and `projects_write`, concise `commit_api` previews, per-account `access` enforcement on vendor tools and commits, and signed-in user-id binding between preview and commit |
 | `test/unit/grant.test.ts` | the production setup wires the grant verifier, `act()` previews and commits every action, and invalid, expired, replayed, wrong-manifest, wrong-action and wrong-account grants fail |
-| `test/unit/manifest.test.ts` | the package name, the 129 methods, the classes, the sources and the action declarations |
+| `test/unit/manifest.test.ts` | the package name, the 131 methods, the classes, the sources and the action declarations |
 | `test/unit/provider.test.ts` | the REST and GraphQL mapping, the page, cursor revisions bound to the verified numeric id, host, issuer and revision, off-scope redirects, pagination links, uploads and GraphQL refused before provider calls, uncertain write failures, the issues table, probe and the failure codes |
 | `test/unit/handlers.test.ts` | every handler, the `changed`, `status` and `account` nudges, the API action's exact target, permissions, reaches, account preview, commit_api revalidation and account binding, direct api write refusal and the repositories ceiling |
 | `test/unit/notifications.test.ts` | the inbox snapshot, its unread count, a dropped secret or bare date, a page that is a web address or nothing, and its answer through the consumer's check |
@@ -42,7 +42,7 @@ runs every test with Node 24's own test runner.
 | `test/host/host.test.ts` | the host gate, untested-host startup and the `UNAVAILABLE` refusal when a required API is missing |
 | `test/host/mcp.test.ts` | the real 2.6.7 host registers one MCP server per github.com alias, with GitHub's hosted URL |
 | `test/host/rpc.test.ts` | a signed-in `events_list` page, issues table, notifications inbox and typed-action preview answer over the real 2.6.7 host RPC |
-| `test/host/skills.test.ts` | the real 2.6.7 host registers every skill and its YAML description |
+| `test/host/skills.test.ts` | the real 2.6.7 host keeps skills unregistered while no account is connected |
 
 ## The conformance fixture
 

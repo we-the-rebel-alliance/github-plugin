@@ -4,6 +4,7 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { test } from "node:test"
 import type { Plugin } from "@opencode/plugin"
+import { createQuietSurface, hasConnectedAccount } from "@we-the-rebel-alliance/plugin-contract/accounts"
 import { readSkills, registerSkills, type SkillFile } from "../../src/skills.ts"
 import { manifest } from "../../src/manifest.ts"
 
@@ -144,4 +145,55 @@ test("the skills describe access, raw MCP write classes, list_issues filters and
     if (skill.id === "github-code-research") continue
     assert.match(text, /raw MCP\s+mutations?/i, skill.id)
   }
+})
+
+test("quiet skills stay unregistered while disconnected, register on connect and dispose on disconnect", async () => {
+  let registers = 0
+  let disposes = 0
+  const added: SkillFile[] = []
+  const context = {
+    skill: {
+      transform: async (callback: (editor: { add(skill: SkillFile): void }) => void) => {
+        registers += 1
+        callback({ add: (skill) => added.push(skill) })
+        return {
+          dispose: async () => {
+            disposes += 1
+          },
+        }
+      },
+    },
+  } as unknown as Plugin.Context
+  const skills = readSkills()
+  const surface = await createQuietSurface({
+    connected: hasConnectedAccount([{ state: "needs_sign_in" }]),
+    register: async () => {
+      const reg = await registerSkills(context, skills)
+      return () => reg.dispose()
+    },
+  })
+  assert.equal(surface.active, false)
+  assert.equal(registers, 0)
+  assert.equal(disposes, 0)
+
+  await surface.setConnected(hasConnectedAccount([{ state: "ready" }]))
+  assert.equal(surface.active, true)
+  assert.equal(registers, 1)
+  assert.equal(disposes, 0)
+  assert.deepEqual(added.map((skill) => skill.id), skills.map((skill) => skill.id))
+
+  await surface.setConnected(hasConnectedAccount([{ state: "needs_sign_in" }]))
+  assert.equal(surface.active, false)
+  assert.equal(registers, 1)
+  assert.equal(disposes, 1)
+
+  await surface.setConnected(hasConnectedAccount([{ state: "ready" }]))
+  assert.equal(surface.active, true)
+  assert.equal(registers, 2)
+  await surface.dispose()
+  assert.equal(surface.active, false)
+  assert.equal(disposes, 2)
+  await surface.setConnected(true)
+  assert.equal(surface.active, false)
+  assert.equal(registers, 2)
 })

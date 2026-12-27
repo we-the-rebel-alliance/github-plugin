@@ -111,3 +111,36 @@ test("repositories are normalized sorted unique owner/repo values, per alias or 
     assert.throws(() => loadOptions({ accounts: { work: { repositories: value } } }), /OPTIONS_INVALID:/, JSON.stringify(value))
   }
 })
+
+test("options.oauth accepts HTTPS redirectUri with optional clientId and rejects secrets, ports and non-HTTPS", () => {
+  const withCimd = loadOptions({
+    oauth: {
+      clientId: "https://app.example.com/oauth/client.json",
+      redirectUri: "https://app.example.com/connected",
+    },
+  })
+  assert.deepEqual(withCimd.oauth, {
+    clientId: "https://app.example.com/oauth/client.json",
+    redirectUri: "https://app.example.com/connected",
+  })
+  const dcr = loadOptions({
+    oauth: { redirectUri: "https://app.example.com/connected" },
+  })
+  assert.deepEqual(dcr.oauth, { redirectUri: "https://app.example.com/connected" })
+  assert.equal(loadOptions({}).oauth, undefined)
+
+  for (const oauth of [
+    { redirectUri: "https://app.example.com/connected", clientSecret: "secret" },
+    { redirectUri: "https://app.example.com/connected", client_secret: "" },
+    { redirectUri: "https://app.example.com/connected", callbackPort: 4000 },
+    { redirectUri: "https://app.example.com/connected", callback_port: 4000 },
+    { redirectUri: "https://app.example.com/connected", port: 4000 },
+    { redirectUri: "http://app.example.com/connected" },
+    { redirectUri: "https://app.example.com:8443/connected" },
+    { redirectUri: "https://app.example.com/connected?next=1" },
+    { clientId: "https://app.example.com/oauth/client.json" },
+    "https://app.example.com/connected",
+  ]) {
+    assert.throws(() => loadOptions({ oauth }), /OPTIONS_INVALID:/, JSON.stringify(oauth))
+  }
+})
