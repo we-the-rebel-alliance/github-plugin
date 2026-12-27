@@ -66,14 +66,14 @@ GitHub from OpenCode, and for teams whose agents read and change their repositor
 - **For:** GitHub's repositories, code, issues, pull requests, Actions and security alerts in OpenCode, for people who work in GitHub from OpenCode and for teams whose agents read and change their repositories.
 - **Not for:** the plugin contract and its conformance kit, which `plugin-contract` holds; another service's tools, which that service's own `<name>-plugin` holds; or the OpenCode host and its credentials, which OpenCode owns.
 - **Publishes:** a GitHub prerelease for each beta tag `vX.Y.Z-beta` from `v0.0.0-beta`, not an npm package: the packed plugin tarball at X.Y.Z-beta or X.Y.Z as named with its `capabilities` manifest version 2, its plugin-contract v0 conformance report `conformance.json`, and `SHA256SUMS` with their SHA-256 digests.
-- **Consumes:** `@we-the-rebel-alliance/plugin-contract` `v0.0.0-beta.1`, at commit `db6f0b6c3d407022e0ec8527df9063589a33fc10`, and OpenCode's `@opencode/plugin` 2.6.7 at its `sha512` digest; GitHub's hosted MCP server, its REST API version `2022-11-28` and its GraphQL API.
+- **Consumes:** `@we-the-rebel-alliance/plugin-contract` `v0.0.0-beta.2`, at commit `e6eb2d0715665d27fbe5f921171c5de224d2c3bd`, and OpenCode's `@opencode/plugin` 2.6.7 at its `sha512` digest; GitHub's hosted MCP server, its REST API version `2022-11-28` and its GraphQL API.
 - **Run by:** the OpenCode hosts that install it, a person's OpenCode and a product host that pins a release tag. `deploy` does not run it.
 
 ### Connection display
 
 Hosts can load `./package.json` and `./presentation.v1.json` from the installed package without starting the plugin.
 Use `./icon.svg`, `./icon-128.png` or `./icon-256.png` for the plugin. Supply your own product name, logo and theme through
-[the presentation API](https://github.com/we-the-rebel-alliance/plugin-contract/blob/v0.0.0-beta.1/docs/reference/presentation.md).
+[the presentation API](https://github.com/we-the-rebel-alliance/plugin-contract/blob/v0.0.0-beta.2/docs/reference/presentation.md).
 The host chooses an available account method and verifies the selected account after approval.
 Show only the scopes the current connection requests, then the scopes the provider actually grants.
 
@@ -103,7 +103,7 @@ Show only the scopes the current connection requests, then the scopes the provid
   and is never retried automatically.
 - **Untrusted by default.** Every page, snapshot, probe and action answer carries `trust: "untrusted"`, and GitHub's
   text never becomes an instruction or a status line.
-- **Plans and grant receipts only.** OpenCode holds the credentials; the plugin writes no token to disk and logs
+- **Plans and grant receipts only.** OpenCode holds the credentials; the plugin writes no sign-in token to disk and logs
   none. Previewed plans and their results are kept locally in `opencode/plugin-data/github/execution.sqlite`, and
   single-use `grant:jti:` receipts live in OpenCode's storage.
 - **A supported beta host.** OpenCode 2.6.7 is the supported beta target with `tested` empty pending release
@@ -114,10 +114,10 @@ Show only the scopes the current connection requests, then the scopes the provid
 OpenCode `2.6.7` as the supported beta target, and a GitHub account.
 
 ```sh
-opencode plugin add github:we-the-rebel-alliance/github-plugin#v0.0.0-beta
+opencode plugin add github:we-the-rebel-alliance/github-plugin#v0.0.0-beta.1
 ```
 
-`v0.0.0-beta` is a beta release for OpenCode 2.6.7. Start a new session, run `/connect`, choose GitHub, and
+`v0.0.0-beta.1` is a beta release for OpenCode 2.6.7. Start a new session, run `/connect`, choose GitHub, and
 ask the agent to call the plugin's `status` tool. It reports each alias, its state and one next step.
 [Quick start](docs/getting-started/quickstart.md) reads a repository and a page of activity.
 
@@ -154,7 +154,7 @@ python3 -m venv .cache/docs-venv
 A release is prepared in one pull request, `chore(release): prepare vX.Y.Z`, with the version and the changelog section.
 An annotated tag `v<version>` on a green commit of `master` starts the Release workflow. It checks the tag, runs the gate and
 publishes a GitHub release with the packed tarball, the conformance report and `SHA256SUMS`. A host installs it as
-`github:we-the-rebel-alliance/github-plugin#v0.0.0-beta`. The steps are in [Release](docs/development/release.md).
+`github:we-the-rebel-alliance/github-plugin#v0.0.0-beta.1`. The steps are in [Release](docs/development/release.md).
 
 ## Licence
 

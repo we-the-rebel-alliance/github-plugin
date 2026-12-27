@@ -316,6 +316,151 @@ function assertSameUser(expected: unknown, actual: string, action: ActionItem, a
   }
 }
 
+type SecretPath = readonly (string | number)[]
+
+/**
+ * What a plan keeps in memory: each secret field's value, and each secret text that also stands in another field, with
+ * its place there. Both are keyed by JSON path, because the kit looks for repeats of the values and never of the keys.
+ */
+interface PlanSecrets {
+  readonly fields: Record<string, unknown>
+  readonly echoes: Record<string, readonly (readonly [number, string])[]>
+}
+
+const REDACTED = "[redacted]"
+/** The shortest text the kit looks for in a preview. */
+const MIN_ECHO = 8
+const SECRET_NAME =
+  /(?:^|_)(?:secret|token|password|passwd|passphrase|credential|authorization|private_?key|api_?key|access_?key|encrypted_value)s?(?:_(?:value|key|text|data|base64|\d+))*$/
+
+/** Whether a field's name says that its value is a secret; `secret_scanning` or `token_type` does not. */
+function isSecretKey(key: string): boolean {
+  return SECRET_NAME.test(key.replace(/([a-z0-9])([A-Z])/g, "$1_$2").replace(/-/g, "_").toLowerCase())
+}
+
+/** Replace every secret field's value; an empty text, a boolean and null hold no secret and stay. */
+function stripSecretFields(value: unknown, path: SecretPath, fields: Record<string, unknown>): unknown {
+  if (Array.isArray(value)) return value.map((item, index) => stripSecretFields(item, [...path, index], fields))
+  if (!plain(value)) return value
+  return Object.fromEntries(
+    Object.entries(value).map(([key, held]) => {
+      const at = [...path, key]
+      if (!isSecretKey(key) || held === null || held === undefined || held === "" || typeof held === "boolean") return [key, stripSecretFields(held, at, fields)]
+      fields[JSON.stringify(at)] = held
+      return [key, REDACTED]
+    }),
+  )
+}
+
+/** The texts the kit looks for: each text of eight characters or more, and each such line of one with several lines. */
+function secretTexts(value: unknown, out: Set<string> = new Set()): Set<string> {
+  if (typeof value === "string") {
+    for (const text of [value, ...value.split(/[\r\n]+/).map((line) => line.trim())]) if (text.length >= MIN_ECHO) out.add(text)
+  } else if (Array.isArray(value)) for (const item of value) secretTexts(item, out)
+  else if (plain(value)) for (const held of Object.values(value)) secretTexts(held, out)
+  return out
+}
+
+/** Whether a value still repeats one of the texts, in a field name or a value. */
+function repeatsText(value: unknown, texts: readonly string[]): boolean {
+  if (Array.isArray(value)) return value.some((item) => repeatsText(item, texts))
+  if (plain(value)) return Object.entries(value).some(([key, held]) => repeatsText(key, texts) || repeatsText(held, texts))
+  return value !== null && value !== undefined && texts.some((text) => String(value).includes(text))
+}
+
+/** Replace each secret text inside other fields and note its place, so that the rest of the field stays readable. */
+function maskEchoes(value: unknown, path: SecretPath, texts: readonly string[], secrets: PlanSecrets): unknown {
+  if (Array.isArray(value)) return value.map((item, index) => maskEchoes(item, [...path, index], texts, secrets))
+  if (plain(value)) return Object.fromEntries(Object.entries(value).map(([key, held]) => [key, maskEchoes(held, [...path, key], texts, secrets)]))
+  if (typeof value !== "string" || Object.hasOwn(secrets.fields, JSON.stringify(path)) || !repeatsText(value, texts)) return value
+  const places: [number, string][] = []
+  let out = ""
+  for (let at = 0; at < value.length; ) {
+    const found = texts.find((text) => value.startsWith(text, at))
+    if (found === undefined) {
+      out += value[at]
+      at += 1
+    } else {
+      places.push([out.length, found])
+      out += REDACTED
+      at += found.length
+    }
+  }
+  secrets.echoes[JSON.stringify(path)] = places
+  return out
+}
+
+/** Split a call into what the plan stores and shows, and what stays in memory until the commit. */
+function splitApiSecrets(checked: ApiInput): { readonly publicInput: ApiInput; readonly secret?: PlanSecrets; readonly texts: readonly string[] } {
+  const secrets: PlanSecrets = { fields: {}, echoes: {} }
+  const path = "graphql" in checked ? ["graphql", "variables"] : ["body"]
+  const stripped = stripSecretFields("graphql" in checked ? checked.graphql.variables : checked.body, path, secrets.fields)
+  if (Object.keys(secrets.fields).length === 0) return { publicInput: checked, texts: [] }
+  const texts = [...secretTexts(secrets.fields)].sort((left, right) => right.length - left.length)
+  if (texts.some((text) => REDACTED.includes(text))) refuseInput([`A secret field holds the text ${REDACTED} instead of its value. Pass the value itself.`])
+  const masked = maskEchoes(stripped, path, texts, secrets)
+  // The question shows the body's own fields, so a secret-named twin must not hide one of them completely.
+  for (const [key, held] of Object.entries(!("graphql" in checked) && plain(masked) ? masked : {})) {
+    if (Object.hasOwn(secrets.echoes, JSON.stringify([...path, key])) && String(held).replaceAll(REDACTED, "").trim() === "") {
+      refuseInput(["The value of a secret field is also the whole value of another field, which the question has to show. Nothing was sent."])
+    }
+  }
+  const publicInput = "graphql" in checked ? { ...checked, graphql: { ...checked.graphql, variables: masked } } : { ...checked, body: masked }
+  return { publicInput: publicInput as ApiInput, secret: secrets, texts }
+}
+
+function hasRedactedSecretField(value: unknown): boolean {
+  if (Array.isArray(value)) return value.some((item) => hasRedactedSecretField(item))
+  if (plain(value)) {
+    return Object.entries(value).some(([key, held]) => (isSecretKey(key) && held === REDACTED) || hasRedactedSecretField(held))
+  }
+  return false
+}
+
+/** Put the values that stayed in memory back, so that the request is the one the person asked for. */
+function restoreApiSecrets(checked: ApiInput, secret: unknown): ApiInput {
+  const lost: () => never = () => {
+    throw new SourceError({ code: "PLAN_INVALID", what: "github.api's plan no longer matches the values kept in memory", next: "Preview again." })
+  }
+  if (!plain(secret) || !plain(secret["fields"]) || !plain(secret["echoes"])) return lost()
+  const cloned: unknown = structuredClone(checked)
+  const put = (path: string, change: (held: unknown) => unknown): void => {
+    let parsed: unknown
+    try {
+      parsed = JSON.parse(path)
+    } catch {
+      lost()
+    }
+    if (!Array.isArray(parsed) || parsed.length < 2 || (parsed[0] !== "body" && !(parsed[0] === "graphql" && parsed[1] === "variables"))) lost()
+    const steps = parsed as (string | number)[]
+    const last = steps.pop()
+    let cursor = cloned as Record<string | number, unknown>
+    for (const step of steps) {
+      if ((typeof step !== "string" && !(typeof step === "number" && Number.isInteger(step) && step >= 0)) || !Object.hasOwn(cursor, step) || typeof cursor[step] !== "object" || cursor[step] === null) {
+        lost()
+      }
+      cursor = cursor[step] as Record<string | number, unknown>
+    }
+    if (last === undefined || (typeof last !== "string" && !(typeof last === "number" && Number.isInteger(last) && last >= 0)) || !Object.hasOwn(cursor, last)) {
+      lost()
+    }
+    cursor[last] = change(cursor[last])
+  }
+  for (const [path, value] of Object.entries(secret["fields"])) put(path, () => value)
+  for (const [path, places] of Object.entries(secret["echoes"])) {
+    if (!Array.isArray(places)) return lost()
+    const valid = places.every((item) => Array.isArray(item) && item.length === 2 && Number.isInteger(item[0]) && item[0] >= 0 && typeof item[1] === "string")
+    if (!valid) return lost()
+    put(path, (held) => {
+      if (typeof held !== "string") return lost()
+      return [...(places as readonly (readonly [number, string])[])]
+        .reverse()
+        .reduce((text, [at, found]) => text.slice(0, at) + found + text.slice(at + REDACTED.length), held)
+    })
+  }
+  return checkedApiInput(cloned as Record<string, unknown>)
+}
+
 /** One action's preview: a plan the register stores, and a commit the register names. */
 function planHandler(runtime: HandlerRuntime, action: ActionItem): MethodHandler {
   const typed = typedActionOf(action.id)
@@ -339,21 +484,29 @@ function planHandler(runtime: HandlerRuntime, action: ActionItem): MethodHandler
       assertApiAllowed(allowed, checked)
       const credential = await credentialFor(runtime, call)
       const userId = verifiedUserId(credential)
-      const preview = apiPreviewOf(checked, call.account)
-      const rest = "graphql" in checked ? undefined : checked
+      const { publicInput, secret, texts } = splitApiSecrets(checked)
+      const preview = apiPreviewOf(publicInput, call.account)
+      const rest = "graphql" in publicInput ? undefined : publicInput
       const changes = [
-        apiChangeSentence(checked, preview.target, call.account),
+        apiChangeSentence(publicInput, preview.target, call.account),
         ...(allowed === undefined ? [] : [sentence(`The call is limited to repositories: ${[...allowed].sort().join(", ")}.`)]),
         ...(rest?.download === undefined ? [] : [sentence(`Save the response to ${rest.download.path} inside the project.`)]),
         ...(rest?.upload === undefined ? [] : [sentence(`Send the project file ${rest.upload.path} as the request body.`)]),
       ]
-      return {
-        method: `commit_${actionSuffix(action)}`,
-        output: { action: action.id, account: call.account, userId, input: checked, targets: preview.targets, permissions: preview.permissions },
+      const shown = {
+        output: { action: action.id, account: call.account, userId, input: publicInput, targets: preview.targets, permissions: preview.permissions },
         reaches: preview.reaches,
         changes,
         cost: { class: "free" },
+      }
+      if (repeatsText(shown, texts)) {
+        refuseInput(["The value of a secret field also stands in the path, the query or a field name, where the preview would show it. Nothing was sent."])
+      }
+      return {
+        method: `commit_${actionSuffix(action)}`,
+        ...shown,
         trust: "untrusted",
+        ...(secret === undefined ? {} : { secret }),
       }
     },
   }
@@ -475,7 +628,20 @@ function commitHandler(runtime: HandlerRuntime, action: ActionItem): MethodHandl
     output: ACTION_OUTPUT,
     async run(_input, call) {
       assertAccountWritable(runtime, action, call.account)
-      const checked = reviewedApiPlan(action, call.plan, call.account)
+      const reviewed = reviewedApiPlan(action, call.plan, call.account)
+      const payload = "graphql" in reviewed ? reviewed.graphql.variables : reviewed.body
+      const checked =
+        call.secret !== undefined
+          ? restoreApiSecrets(reviewed, call.secret)
+          : hasRedactedSecretField(payload)
+            ? (() => {
+                throw new SourceError({
+                  code: "PLAN_INVALID",
+                  what: "github.api's plan carries an in-memory secret that is no longer available",
+                  next: "Preview again.",
+                })
+              })()
+            : reviewed
       const preview = (call.plan as Record<string, unknown>)["output"] as Record<string, unknown>
       const allowed = repositoriesForCall(runtime, call.account, checked as unknown as Readonly<Record<string, unknown>>)
       assertApiAllowed(allowed, checked)

@@ -9,7 +9,7 @@ pages; on github.com, `api.github.com` for REST and GraphQL, `uploads.github.com
 
 ## Credentials
 
-OpenCode owns sign-in and stores the credential. The plugin stores no token, writes none to disk, and logs none. The
+OpenCode owns sign-in and stores the credential. The plugin stores no sign-in token, writes none to disk, and logs none. The
 MCP transport sends the alias's credential to GitHub's MCP server; `api`, `events_list`, `issues`, `notifications` and
 `probe` send it as a Bearer token to the API host only. A redirect to a storage host (a release asset or an artifact) is
 followed without the Authorization header.
@@ -74,19 +74,25 @@ ask stays refused, never allowed by a grant the host did not sign.
 
 `register` keeps each preview and its result locally in `opencode/plugin-data/github/execution.sqlite` under
 `$XDG_DATA_HOME` (otherwise `~/.local/share`), readable only by that person's account. It holds the whole preview, with
-message text and names and whatever the question shortens, and never the GitHub sign-in. A `github.api` plan keeps the
-whole request body, so a secret in it, such as a webhook secret, is in that file until the plan is deleted; a plan can
-be committed for 15 minutes, including after a restart, and still asks as always. An uncommitted preview is deleted at
-the next preview after its 15 minutes, but a restart or a late commit attempt can keep it for seven more days, a
-finished one is deleted after seven days, and one whose outcome is unknown stays so that nothing is sent twice. An
-ambiguous commit failure (for example a dropped connection after dispatch) is reported as uncertain with `UNAVAILABLE`,
-is not retried automatically, and leaves the plan used. Raw pass-through `mcp:` mutations work by class: strict classes
-and the quota-spending Actions and Copilot tools ask every time, ordinary writes follow the person's rules, and
-`read-only` denies every non-read call while registering the hosted MCP server read-only. A `repositories` ceiling is
-checked before every provider call on every repository-scoped route, including raw `api` redirects, pagination links and
-uploads; GraphQL, whole-account feeds and pass-through MCP tools are refused for an alias when such a ceiling is set
-because they cannot be restricted to it. Malformed or off-API pagination links fail explicitly rather than returning a
-partial page as if it were complete.
+message text and names and whatever the question shortens, and never the GitHub sign-in. For `github.api`, the value
+of a field in `body` or `graphql.variables` whose name ends like a secret's (such as `secret`, `client_secret`,
+`access_token`, `password`, `private_key`, `api_key` or `encrypted_value`, also nested and in lists) is kept in memory
+only and shown as `[redacted]`, also where a value of eight characters or more stands in another field of the body or
+the variables. Committing such a plan after a restart or in another window is refused with `PLAN_INVALID` ("Preview
+again."). The plugin goes by the name alone: a secret under another name, or in the text of a GraphQL query, is kept with
+the preview, so pass it in `variables`. The file also holds a digest of each call's input, and an answer from GitHub is
+kept as it is, with a token in it if the call creates one, such as a runner registration token. A plan without such a
+field can be committed for 15 minutes, including after a restart, and still asks as always. A preview's content is deleted when
+its commit ends, or at the next preview or start after its 15 minutes if nobody commits it; its ids and times and the
+answer of a successful commit stay for at least seven days, and a commit with an unknown outcome stays on record without
+the content, so nothing is sent twice. An ambiguous commit failure (for example a dropped connection after dispatch) is
+reported as uncertain with `UNAVAILABLE`, is not retried automatically, and leaves the plan used. Raw pass-through
+`mcp:` mutations work by class: strict classes and the quota-spending Actions and Copilot tools ask every time, ordinary
+writes follow the person's rules, and `read-only` denies every non-read call while registering the hosted MCP server
+read-only. A `repositories` ceiling is checked before every provider call on every repository-scoped route, including
+raw `api` redirects, pagination links and uploads; GraphQL, whole-account feeds and pass-through MCP tools are refused
+for an alias when such a ceiling is set because they cannot be restricted to it. Malformed or off-API pagination links
+fail explicitly rather than returning a partial page as if it were complete.
 
 ## Reporting a vulnerability
 
