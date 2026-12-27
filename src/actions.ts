@@ -562,13 +562,15 @@ function typedCommitHandler(runtime: HandlerRuntime, action: ActionItem, typed: 
       const allowed = assertTypedRepositories(runtime, call.account, action, rebuilt.checked)
       const credential = await credentialFor(runtime, call)
       assertSameUser(preview["userId"], verifiedUserId(credential), action, call.account)
-      const answer = await runtime.provider.api({
-        credential,
-        input: rebuilt.call,
-        ...(allowed === undefined ? {} : { repositories: [...allowed] }),
-        root: runtime.root,
-        signal: call.signal,
-      })
+      const answer = await ("graphql" in rebuilt.call
+        ? commitGraphqlTypedAction(runtime, call, credential, rebuilt.checked, rebuilt.call, allowed)
+        : runtime.provider.api({
+            credential,
+            input: rebuilt.call,
+            ...(allowed === undefined ? {} : { repositories: [...allowed] }),
+            root: runtime.root,
+            signal: call.signal,
+          }))
       if (answer.output.status === 401) await runtime.accounts.mark(call.account, "GitHub rejected the saved sign-in")
       else if (answer.output.ok) await runtime.accounts.clear(call.account)
       if (answer.changed && answer.output.ok) {
@@ -577,7 +579,8 @@ function typedCommitHandler(runtime: HandlerRuntime, action: ActionItem, typed: 
         }
       }
       const output = answer.output
-      const url = webPageOf(output.data)
+      const url = output.ok ? webPageOf(output.data) : undefined
+      const nextStep = output.nextStep ?? ("graphql" in rebuilt.call ? graphqlFailureStep(output) : undefined)
       return {
         trust: "untrusted",
         output: {
@@ -585,7 +588,7 @@ function typedCommitHandler(runtime: HandlerRuntime, action: ActionItem, typed: 
           status: output.status,
           ...(output.data === undefined ? {} : { data: output.data }),
           truncated: output.truncated,
-          ...(output.nextStep === undefined ? {} : { nextStep: output.nextStep }),
+          ...(nextStep === undefined ? {} : { nextStep }),
           ...(url === undefined ? {} : { url }),
         },
       }
@@ -593,11 +596,108 @@ function typedCommitHandler(runtime: HandlerRuntime, action: ActionItem, typed: 
   }
 }
 
-/** The web page GitHub's answer names, when it names one on GitHub's own host. */
+/** Resolve a pull request's node id via REST, then run the fixed GraphQL mutation checked against `owner/repo`. */
+async function commitGraphqlTypedAction(
+  runtime: HandlerRuntime,
+  call: Parameters<MethodHandler["run"]>[1],
+  credential: Awaited<ReturnType<typeof credentialFor>>,
+  checked: Readonly<Record<string, unknown>>,
+  graphqlCall: { readonly graphql: { readonly query: string; readonly variables?: Readonly<Record<string, unknown>> } },
+  allowed: ReadonlySet<string> | undefined,
+): ReturnType<HandlerRuntime["provider"]["api"]> {
+  const owner = checked["owner"]
+  const repo = checked["repo"]
+  const number = checked["number"]
+  if (typeof owner !== "string" || typeof repo !== "string" || typeof number !== "number") {
+    throw new SourceError({ code: "PLAN_INVALID", what: "the plan carries no repository or pull request number", next: "Plan again, then commit with the planId it answers." })
+  }
+  const pr = await runtime.provider.api({
+    credential,
+    input: { method: "GET", path: `/repos/${owner}/${repo}/pulls/${number}` },
+    ...(allowed === undefined ? {} : { repositories: [...allowed] }),
+    follow: "never",
+    root: runtime.root,
+    signal: call.signal,
+  })
+  if (!pr.output.ok) return { output: pr.output, changed: false }
+  const data = plain(pr.output.data) ? pr.output.data : undefined
+  const base = data !== undefined && plain(data["base"]) ? data["base"] : undefined
+  const baseRepo = base !== undefined && plain(base["repo"]) ? base["repo"] : undefined
+  const fullName = baseRepo !== undefined && typeof baseRepo["full_name"] === "string" ? baseRepo["full_name"] : undefined
+  if (data === undefined || data["number"] !== number || fullName === undefined || fullName.toLowerCase() !== `${owner}/${repo}`.toLowerCase()) {
+    throw new SourceError({
+      code: "PLAN_INVALID",
+      what: `GitHub did not confirm pull request ${owner}/${repo}#${number}`,
+      next: "Check the repository and pull request number, then plan again.",
+    })
+  }
+  const nodeId = data["node_id"]
+  if (typeof nodeId !== "string" || nodeId === "") {
+    return {
+      changed: false,
+      output: {
+        ok: false,
+        status: pr.output.status,
+        truncated: false,
+        nextStep: "GitHub did not return a pull request node id. Check that the number names a pull request and try again.",
+        trust: "untrusted",
+      },
+    }
+  }
+  // `assertTypedRepositories` already verified `owner/repo` is inside the repository ceiling, matching `client.ts`'s
+  // `issues()` GraphQL read; passing `repositories` to `callGraphql` would refuse every GraphQL document.
+  return runtime.provider.api({
+    credential,
+    input: {
+      graphql: {
+        query: graphqlCall.graphql.query,
+        variables: { ...(graphqlCall.graphql.variables ?? {}), pullRequestId: nodeId },
+      },
+    },
+    root: runtime.root,
+    signal: call.signal,
+  })
+}
+
+/** A safe canned next step when GitHub rejects an auto-merge GraphQL mutation. */
+function graphqlFailureStep(output: { readonly ok: boolean; readonly data?: unknown }): string | undefined {
+  if (output.ok || !plain(output.data) || !Array.isArray(output.data["errors"])) return undefined
+  const messages = output.data["errors"]
+    .map((entry) => (plain(entry) && typeof entry["message"] === "string" ? entry["message"] : ""))
+    .join(" ")
+  if (/auto.?merge.*not allowed|not allowed.*auto.?merge/i.test(messages)) {
+    return "Auto-merge is not enabled for this repository. Enable Allow auto-merge in repository settings, or merge once checks pass."
+  }
+  if (/protected branch|branch protection|required status|required review/i.test(messages)) {
+    return "GitHub requires branch protection or status checks before enabling auto-merge. Check the base branch's protection rules."
+  }
+  if (/already enabled/i.test(messages)) {
+    return "Auto-merge is already enabled on this pull request."
+  }
+  const types = new Set(
+    output.data["errors"].map((entry) => (plain(entry) && typeof entry["type"] === "string" ? entry["type"] : "")),
+  )
+  if (types.has("RATE_LIMITED")) {
+    return "GitHub rate-limited this call. Wait a moment, then try again."
+  }
+  if (types.has("FORBIDDEN")) {
+    return "GitHub refused this call for the current sign-in. Check the account's repository access and try again."
+  }
+  if (types.has("NOT_FOUND")) {
+    return "GitHub did not find that pull request or repository. Check the owner, repository, and number."
+  }
+  return undefined
+}
+
+/** The HTTPS web page GitHub's answer names, when it names one. */
 function webPageOf(data: unknown): string | undefined {
-  if (!plain(data) || typeof data["html_url"] !== "string") return undefined
-  const url = data["html_url"]
-  return url.startsWith("https://") ? url : undefined
+  if (!plain(data)) return undefined
+  const direct = data["html_url"]
+  if (typeof direct === "string" && direct.startsWith("https://")) return direct
+  const nested = plain(data["data"]) && plain(data["data"]["enablePullRequestAutoMerge"]) && plain(data["data"]["enablePullRequestAutoMerge"]["pullRequest"])
+    ? data["data"]["enablePullRequestAutoMerge"]["pullRequest"]["url"]
+    : undefined
+  return typeof nested === "string" && nested.startsWith("https://") ? nested : undefined
 }
 
 /** One action's commit: the plan's input runs on the API, and a change nudges every app. */

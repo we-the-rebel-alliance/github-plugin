@@ -95,11 +95,11 @@ Show only the scopes the current connection requests, then the scopes the provid
   requests alone.
 - **An inbox snapshot for dashboards.** `notifications` reads the newest GitHub notifications as one `inbox`, read
   through the `github.notifications` source, with unread threads marked.
-- **Ten actions, plan then commit.** Each write has a title, a description, combined `effects` and an explicit
+- **Twelve actions, plan then commit.** Each write has a title, a description, combined `effects` and an explicit
   `reversible: false`; it previews what it changes and who it reaches, then commits: on stock OpenCode commits ask
   through `ctx.permission.assert` and run through the plugin-local single-use journal, while a host-signed grant when
   supplied must verify. The actions cover `api` for any reviewed REST or GraphQL write, and typed actions for a comment,
-  an issue, a review, a merge, a pull request, a label or a notification. An ambiguous commit failure stays uncertain
+  an issue, a review, a merge, auto-merge, a pull request, a label, assignees or a notification. An ambiguous commit failure stays uncertain
   and is never retried automatically.
 - **Untrusted by default.** Every page, snapshot, probe and action answer carries `trust: "untrusted"`, and GitHub's
   text never becomes an instruction or a status line.
@@ -114,10 +114,10 @@ Show only the scopes the current connection requests, then the scopes the provid
 OpenCode `2.6.7` as the supported beta target, and a GitHub account.
 
 ```sh
-opencode plugin add github:we-the-rebel-alliance/github-plugin#v0.0.0-beta.4
+opencode plugin add github:we-the-rebel-alliance/github-plugin#v0.0.0-beta.5
 ```
 
-`v0.0.0-beta.4` is a beta release for OpenCode 2.6.7. Start a new session, open `/mcps`, choose `github` (or `github-<alias>`)
+`v0.0.0-beta.5` is a beta release for OpenCode 2.6.7. Start a new session, open `/mcps`, choose `github` (or `github-<alias>`)
 and sign in, or run `opencode mcp auth github`. In an app that has no `/mcps`, open its list of MCP servers in the settings and sign in there.
 For a GitHub Enterprise or repository-restricted alias (which has no MCP server), run `/connect` and choose `GitHub` (or `GitHub (<alias>)`). Ask the agent to call the plugin's `status` tool. It reports each alias, its state and one next step.
 [Quick start](docs/getting-started/quickstart.md) reads a repository and a page of activity.
@@ -155,7 +155,7 @@ python3 -m venv .cache/docs-venv
 A release is prepared in one pull request, `chore(release): prepare vX.Y.Z`, with the version and the changelog section.
 An annotated tag `v<version>` on a green commit of `master` starts the Release workflow. It checks the tag, runs the gate and
 publishes a GitHub release with the packed tarball, the conformance report and `SHA256SUMS`. A host installs it as
-`github:we-the-rebel-alliance/github-plugin#v0.0.0-beta.4`. The steps are in [Release](docs/development/release.md).
+`github:we-the-rebel-alliance/github-plugin#v0.0.0-beta.5`. The steps are in [Release](docs/development/release.md).
 
 ## Licence
 
@@ -295,6 +295,10 @@ The plugin's contract surface, generated from `package.json`.
 | `commit_label_add` | write | none | `actions.commit` |
 | `plan_notification_read` | read | optional | `actions.plan` |
 | `commit_notification_read` | write | none | `actions.commit` |
+| `plan_pr_automerge` | read | optional | `actions.plan` |
+| `commit_pr_automerge` | write | none | `actions.commit` |
+| `plan_assign` | read | optional | `actions.plan` |
+| `commit_assign` | write | none | `actions.commit` |
 
 ### Sources
 
@@ -319,6 +323,8 @@ The plugin's contract surface, generated from `package.json`.
 | `github.pr-create` | notify | `plan_pr_create` | `commit_pr_create` |
 | `github.label-add` | notify | `plan_label_add` | `commit_label_add` |
 | `github.notification-read` | local | `plan_notification_read` | `commit_notification_read` |
+| `github.pr-automerge` | notify, irreversible | `plan_pr_automerge` | `commit_pr_automerge` |
+| `github.assign` | notify | `plan_assign` | `commit_assign` |
 
 ### Bus events
 

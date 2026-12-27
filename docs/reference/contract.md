@@ -37,7 +37,7 @@ A GitHub prerelease for each beta tag `vX.Y.Z-beta`, from `v0.0.0-beta`. The rel
 A host installs the plugin from the tag:
 
 ```sh
-opencode plugin add github:we-the-rebel-alliance/github-plugin#v0.0.0-beta.4
+opencode plugin add github:we-the-rebel-alliance/github-plugin#v0.0.0-beta.5
 ```
 
 [Release](../development/release.md) has the cut.

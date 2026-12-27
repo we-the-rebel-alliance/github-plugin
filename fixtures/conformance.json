@@ -152,7 +152,7 @@
                 "hash": "sha256:437b82f5fc2abfc213d53bd8dbab9e882335591db365845dbe7b86b4f6646fbf"
               }
             ],
-            "cursor": "eyJ2IjoyLCJzIjoiZ2l0aHViIiwiYiI6ImU1ZjRhN2I0ZTU3NzlhNWIiLCJrIjo0LCJhIjoiYW5hLXdvcmsiLCJuIjoiNDI0MjAwMSIsImUiOiJnaXRodWIuY29tIiwiZiI6Imh0dHBzOi8vZ2l0aHViLmNvbSIsIm8iOiI0ZWU3M2M5MzIyM2Y2OWRhIiwieCI6IjYyZGZlZWNlMDM0YWE1YzAiLCJ5IjoiMTQwYmVkYmY5YzNmNmQ1NiIsInoiOiJmYmQyYTVmMjgwOWYwNzg0IiwicCI6W1sidG9zcDQwIiwiTVB2d0RyeFBBYnkiXSxbInRvdXBjMCIsIjEyV2s1Q0c5UERsIl0sWyJ0bnNxbzAiLCIiXSxbInRvd2JvMCIsIm5ydGRfb1N5c0R6Il0sWyJ0cDF2Zm8iLCIiXV0sImwiOlsiY3V5bzAiLFtdXX0",
+            "cursor": "eyJ2IjoyLCJzIjoiZ2l0aHViIiwiYiI6ImU1ZjRhN2I0ZTU3NzlhNWIiLCJrIjo0LCJhIjoiYW5hLXdvcmsiLCJuIjoiNDI0MjAwMSIsImUiOiJnaXRodWIuY29tIiwiZiI6Imh0dHBzOi8vZ2l0aHViLmNvbSIsIm8iOiI0ZWU3M2M5MzIyM2Y2OWRhIiwieCI6IjJlMjg0NTM4YTc2YmI4Y2EiLCJ5IjoiMTQwYmVkYmY5YzNmNmQ1NiIsInoiOiJmYmQyYTVmMjgwOWYwNzg0IiwicCI6W1sidG9zcDQwIiwiTVB2d0RyeFBBYnkiXSxbInRvdXBjMCIsIjEyV2s1Q0c5UERsIl0sWyJ0bnNxbzAiLCIiXSxbInRvd2JvMCIsIm5ydGRfb1N5c0R6Il0sWyJ0cDF2Zm8iLCIiXV0sImwiOlsiY3V5bzAiLFtdXX0",
             "more": false,
             "trust": "untrusted",
             "plugin": "@we-the-rebel-alliance/github-plugin",
@@ -251,7 +251,7 @@
                 "hash": "sha256:2d2294a35fb58278ac5929b93784aaa063cef26688cd167be44b41db8302e1fe"
               }
             ],
-            "cursor": "eyJ2IjoyLCJzIjoiZ2l0aHViIiwiYiI6IjZiNjQ1OGFkZGJkMTIwZjEiLCJrIjo0LCJhIjoiYW5hLXBlcnNvbmFsIiwibiI6IjQyNDIwMDIiLCJlIjoiZ2l0aHViLmNvbSIsImYiOiJodHRwczovL2dpdGh1Yi5jb20iLCJvIjoiYTUwNTc5Y2U3NjA4NmNiMCIsIngiOiI2MmRmZWVjZTAzNGFhNWMwIiwieSI6IjE0MGJlZGJmOWMzZjZkNTYiLCJ6IjoiZjRlNWQ0NzEyOTY3ZGFjMSIsInAiOltbInRvcXJvMCIsIm5WejdVc3l6VzU3Il0sWyJ0bnNxbzAiLCIiXSxbInRuc3FvMCIsIiJdLFsidG9vdTgwIiwidmhaVDJCbU45MWgiXSxbInRwMXZmbyIsIiJdXSwibCI6WyJjdXlvMCIsW11dfQ",
+            "cursor": "eyJ2IjoyLCJzIjoiZ2l0aHViIiwiYiI6IjZiNjQ1OGFkZGJkMTIwZjEiLCJrIjo0LCJhIjoiYW5hLXBlcnNvbmFsIiwibiI6IjQyNDIwMDIiLCJlIjoiZ2l0aHViLmNvbSIsImYiOiJodHRwczovL2dpdGh1Yi5jb20iLCJvIjoiYTUwNTc5Y2U3NjA4NmNiMCIsIngiOiIyZTI4NDUzOGE3NmJiOGNhIiwieSI6IjE0MGJlZGJmOWMzZjZkNTYiLCJ6IjoiZjRlNWQ0NzEyOTY3ZGFjMSIsInAiOltbInRvcXJvMCIsIm5WejdVc3l6VzU3Il0sWyJ0bnNxbzAiLCIiXSxbInRuc3FvMCIsIiJdLFsidG9vdTgwIiwidmhaVDJCbU45MWgiXSxbInRwMXZmbyIsIiJdXSwibCI6WyJjdXlvMCIsW11dfQ",
             "more": false,
             "trust": "untrusted",
             "plugin": "@we-the-rebel-alliance/github-plugin",
@@ -274,7 +274,7 @@
               "label": "ana-work"
             },
             "events": [],
-            "cursor": "eyJ2IjoyLCJzIjoiZ2l0aHViIiwiYiI6ImU1ZjRhN2I0ZTU3NzlhNWIiLCJrIjo0LCJhIjoiYW5hLXdvcmsiLCJuIjoiNDI0MjAwMSIsImUiOiJnaXRodWIuY29tIiwiZiI6Imh0dHBzOi8vZ2l0aHViLmNvbSIsIm8iOiI0ZWU3M2M5MzIyM2Y2OWRhIiwieCI6IjYyZGZlZWNlMDM0YWE1YzAiLCJ5IjoiMTQwYmVkYmY5YzNmNmQ1NiIsInoiOiJmYmQyYTVmMjgwOWYwNzg0IiwicCI6W1sidG96YzAwIiwiIl0sWyJ0b3pjMDAiLCIiXSxbInRvemMwMCIsIiJdLFsidG96YzAwIiwiIl0sWyJ0cDF2Zm8iLCIiXV0sImwiOlsiY3V5bzAiLFtdXX0",
+            "cursor": "eyJ2IjoyLCJzIjoiZ2l0aHViIiwiYiI6ImU1ZjRhN2I0ZTU3NzlhNWIiLCJrIjo0LCJhIjoiYW5hLXdvcmsiLCJuIjoiNDI0MjAwMSIsImUiOiJnaXRodWIuY29tIiwiZiI6Imh0dHBzOi8vZ2l0aHViLmNvbSIsIm8iOiI0ZWU3M2M5MzIyM2Y2OWRhIiwieCI6IjJlMjg0NTM4YTc2YmI4Y2EiLCJ5IjoiMTQwYmVkYmY5YzNmNmQ1NiIsInoiOiJmYmQyYTVmMjgwOWYwNzg0IiwicCI6W1sidG96YzAwIiwiIl0sWyJ0b3pjMDAiLCIiXSxbInRvemMwMCIsIiJdLFsidG96YzAwIiwiIl0sWyJ0cDF2Zm8iLCIiXV0sImwiOlsiY3V5bzAiLFtdXX0",
             "more": false,
             "trust": "untrusted",
             "plugin": "@we-the-rebel-alliance/github-plugin",
@@ -286,7 +286,7 @@
           "input": {
             "source": "github",
             "account": "personal",
-            "cursor": "eyJ2IjoyLCJzIjoiZ2l0aHViIiwiYiI6ImU1ZjRhN2I0ZTU3NzlhNWIiLCJrIjo0LCJhIjoiYW5hLXdvcmsiLCJuIjoiNDI0MjAwMSIsImUiOiJnaXRodWIuY29tIiwiZiI6Imh0dHBzOi8vZ2l0aHViLmNvbSIsIm8iOiI0ZWU3M2M5MzIyM2Y2OWRhIiwieCI6IjYyZGZlZWNlMDM0YWE1YzAiLCJ5IjoiMTQwYmVkYmY5YzNmNmQ1NiIsInoiOiJmYmQyYTVmMjgwOWYwNzg0IiwicCI6W1sidG9zcDQwIiwiTVB2d0RyeFBBYnkiXSxbInRvdXBjMCIsIjEyV2s1Q0c5UERsIl0sWyJ0bnNxbzAiLCIiXSxbInRvd2JvMCIsIm5ydGRfb1N5c0R6Il0sWyJ0cDF2Zm8iLCIiXV0sImwiOlsiY3V5bzAiLFtdXX0"
+            "cursor": "eyJ2IjoyLCJzIjoiZ2l0aHViIiwiYiI6ImU1ZjRhN2I0ZTU3NzlhNWIiLCJrIjo0LCJhIjoiYW5hLXdvcmsiLCJuIjoiNDI0MjAwMSIsImUiOiJnaXRodWIuY29tIiwiZiI6Imh0dHBzOi8vZ2l0aHViLmNvbSIsIm8iOiI0ZWU3M2M5MzIyM2Y2OWRhIiwieCI6IjJlMjg0NTM4YTc2YmI4Y2EiLCJ5IjoiMTQwYmVkYmY5YzNmNmQ1NiIsInoiOiJmYmQyYTVmMjgwOWYwNzg0IiwicCI6W1sidG9zcDQwIiwiTVB2d0RyeFBBYnkiXSxbInRvdXBjMCIsIjEyV2s1Q0c5UERsIl0sWyJ0bnNxbzAiLCIiXSxbInRvd2JvMCIsIm5ydGRfb1N5c0R6Il0sWyJ0cDF2Zm8iLCIiXV0sImwiOlsiY3V5bzAiLFtdXX0"
           },
           "expect": "CURSOR_INVALID",
           "refuses": "CURSOR_INVALID: The cursor was not issued by this plugin's events_list for this account, its consent and grant revisions, and its signed-in user. Next step: Call events_list without a cursor, with since, to start again."
@@ -571,7 +571,7 @@
     ],
     "status": {
       "name": "github",
-      "version": "0.0.0-beta.4",
+      "version": "0.0.0-beta.5",
       "host": {
         "version": "2.6.7",
         "range": "2.6.7",
@@ -1040,14 +1040,125 @@
           }
         }
       }
+    },
+    {
+      "id": "github.pr-automerge",
+      "preview": {
+        "answer": {
+          "output": {
+            "action": "github.pr-automerge",
+            "account": "work",
+            "userId": "4242001",
+            "input": {
+              "owner": "example",
+              "repo": "work",
+              "number": 8,
+              "method": "squash"
+            },
+            "call": {
+              "graphql": {
+                "query": "mutation EnablePullRequestAutoMerge($pullRequestId: ID!, $mergeMethod: PullRequestMergeMethod, $commitHeadline: String, $commitBody: String, $expectedHeadOid: GitObjectID) {\n  enablePullRequestAutoMerge(input: { pullRequestId: $pullRequestId, mergeMethod: $mergeMethod, commitHeadline: $commitHeadline, commitBody: $commitBody, expectedHeadOid: $expectedHeadOid }) {\n    pullRequest { number url autoMergeRequest { enabledAt mergeMethod } }\n  }\n}",
+                "variables": {
+                  "mergeMethod": "SQUASH"
+                }
+              }
+            }
+          },
+          "changes": [
+            "Enable auto-merge on example/work#8 with a squash merge when required checks pass.",
+            "GitHub merges the pull request once its required checks pass; a merge cannot be undone from this plugin."
+          ],
+          "trust": "untrusted"
+        }
+      },
+      "commit": {
+        "answer": {
+          "trust": "untrusted",
+          "output": {
+            "ok": true,
+            "status": 200,
+            "data": {
+              "data": {
+                "enablePullRequestAutoMerge": {
+                  "pullRequest": {
+                    "number": 8,
+                    "url": "https://github.com/example/work/pull/8",
+                    "autoMergeRequest": {
+                      "enabledAt": "2026-11-25T09:00:00Z",
+                      "mergeMethod": "SQUASH"
+                    }
+                  }
+                }
+              }
+            },
+            "truncated": false,
+            "url": "https://github.com/example/work/pull/8"
+          }
+        }
+      }
+    },
+    {
+      "id": "github.assign",
+      "preview": {
+        "answer": {
+          "output": {
+            "action": "github.assign",
+            "account": "work",
+            "userId": "4242001",
+            "input": {
+              "owner": "example",
+              "repo": "work",
+              "number": 7,
+              "assignees": [
+                "ana-work"
+              ],
+              "operation": "add"
+            },
+            "call": {
+              "method": "POST",
+              "path": "/repos/example/work/issues/7/assignees",
+              "body": {
+                "assignees": [
+                  "ana-work"
+                ]
+              }
+            }
+          },
+          "changes": [
+            "Add assignee ana-work on example/work#7.",
+            "Everyone who can read example/work#7 sees the change."
+          ],
+          "trust": "untrusted"
+        }
+      },
+      "commit": {
+        "answer": {
+          "trust": "untrusted",
+          "output": {
+            "ok": true,
+            "status": 201,
+            "data": {
+              "number": 7,
+              "assignees": [
+                {
+                  "login": "ana-work"
+                }
+              ],
+              "html_url": "https://github.com/example/work/issues/7"
+            },
+            "truncated": false,
+            "url": "https://github.com/example/work/issues/7"
+          }
+        }
+      }
     }
   ],
   "grants": {
-    "publicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAMuX2z8qqD46JDGKJx4On+sS4CrjLMtGnknLkffV5o1A=\n-----END PUBLIC KEY-----\n",
+    "publicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAg/T1KLW174J2CrL09FqilpZkQZEJ7q2GRWwiT4P3jf0=\n-----END PUBLIC KEY-----\n",
     "cases": [
       {
         "name": "valid",
-        "token": "eyJhbGciOiJFZDI1NTE5Iiwia2lkIjoiaG9zdF8yMDI2XzEyIiwidHlwIjoicGx1Z2luLWNvbnRyYWN0LWFjdCtqd3QifQ.eyJhdWQiOiJAd2UtdGhlLXJlYmVsLWFsbGlhbmNlL2dpdGh1Yi1wbHVnaW4iLCJjb25zdW1lciI6ImNvbnN1bWVyOmdpdGh1YiIsImNhcGFiaWxpdHkiOiJjb21taXRfYXBpIiwiYWNjb3VudCI6IndvcmsiLCJzY29wZSI6e30sImFjdCI6ImdpdGh1Yi5hcGkiLCJkaWdlc3QiOiJzaGEyNTY6MjQ3ODhkNTA5Y2M3YmNiZDI3YWQ5Mzc3ZDQxOGYzZTY1YTBhZGUxZDBmYWRmYzM3NmQ2OTYwNzcxN2Q0MDI5YiIsIm1hbmlmZXN0Ijoic2hhMjU2OmFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWEiLCJpYXQiOjE3OTk5OTk5OTUsImV4cCI6MTgwMDAwMDA1NSwianRpIjoiZ2l0aHViX3ZhbGlkXzEiLCJjZm0iOnRydWV9.UQt2l1uF3f4U7-YLWxf6djNP8H5hEpH-Mh6PSJ1V45QLVuifm5Iip4LD_ya3dhswzeaIr9SlDev6krelpiBtBw",
+        "token": "eyJhbGciOiJFZDI1NTE5Iiwia2lkIjoiaG9zdF8yMDI2XzEyIiwidHlwIjoicGx1Z2luLWNvbnRyYWN0LWFjdCtqd3QifQ.eyJhdWQiOiJAd2UtdGhlLXJlYmVsLWFsbGlhbmNlL2dpdGh1Yi1wbHVnaW4iLCJjb25zdW1lciI6ImNvbnN1bWVyOmdpdGh1YiIsImNhcGFiaWxpdHkiOiJjb21taXRfYXBpIiwiYWNjb3VudCI6IndvcmsiLCJzY29wZSI6e30sImFjdCI6ImdpdGh1Yi5hcGkiLCJkaWdlc3QiOiJzaGEyNTY6MjQ3ODhkNTA5Y2M3YmNiZDI3YWQ5Mzc3ZDQxOGYzZTY1YTBhZGUxZDBmYWRmYzM3NmQ2OTYwNzcxN2Q0MDI5YiIsIm1hbmlmZXN0Ijoic2hhMjU2OmFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWEiLCJpYXQiOjE3OTk5OTk5OTUsImV4cCI6MTgwMDAwMDA1NSwianRpIjoiZ2l0aHViX3ZhbGlkXzEiLCJjZm0iOnRydWV9.5B2iDVldUSPqEIiFxYT8PiyDCai9eNa2k7Frg8DxNWPiTAS-V654lACFysDT7xjoUxs2HC9a1yiUeQctoUXnAA",
         "input": {
           "method": "POST",
           "path": "/repos/example/work/issues",
@@ -1077,7 +1188,7 @@
       },
       {
         "name": "wrong audience",
-        "token": "eyJhbGciOiJFZDI1NTE5Iiwia2lkIjoiaG9zdF8yMDI2XzEyIiwidHlwIjoicGx1Z2luLWNvbnRyYWN0LWFjdCtqd3QifQ.eyJhdWQiOiJAd2UtdGhlLXJlYmVsLWFsbGlhbmNlL290aGVyLXBsdWdpbiIsImNvbnN1bWVyIjoiY29uc3VtZXI6Z2l0aHViIiwiY2FwYWJpbGl0eSI6ImNvbW1pdF9hcGkiLCJhY2NvdW50Ijoid29yayIsInNjb3BlIjp7fSwiYWN0IjoiZ2l0aHViLmFwaSIsImRpZ2VzdCI6InNoYTI1NjoyNDc4OGQ1MDljYzdiY2JkMjdhZDkzNzdkNDE4ZjNlNjVhMGFkZTFkMGZhZGZjMzc2ZDY5NjA3NzE3ZDQwMjliIiwibWFuaWZlc3QiOiJzaGEyNTY6YWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYSIsImlhdCI6MTc5OTk5OTk5NSwiZXhwIjoxODAwMDAwMDU1LCJqdGkiOiJnaXRodWJfd3JvbmdfYXVkXzEiLCJjZm0iOnRydWV9.MRvlQRlH2Dl_jnivv1EFMNBdci50RzjsPuGrTS1nKZAp9ULEfg5o2Tq3dSdJ2uh2SAQDSxhli8tKscnEseF9Bg",
+        "token": "eyJhbGciOiJFZDI1NTE5Iiwia2lkIjoiaG9zdF8yMDI2XzEyIiwidHlwIjoicGx1Z2luLWNvbnRyYWN0LWFjdCtqd3QifQ.eyJhdWQiOiJAd2UtdGhlLXJlYmVsLWFsbGlhbmNlL290aGVyLXBsdWdpbiIsImNvbnN1bWVyIjoiY29uc3VtZXI6Z2l0aHViIiwiY2FwYWJpbGl0eSI6ImNvbW1pdF9hcGkiLCJhY2NvdW50Ijoid29yayIsInNjb3BlIjp7fSwiYWN0IjoiZ2l0aHViLmFwaSIsImRpZ2VzdCI6InNoYTI1NjoyNDc4OGQ1MDljYzdiY2JkMjdhZDkzNzdkNDE4ZjNlNjVhMGFkZTFkMGZhZGZjMzc2ZDY5NjA3NzE3ZDQwMjliIiwibWFuaWZlc3QiOiJzaGEyNTY6YWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYSIsImlhdCI6MTc5OTk5OTk5NSwiZXhwIjoxODAwMDAwMDU1LCJqdGkiOiJnaXRodWJfd3JvbmdfYXVkXzEiLCJjZm0iOnRydWV9.LRdw67lD5KSbkOWeyYQJgmjiiG_FuLHpsqqP76HtFFaSi2vlzestjtZ013ez6NAPSkWBHyPbjouwNo82sqkqAQ",
         "input": {
           "method": "POST",
           "path": "/repos/example/work/issues",
@@ -1108,7 +1219,7 @@
       },
       {
         "name": "replayed",
-        "token": "eyJhbGciOiJFZDI1NTE5Iiwia2lkIjoiaG9zdF8yMDI2XzEyIiwidHlwIjoicGx1Z2luLWNvbnRyYWN0LWFjdCtqd3QifQ.eyJhdWQiOiJAd2UtdGhlLXJlYmVsLWFsbGlhbmNlL2dpdGh1Yi1wbHVnaW4iLCJjb25zdW1lciI6ImNvbnN1bWVyOmdpdGh1YiIsImNhcGFiaWxpdHkiOiJjb21taXRfYXBpIiwiYWNjb3VudCI6IndvcmsiLCJzY29wZSI6e30sImFjdCI6ImdpdGh1Yi5hcGkiLCJkaWdlc3QiOiJzaGEyNTY6MjQ3ODhkNTA5Y2M3YmNiZDI3YWQ5Mzc3ZDQxOGYzZTY1YTBhZGUxZDBmYWRmYzM3NmQ2OTYwNzcxN2Q0MDI5YiIsIm1hbmlmZXN0Ijoic2hhMjU2OmFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWEiLCJpYXQiOjE3OTk5OTk5OTUsImV4cCI6MTgwMDAwMDA1NSwianRpIjoiZ2l0aHViX3ZhbGlkXzEiLCJjZm0iOnRydWV9.UQt2l1uF3f4U7-YLWxf6djNP8H5hEpH-Mh6PSJ1V45QLVuifm5Iip4LD_ya3dhswzeaIr9SlDev6krelpiBtBw",
+        "token": "eyJhbGciOiJFZDI1NTE5Iiwia2lkIjoiaG9zdF8yMDI2XzEyIiwidHlwIjoicGx1Z2luLWNvbnRyYWN0LWFjdCtqd3QifQ.eyJhdWQiOiJAd2UtdGhlLXJlYmVsLWFsbGlhbmNlL2dpdGh1Yi1wbHVnaW4iLCJjb25zdW1lciI6ImNvbnN1bWVyOmdpdGh1YiIsImNhcGFiaWxpdHkiOiJjb21taXRfYXBpIiwiYWNjb3VudCI6IndvcmsiLCJzY29wZSI6e30sImFjdCI6ImdpdGh1Yi5hcGkiLCJkaWdlc3QiOiJzaGEyNTY6MjQ3ODhkNTA5Y2M3YmNiZDI3YWQ5Mzc3ZDQxOGYzZTY1YTBhZGUxZDBmYWRmYzM3NmQ2OTYwNzcxN2Q0MDI5YiIsIm1hbmlmZXN0Ijoic2hhMjU2OmFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWEiLCJpYXQiOjE3OTk5OTk5OTUsImV4cCI6MTgwMDAwMDA1NSwianRpIjoiZ2l0aHViX3ZhbGlkXzEiLCJjZm0iOnRydWV9.5B2iDVldUSPqEIiFxYT8PiyDCai9eNa2k7Frg8DxNWPiTAS-V654lACFysDT7xjoUxs2HC9a1yiUeQctoUXnAA",
         "input": {
           "method": "POST",
           "path": "/repos/example/work/issues",
@@ -1141,7 +1252,7 @@
       },
       {
         "name": "expired",
-        "token": "eyJhbGciOiJFZDI1NTE5Iiwia2lkIjoiaG9zdF8yMDI2XzEyIiwidHlwIjoicGx1Z2luLWNvbnRyYWN0LWFjdCtqd3QifQ.eyJhdWQiOiJAd2UtdGhlLXJlYmVsLWFsbGlhbmNlL2dpdGh1Yi1wbHVnaW4iLCJjb25zdW1lciI6ImNvbnN1bWVyOmdpdGh1YiIsImNhcGFiaWxpdHkiOiJjb21taXRfYXBpIiwiYWNjb3VudCI6IndvcmsiLCJzY29wZSI6e30sImFjdCI6ImdpdGh1Yi5hcGkiLCJkaWdlc3QiOiJzaGEyNTY6MjQ3ODhkNTA5Y2M3YmNiZDI3YWQ5Mzc3ZDQxOGYzZTY1YTBhZGUxZDBmYWRmYzM3NmQ2OTYwNzcxN2Q0MDI5YiIsIm1hbmlmZXN0Ijoic2hhMjU2OmFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWEiLCJpYXQiOjE3OTk5OTkwMDAsImV4cCI6MTc5OTk5OTA2MCwianRpIjoiZ2l0aHViX2V4cGlyZWRfMSIsImNmbSI6dHJ1ZX0.ei-ySNnr9SGqjdx1gODHEPRxlKXafdk4IbmtmhZQkGTdiISPkJjNEbeubV9rsaKzCou8bp6aFLXE517QRzBYBw",
+        "token": "eyJhbGciOiJFZDI1NTE5Iiwia2lkIjoiaG9zdF8yMDI2XzEyIiwidHlwIjoicGx1Z2luLWNvbnRyYWN0LWFjdCtqd3QifQ.eyJhdWQiOiJAd2UtdGhlLXJlYmVsLWFsbGlhbmNlL2dpdGh1Yi1wbHVnaW4iLCJjb25zdW1lciI6ImNvbnN1bWVyOmdpdGh1YiIsImNhcGFiaWxpdHkiOiJjb21taXRfYXBpIiwiYWNjb3VudCI6IndvcmsiLCJzY29wZSI6e30sImFjdCI6ImdpdGh1Yi5hcGkiLCJkaWdlc3QiOiJzaGEyNTY6MjQ3ODhkNTA5Y2M3YmNiZDI3YWQ5Mzc3ZDQxOGYzZTY1YTBhZGUxZDBmYWRmYzM3NmQ2OTYwNzcxN2Q0MDI5YiIsIm1hbmlmZXN0Ijoic2hhMjU2OmFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWEiLCJpYXQiOjE3OTk5OTkwMDAsImV4cCI6MTc5OTk5OTA2MCwianRpIjoiZ2l0aHViX2V4cGlyZWRfMSIsImNmbSI6dHJ1ZX0.36SSxn2Je4YYGme7e_JnldAbc-IvL8X9SoBTnDjyNiOO6C6L6gh-77gantXG-yR1b6OwsBgV6FeodRuJ_cF4Dg",
         "input": {
           "method": "POST",
           "path": "/repos/example/work/issues",
@@ -1172,7 +1283,7 @@
       },
       {
         "name": "digest mismatch",
-        "token": "eyJhbGciOiJFZDI1NTE5Iiwia2lkIjoiaG9zdF8yMDI2XzEyIiwidHlwIjoicGx1Z2luLWNvbnRyYWN0LWFjdCtqd3QifQ.eyJhdWQiOiJAd2UtdGhlLXJlYmVsLWFsbGlhbmNlL2dpdGh1Yi1wbHVnaW4iLCJjb25zdW1lciI6ImNvbnN1bWVyOmdpdGh1YiIsImNhcGFiaWxpdHkiOiJjb21taXRfYXBpIiwiYWNjb3VudCI6IndvcmsiLCJzY29wZSI6e30sImFjdCI6ImdpdGh1Yi5hcGkiLCJkaWdlc3QiOiJzaGEyNTY6YjYyMzI1ZDJiMWE0OTY2MjBjODBkN2YyYjZlODMyYTBjYWNjYmJkNjI1N2M3OGZiZGNmNDZiZDk3YWZkMzk5OSIsIm1hbmlmZXN0Ijoic2hhMjU2OmFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWEiLCJpYXQiOjE3OTk5OTk5OTUsImV4cCI6MTgwMDAwMDA1NSwianRpIjoiZ2l0aHViX2RpZ2VzdF8xIiwiY2ZtIjp0cnVlfQ.XIrk1-NUArHCO11-vMy_sgHruKSPsgONDXwJHNXWAtPcdH4kCtfgeqCqNKsuzNRDXQOgLbhdYxf0TUyCWibMCQ",
+        "token": "eyJhbGciOiJFZDI1NTE5Iiwia2lkIjoiaG9zdF8yMDI2XzEyIiwidHlwIjoicGx1Z2luLWNvbnRyYWN0LWFjdCtqd3QifQ.eyJhdWQiOiJAd2UtdGhlLXJlYmVsLWFsbGlhbmNlL2dpdGh1Yi1wbHVnaW4iLCJjb25zdW1lciI6ImNvbnN1bWVyOmdpdGh1YiIsImNhcGFiaWxpdHkiOiJjb21taXRfYXBpIiwiYWNjb3VudCI6IndvcmsiLCJzY29wZSI6e30sImFjdCI6ImdpdGh1Yi5hcGkiLCJkaWdlc3QiOiJzaGEyNTY6YjYyMzI1ZDJiMWE0OTY2MjBjODBkN2YyYjZlODMyYTBjYWNjYmJkNjI1N2M3OGZiZGNmNDZiZDk3YWZkMzk5OSIsIm1hbmlmZXN0Ijoic2hhMjU2OmFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWEiLCJpYXQiOjE3OTk5OTk5OTUsImV4cCI6MTgwMDAwMDA1NSwianRpIjoiZ2l0aHViX2RpZ2VzdF8xIiwiY2ZtIjp0cnVlfQ.ZEjk4dr5PI488AFR2xJ5jMoAnc2b8wSgdd4IM_AdneappihJhV3v3IXFNUlU8zMuVazldpeBHzAtfvUWaPNNBw",
         "input": {
           "method": "POST",
           "path": "/repos/example/work/issues",
@@ -1268,6 +1379,21 @@
       },
       "plan_notification_read": {
         "threadId": "101"
+      },
+      "plan_pr_automerge": {
+        "owner": "example",
+        "repo": "work",
+        "number": 8,
+        "method": "squash"
+      },
+      "plan_assign": {
+        "owner": "example",
+        "repo": "work",
+        "number": 7,
+        "assignees": [
+          "ana-work"
+        ],
+        "operation": "add"
       }
     }
   }

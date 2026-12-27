@@ -132,6 +132,10 @@ Every method, source, action and bus event the manifest declares.
 | `commit_label_add` | write | none | `actions.commit` |
 | `plan_notification_read` | read | optional | `actions.plan` |
 | `commit_notification_read` | write | none | `actions.commit` |
+| `plan_pr_automerge` | read | optional | `actions.plan` |
+| `commit_pr_automerge` | write | none | `actions.commit` |
+| `plan_assign` | read | optional | `actions.plan` |
+| `commit_assign` | write | none | `actions.commit` |
 
 ### Sources
 
@@ -156,6 +160,8 @@ Every method, source, action and bus event the manifest declares.
 | `github.pr-create` | notify | `plan_pr_create` | `commit_pr_create` |
 | `github.label-add` | notify | `plan_label_add` | `commit_label_add` |
 | `github.notification-read` | local | `plan_notification_read` | `commit_notification_read` |
+| `github.pr-automerge` | notify, irreversible | `plan_pr_automerge` | `commit_pr_automerge` |
+| `github.assign` | notify | `plan_assign` | `commit_assign` |
 
 ### Bus events
 
@@ -290,15 +296,15 @@ are refused for a restricted alias; writes use reviewed plan and commit actions.
 
 ## Actions and bus events
 
-The manifest declares ten actions. `github.api` sends any reviewed REST or GraphQL write a caller confirmed: its preview
+The manifest declares twelve actions. `github.api` sends any reviewed REST or GraphQL write a caller confirmed: its preview
 is `plan_api`, a read that checks the call changes GitHub and answers a plan, and its commit is `commit_api`, which
 revalidates the commit method, reviewed output, checked input and write classification before it runs the call. Direct
 `api` writes are refused, while raw MCP mutations follow their classes. `github.revoke` forgets one alias's sign-in,
 previewed by `plan_revoke` and committed by `commit_revoke`.
 
-The other eight are typed: each has its own input of named fields, so a person confirms what they mean instead of a path.
-Each preview answers the one request it will send, in words: the title and the fields of the input, the method and path,
-what changes and which resource it reaches.
+The other ten are typed: each has its own input of named fields, so a person confirms what they mean instead of a path.
+Each preview answers the one request it will send, in words: the title and the fields of the input, the method and path
+(or the GraphQL mutation and variables), what changes and which resource it reaches.
 
 | Action | Does | Effects | Reversible |
 |---|---|---|---|
@@ -310,13 +316,38 @@ what changes and which resource it reaches.
 | `github.pr-create` | One pull request from a head branch into a base branch | notify | false |
 | `github.label-add` | Labels on one issue or pull request | notify | false |
 | `github.notification-read` | One notification thread marked read, in the user's own inbox | local | false |
+| `github.pr-automerge` | Auto-merge on one pull request when required checks pass | notify, irreversible | false |
+| `github.assign` | Add or remove assignees on one issue or pull request | notify | false |
 
 Every action also has a title and description, and its input is a form whose fields, including nested fields, carry
 titles. None declares an undo action, so every action states `reversible: false`; removing labels again or marking a
-thread differently is not promised as an undo action of this plugin. `github.api` lists `notify, irreversible`, and
-`github.pr-merge` lists `notify, irreversible`; `github.revoke` and `github.notification-read` are `local`; pushing a
-change to an issue, pull request or label is `notify`. The action's `effects` describe the combined consequences, while
+thread differently is not promised as an undo action of this plugin. `github.api`, `github.pr-merge` and
+`github.pr-automerge` list `notify, irreversible`; `github.revoke` and `github.notification-read` are `local`; pushing a
+change to an issue, pull request, label or assignee list is `notify`. The action's `effects` describe the combined consequences, while
 each method's `effect` (`ask` or `deny`) narrows access separately.
+
+### Action placement and event bindings
+
+Each action states where it fits: the sources it applies to, the event kinds and `ids` it binds, and the `promptField`
+that receives the person's text, or one sentence saying why it fits no event.
+
+| Action | Sources | Events and input mapping | `promptField` |
+|---|---|---|---|
+| `github.comment` | `github.activity`, `github.issues`, `github.pulls` | `issue`, `pr`: `{ owner: ids.owner, repo: ids.repo, number: ids.number }` | `body` |
+| `github.issue-update` | `github.activity`, `github.issues`, `github.pulls` | `issue`, `pr`: `{ owner: ids.owner, repo: ids.repo, number: ids.number }` | none (structured fields: title, body, state or labels) |
+| `github.pr-review` | `github.activity`, `github.issues`, `github.pulls` | `pr`: `{ owner: ids.owner, repo: ids.repo, number: ids.number }` | `body` |
+| `github.pr-merge` | `github.activity`, `github.issues`, `github.pulls` | `pr`: `{ owner: ids.owner, repo: ids.repo, number: ids.number }` | `message` |
+| `github.pr-automerge` | `github.activity`, `github.issues`, `github.pulls` | `pr`: `{ owner: ids.owner, repo: ids.repo, number: ids.number }` | `message` |
+| `github.label-add` | `github.activity`, `github.issues`, `github.pulls` | `issue`, `pr`: `{ owner: ids.owner, repo: ids.repo, number: ids.number }` | none (structured list of label names) |
+| `github.assign` | `github.activity`, `github.issues`, `github.pulls` | `issue`, `pr`: `{ owner: ids.owner, repo: ids.repo, number: ids.number }` | none (structured list of logins and `add` or `remove`) |
+| `github.notification-read` | `github.notifications`, `github.activity` | `event`: `{ threadId: ids.threadId }` | none (structured thread id only) |
+
+Actions that bind to no event:
+
+- `github.api` (no `appliesTo` sources): It sends an arbitrary caller-supplied REST or GraphQL write that targets no single event shape or repository item.
+- `github.revoke` (no `appliesTo` sources): It revokes one alias's local sign-in rather than acting on a GitHub event, issue, pull request or notification.
+- `github.issue-create` (source `github.issues`): It creates a new issue instead of acting on an existing event, so no event supplies a target item or identifier.
+- `github.pr-create` (sources `github.issues`, `github.pulls`): It opens a new pull request from a head branch into a base branch rather than acting on an existing event.
 
 Every path segment is checked against the characters GitHub sends as themselves, so a value such as `..`, `owner/repo` or
 a branch that is not one is refused before any request. A branch name refuses a leading hyphen and an empty or `..`

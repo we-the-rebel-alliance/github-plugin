@@ -19,9 +19,9 @@ const REPOSITORIES_SCOPE = {
   describe: "Repositories to read, each written as owner/repo.",
 }
 
-test("the package is the github plugin at 0.0.0-beta.4", () => {
+test("the package is the github plugin at 0.0.0-beta.5", () => {
   assert.equal(packageName, "@we-the-rebel-alliance/github-plugin")
-  assert.equal(version, "0.0.0-beta.4")
+  assert.equal(version, "0.0.0-beta.5")
   assert.equal(manifest.plugin.name, "github")
   assert.equal(manifest.plugin.title, "GitHub")
   assert.equal(manifest.plugin.vendor.id, "github")
@@ -35,13 +35,13 @@ test("the manifest is the contract's, and the namespace line fits its budget", (
   assert.deepEqual(manifest.plugin.host.tested, [])
 })
 
-test("every callable is declared once: 125 methods, the inventory's classes", () => {
-  assert.equal(methods.length, 125)
+test("every callable is declared once: 129 methods, the inventory's classes", () => {
+  assert.equal(methods.length, 129)
   const classes = methods.reduce<Record<string, number>>((counts, [, item]) => {
     counts[item.class] = (counts[item.class] ?? 0) + 1
     return counts
   }, {})
-  assert.deepEqual(classes, { read: 77, write: 35, send: 7, delete: 2, admin: 4 })
+  assert.deepEqual(classes, { read: 79, write: 37, send: 7, delete: 2, admin: 4 })
   assert.equal(methods.filter(([name]) => name.startsWith("mcp:")).length, 98)
   assert.equal(new Set(methods.map(([name]) => name)).size, methods.length)
 })
@@ -215,6 +215,8 @@ test("the plugin's own writes are declared as actions, and pass-through tools ar
     "github.pr-create",
     "github.label-add",
     "github.notification-read",
+    "github.pr-automerge",
+    "github.assign",
   ])
   const action = manifest.actions[0]!
   assert.equal(action.id, "github.api")
@@ -262,9 +264,11 @@ test("every typed action names its own preview and commit, with a titled input, 
       assert.ok(manifest.sources.some((source) => source.id === prefix || source.id.startsWith(`${prefix}.`)), `${action.id}: ${prefix}`)
     }
   }
-  // A merge is irreversible; no action declares a separate undo action, so every action is reversible: false.
-  const merge = manifest.actions.find((action) => action.id === "github.pr-merge")
-  assert.deepEqual(merge?.effects, ["notify", "irreversible"])
+  // Merges and auto-merge are irreversible; no action declares a separate undo action, so every action is reversible: false.
+  for (const id of ["github.pr-merge", "github.pr-automerge"]) {
+    const merge = manifest.actions.find((action) => action.id === id)
+    assert.deepEqual(merge?.effects, ["notify", "irreversible"], id)
+  }
   for (const action of manifest.actions) {
     assert.equal(action.reversible, false, action.id)
     assert.equal(Object.hasOwn(action, "undo"), false, action.id)
@@ -272,7 +276,7 @@ test("every typed action names its own preview and commit, with a titled input, 
     assert.ok(action.description.length > 0 && action.description.length <= 500, action.id)
     assert.ok(Array.isArray(action.effects) && action.effects.length > 0, action.id)
   }
-  for (const id of ["github.comment", "github.issue-create", "github.issue-update", "github.pr-review", "github.pr-create", "github.label-add"]) {
+  for (const id of ["github.comment", "github.issue-create", "github.issue-update", "github.pr-review", "github.pr-create", "github.label-add", "github.assign"]) {
     assert.deepEqual(manifest.actions.find((held) => held.id === id)?.effects, ["notify"], id)
   }
   for (const id of ["github.revoke", "github.notification-read"]) {
@@ -282,7 +286,7 @@ test("every typed action names its own preview and commit, with a titled input, 
 
 test("every commit takes only { planId }, so it is declared accounts: none and refuses an account", () => {
   const commits = methods.filter(([, item]) => item.commits !== undefined)
-  assert.equal(commits.length, 10)
+  assert.equal(commits.length, 12)
   for (const [name, item] of commits) {
     assert.equal(item.accounts, "none", name)
     // The register's commit input is { planId } alone, so an account in it is a bad input, not an ignored field.
@@ -290,15 +294,20 @@ test("every commit takes only { planId }, so it is declared accounts: none and r
   }
 })
 
-test("a pull request action names github.pulls as well as github.issues, so a PR write nudges both", () => {
+test("every card action names github.activity, github.issues and github.pulls as appropriate", () => {
   const pulls = manifest.sources.find((item) => item.id === "github.pulls")
   assert.ok(pulls !== undefined)
-  for (const id of ["github.pr-review", "github.pr-merge", "github.pr-create", "github.label-add", "github.issue-update", "github.comment"]) {
+  for (const id of ["github.pr-review", "github.pr-merge", "github.pr-automerge", "github.pr-create", "github.label-add", "github.issue-update", "github.comment", "github.assign"]) {
     const action = manifest.actions.find((held) => held.id === id)
     assert.ok(action !== undefined, id)
     assert.ok((action.appliesTo?.sources ?? []).includes("github.pulls"), `${id}: github.pulls`)
     assert.ok((action.appliesTo?.sources ?? []).includes("github.issues"), `${id}: github.issues`)
+    if (id !== "github.pr-create") {
+      assert.ok((action.appliesTo?.sources ?? []).includes("github.activity"), `${id}: github.activity`)
+    }
   }
+  const issueUpdate = manifest.actions.find((held) => held.id === "github.issue-update")
+  assert.equal(issueUpdate?.appliesTo?.events?.[0]?.promptField, undefined)
 })
 
 test("the options carry access, accounts and the plugin's own settings, each with a default where it has one", () => {

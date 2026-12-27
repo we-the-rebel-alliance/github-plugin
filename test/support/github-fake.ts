@@ -406,7 +406,7 @@ export function createFakeGitHub(options: FakeOptions = {}): FakeGitHub {
     if (pathname === "/repos/example/work/issues" && method === "POST") {
       return json({ number: 9, title: "Created by a test" }, 201)
     }
-    const issuePath = /^\/repos\/example\/work\/issues\/([0-9]{1,10})(?:\/(comments|labels))?$/.exec(pathname)
+    const issuePath = /^\/repos\/example\/work\/issues\/([0-9]{1,10})(?:\/(comments|labels|assignees))?$/.exec(pathname)
     if (issuePath !== null) {
       const number = Number.parseInt(issuePath[1]!, 10)
       const kind = issuePath[2]
@@ -417,9 +417,31 @@ export function createFakeGitHub(options: FakeOptions = {}): FakeGitHub {
       if (kind === "labels" && method === "POST") {
         return json({ number, labels: body["labels"] ?? [] }, 200)
       }
+      if (kind === "assignees" && method === "POST") {
+        const logins = Array.isArray(body["assignees"]) ? body["assignees"].map((login) => ({ login })) : []
+        return json({ number, assignees: logins, html_url: `https://github.com/example/work/issues/${number}` }, 201)
+      }
+      if (kind === "assignees" && method === "DELETE") {
+        return json({ number, assignees: [], html_url: `https://github.com/example/work/issues/${number}` }, 200)
+      }
       if (kind === undefined && method === "PATCH") {
         return json({ number, title: body["title"] ?? "Queue migration notes", state: body["state"] ?? "open", html_url: `https://github.com/example/work/issues/${number}` }, 200)
       }
+    }
+    const pullGet = /^\/repos\/example\/work\/pulls\/([0-9]{1,10})$/.exec(pathname)
+    if (pullGet !== null && method === "GET") {
+      const number = Number.parseInt(pullGet[1]!, 10)
+      const nodeId = number === 999 ? "PR_fixture_no_automerge" : `PR_fixture_${number}`
+      return json(
+        {
+          number,
+          node_id: nodeId,
+          state: "open",
+          html_url: `https://github.com/example/work/pull/${number}`,
+          base: { repo: { full_name: "example/work" } },
+        },
+        200,
+      )
     }
     const pullPath = /^\/repos\/example\/work\/pulls\/([0-9]{1,10})\/(reviews|merge)$/.exec(pathname)
     if (pullPath !== null) {
@@ -441,6 +463,37 @@ export function createFakeGitHub(options: FakeOptions = {}): FakeGitHub {
     }
     if (pathname === "/graphql" && method === "POST") {
       const body = JSON.parse(String(init.body)) as { query?: string; variables?: Record<string, unknown> }
+      if (typeof body.query === "string" && /\benablePullRequestAutoMerge\s*\(/.test(body.query)) {
+        const variables = body.variables ?? {}
+        graphqlRequests.push(variables)
+        if (variables["expectedHeadOid"] !== undefined && (typeof variables["expectedHeadOid"] !== "string" || !/^[0-9a-f]{40}$/.test(variables["expectedHeadOid"]))) {
+          return json({
+            data: null,
+            errors: [{ message: "Variable $expectedHeadOid of type GitObjectID was provided invalid value" }],
+          })
+        }
+        if (variables["pullRequestId"] === "PR_fixture_no_automerge") {
+          return json({
+            data: { enablePullRequestAutoMerge: null },
+            errors: [{ message: "Auto merge is not allowed for this repository" }],
+          })
+        }
+        const prNumber = Number.parseInt(String(variables["pullRequestId"] ?? "").replace(/^PR_fixture_/, ""), 10) || 8
+        return json({
+          data: {
+            enablePullRequestAutoMerge: {
+              pullRequest: {
+                number: prNumber,
+                url: `https://github.com/example/work/pull/${prNumber}`,
+                autoMergeRequest: {
+                  enabledAt: "2026-11-25T09:00:00Z",
+                  mergeMethod: variables["mergeMethod"] ?? "MERGE",
+                },
+              },
+            },
+          },
+        })
+      }
       if (typeof body.query === "string" && /\bissues\s*\(/.test(body.query) && /\bpullRequests\s*\(/.test(body.query)) {
         const variables = body.variables ?? {}
         graphqlRequests.push(variables)

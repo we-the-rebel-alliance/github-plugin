@@ -39,6 +39,8 @@ const ACTION_INPUTS = {
   "github.pr-create": { owner: "example", repo: "work", title: "Retry the webhook delivery", head: "queue-retry", base: "main" },
   "github.label-add": { owner: "example", repo: "work", number: 7, labels: ["ops"] },
   "github.notification-read": { threadId: "101" },
+  "github.pr-automerge": { owner: "example", repo: "work", number: 8, method: "squash" },
+  "github.assign": { owner: "example", repo: "work", number: 7, assignees: ["ana-work"], operation: "add" },
 }
 
 /** The plan input T1 replays for each action, and the read input it refuses for the api method itself. */
