@@ -39,7 +39,7 @@ test("the installed manifest is v2, private, exact-host and carries complete act
   const checked = checkManifest(manifest)
   assert.equal(checked.ok, true, checked.ok ? "" : checked.problems.join("; "))
   assert.equal(manifest.version, 2)
-  assert.equal(version, "0.0.0-beta.2")
+  assert.equal(version, "0.0.0-beta.3")
   assert.deepEqual(manifest.plugin.host, { opencode: "2.6.7", tested: [] })
   assert.equal(manifest.sources.length, 4)
   for (const source of manifest.sources) {
@@ -469,6 +469,20 @@ test("events_list emits issue, pr, commit and notification kinds with their boun
   assert.deepEqual(byKind["pr"]?.ids, { owner: "example", repo: "work", number: 8 })
   assert.deepEqual(byKind["commit"]?.ids, { owner: "example", repo: "work", sha: "1a2b3c4d5e6f" })
   assert.deepEqual(byKind["event"]?.ids, { threadId: "101", owner: "example", repo: "work" })
+})
+
+test("events_list and notifications link issues, pull requests, commits and notifications to the exact item", async () => {
+  const runtime = runtimeFor()
+  const page = (await run(runtime, "events_list", { since: eventSince }, "work")) as { events: { kind: string; url: string | null; ids?: Record<string, unknown> }[] }
+  const byKind = Object.fromEntries(page.events.map((event) => [event.kind, event]))
+  assert.equal(byKind["issue"]?.url, "https://github.com/example/work/issues/7")
+  assert.equal(byKind["pr"]?.url, "https://github.com/example/work/pull/8")
+  const sha = String(byKind["commit"]?.ids?.["sha"])
+  assert.equal(byKind["commit"]?.url, `https://github.com/example/work/commit/${sha}`)
+
+  const inbox = (await run(runtime, "notifications", { source: "github" }, "work")) as { data: { items: { id: string; url?: string }[] } }
+  const byId = Object.fromEntries(inbox.data.items.map((item) => [item.id, item]))
+  assert.equal(byId["102"]?.url, "https://github.com/example/work/issues/7")
 })
 
 test("every appliesTo.events mapping names emitted kinds and ids the action input declares", async () => {

@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.0.0-beta.3 (2026-12-27)
+
+- **Contract:** moves to `plugin-contract` v0.0.0-beta.3, commit `adf52f959f68bab604d8a28c457f7d60a1517986`.
+- Pass-through MCP tools `create_or_update_file` and `push_files` ask every time, even when a saved rule allows the
+  plugin, because they write directly to a branch. `docs/security.md` names every pass-through tool that always asks.
+
 ## 0.0.0-beta.2 (2026-12-27)
 
 - Sign-in instructions name `/mcps` and `opencode mcp auth <server>` for MCP servers (keeping `/connect` only for

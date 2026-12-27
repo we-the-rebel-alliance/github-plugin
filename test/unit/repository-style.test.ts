@@ -191,10 +191,10 @@ test("the MkDocs site is Material, with every page in the nav and every requirem
 // and the repository check follow `master`; the release workflow is pinned by commit, because it writes a release.
 const PLUGIN_CI = "we-the-rebel-alliance/.github/.github/workflows/reusable-plugin-ci.yml@master"
 const REPOSITORY_CHECK = "we-the-rebel-alliance/.github/.github/workflows/reusable-repository-check.yml@master"
-const RELEASE = "we-the-rebel-alliance/.github/.github/workflows/reusable-plugin-release.yml@df619fa03ec7fcd69cf0c415170edc204c6418b9"
+const RELEASE = "we-the-rebel-alliance/.github/.github/workflows/reusable-plugin-release.yml@676c58ee37ae4d3661ffca68150f37bfe84adabc"
 const HOST_RANGE = "2.6.7"
-const CONTRACT_SPEC = "git+https://github.com/we-the-rebel-alliance/plugin-contract.git#v0.0.0-beta.2"
-const CONTRACT_COMMIT = "e6eb2d0715665d27fbe5f921171c5de224d2c3bd"
+const CONTRACT_SPEC = "git+https://github.com/we-the-rebel-alliance/plugin-contract.git#v0.0.0-beta.3"
+const CONTRACT_COMMIT = "adf52f959f68bab604d8a28c457f7d60a1517986"
 
 test("ci.yml calls the reusable plugin CI, and the required ci check needs every job", () => {
   const workflow = parseYaml(read(".github/workflows/ci.yml")) as Workflow
@@ -339,9 +339,9 @@ interface PinnedPackage {
   readonly devDependencies?: Readonly<Record<string, string>>
 }
 
-test("the package is 0.0.0-beta.2, on OpenCode 2.6.7 and the contract v0.0.0-beta.2", () => {
+test("the package is 0.0.0-beta.3, on OpenCode 2.6.7 and the contract v0.0.0-beta.3", () => {
   const pkg = JSON.parse(read("package.json")) as PinnedPackage
-  assert.equal(pkg.version, "0.0.0-beta.2")
+  assert.equal(pkg.version, "0.0.0-beta.3")
   const host = pkg.capabilities?.plugin?.host
   assert.equal(host?.opencode, HOST_RANGE)
   assert.deepEqual(host?.tested, [])
@@ -354,7 +354,7 @@ test("the package is 0.0.0-beta.2, on OpenCode 2.6.7 and the contract v0.0.0-bet
     readonly packages?: Readonly<Record<string, { readonly version?: string; readonly resolved?: string } | undefined>>
   }
   const entry = lock.packages?.["node_modules/@we-the-rebel-alliance/plugin-contract"]
-  assert.equal(entry?.version, "0.0.0-beta.2")
+  assert.equal(entry?.version, "0.0.0-beta.3")
   assert.ok(entry?.resolved?.endsWith(`#${CONTRACT_COMMIT}`), `the lockfile resolves ${String(entry?.resolved)}`)
 })
 

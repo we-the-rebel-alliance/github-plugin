@@ -24,7 +24,7 @@ test("status reports the plugin, the host, both aliases and a ready state", asyn
   const sent: Sent[] = []
   const answer = (await run(runtime, "status", {}, "work", sent)) as Record<string, unknown>
   assert.equal(answer["name"], "github")
-  assert.equal(answer["version"], "0.0.0-beta.2")
+  assert.equal(answer["version"], "0.0.0-beta.3")
   assert.deepEqual(answer["host"], {
     version: "2.6.7",
     range: "2.6.7",
@@ -47,7 +47,7 @@ test("status names an alias that needs sign-in, and a missing agent list is unkn
   const runtime = runtimeFor({ missing: ["personal"] })
   const answer = (await run(runtime, "status", {}, "work")) as Record<string, unknown>
   assert.equal(answer["state"], "needs_sign_in")
-  assert.match(String(answer["nextStep"]), /Sign in/)
+  assert.equal(answer["nextStep"], "Open /mcps, choose github-personal and sign in, or run: opencode mcp auth github-personal")
   const accounts = answer["accounts"] as { alias: string; state: string; reason?: string }[]
   assert.equal(accounts[1]?.state, "needs_sign_in")
   assert.ok(accounts[1]?.reason !== undefined)
