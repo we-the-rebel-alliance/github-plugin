@@ -21,8 +21,9 @@ plain read without a cursor starts at `since` or 24 hours ago. When GitHub's not
 page answers a `gap` with the time it restarts from; render the gap, never invent the missing items.
 
 If one stream fails, the page still lists the others and `failed[]` names the failed stream
-(`github:issues`, `github:pull_requests`, `github:commits` or `github:notifications`) with its code; do not save the
-cursor past a failed entry. The next read re-reads that stream from the position it kept.
+(`github:issues`, `github:pull_requests`, `github:review_requests`, `github:commits` or `github:notifications`) with its
+code and `kept: true`. A failed stream does not force `more: true`, and the returned cursor keeps its position and held
+second so a consumer may save the cursor and the next read retries that stream automatically.
 
 Subscribe to `rpc.github.changed` to re-read sooner: the plugin emits it after its own accepted write (a typed commit or
 `commit_api`). The event carries no content; re-read the source through `events_list`. A direct `api` write is refused,
@@ -36,6 +37,6 @@ the whole-account activity feed.
 // In OpenCode automation state, keep one cursor per alias.
 const page = await tools.github.events_list({ account: "work", cursor: state.cursor })
 for (const event of page.events) await apply(event)
-if ((page.failed ?? []).length === 0) state.cursor = page.cursor
+if ((page.failed ?? []).every((entry) => entry.kept === true)) state.cursor = page.cursor
 if (page.gap) state.gap = page.gap
 ```

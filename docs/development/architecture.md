@@ -61,8 +61,9 @@ pagination links, uploads and storage redirects. Results over 100,000 bytes are 
 `src/provider/events.ts` merges GitHub's three searches (issues, pull requests, commits) and the notifications inbox.
 Each stream has its own position in the cursor; a read pins a cut, lists the oldest item first, and answers a gap once
 when GitHub's retention or a result over the read's byte limit loses history. If one stream fails, the page still lists
-the others and puts the failed stream in `failed[]` (`github:issues`, `github:pull_requests`, `github:commits` or
-`github:notifications`, with the error code), leaving that stream's cursor position where it was. The cursor is bound to
+the others and puts the failed stream in `failed[]` (`github:issues`, `github:pull_requests`,
+`github:review_requests`, `github:commits` or `github:notifications`, with the error code and `kept: true`), leaving
+that stream's cursor position and any held second where they were without forcing `more: true`. The cursor is bound to
 the plugin, source, alias, verified numeric user id, exact login, exact host, issuer and owner, and to short digests of
 the manifest consent, host-asserted grant revision and account revision. Owner ids use the verified immutable provider
 subject `github:<numeric id>`; the current login is the label and a host is label-only, never appended as `login@host`.
@@ -111,7 +112,7 @@ automatically, and leaves the plan consumed so a replay is `PLAN_USED`; the plug
 
 ## Contract modules
 
-The plugin ships `capabilities.version: 2` and consumes `@we-the-rebel-alliance/plugin-contract` `v0.0.0-beta.6`, at commit `c8fbd1b6d9af4bdb8459ef82f6979051c16aed23`:
+The plugin ships `capabilities.version: 2` and consumes `@we-the-rebel-alliance/plugin-contract` `v0.0.0-beta.8`, at commit `e8a2dbce6b531a683e8015b1d7c0f1b91029b831`:
 
 - **Manifest and schemas** validate `capabilities` with `checkManifest`; presentation title, summary, icons and source
   service labels stay outside the consent projection, and every other declaration field stays inside it.

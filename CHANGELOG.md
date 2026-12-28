@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.0.0-beta.9 (2026-12-28)
+
+- Updates `@we-the-rebel-alliance/plugin-contract` to `v0.0.0-beta.8` (`e8a2dbce6b531a683e8015b1d7c0f1b91029b831`) and rebuilds the bundle.
+- Marks every `events_list` `failed[]` entry with `kept: true` because the page cursor preserves each failed stream's position and held second for retry on subsequent calls.
+- Keeps `more: false` when the only incomplete streams are failed streams, while preserving `state.held` for retry and returning `more: true` when real unread pagination remains.
+- Catches errors when reading a stuck second so the failure is recorded in `failed[]` with `kept: true`, the stream's position and held second are preserved, and healthy streams are still returned.
+
 ## 0.0.0-beta.8 (2026-12-27)
 
 - Updates `@we-the-rebel-alliance/plugin-contract` to `v0.0.0-beta.6` (`c8fbd1b6d9af4bdb8459ef82f6979051c16aed23`) and rebuilds the bundle.
