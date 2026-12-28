@@ -22,6 +22,7 @@ runs every test with Node 24's own test runner.
 |---|---|
 | `test/unit/options.test.ts` | the options' defaults and the `OPTIONS_INVALID` refusals |
 | `test/unit/accounts.test.ts` | one MCP server per github.com alias, the Enterprise integration, the credential states and the verified `/user` numeric id required instead of label or metadata fallbacks |
+| `test/unit/broker.test.ts` | `mode: "broker"` lifecycle (unconfigured status message, `connectorToken("github")` minting, cached read without disk persistence, forced 401 and expiry renewal, revoke/remove cache invalidation, generation safety) and closed `accounts_add` profile refusal |
 | `test/unit/permissions.test.ts` | `api` and commits ask, `read-only` denies non-read routes, raw MCP mutations work by class while a pass-through MCP read still runs, and the quota-spending tools are forced |
 | `test/unit/repairs.test.ts` | delete-method classification on `label_write` and `projects_write`, concise `commit_api` previews, per-account `access` enforcement on vendor tools and commits, and signed-in user-id binding between preview and commit |
 | `test/unit/grant.test.ts` | the production setup wires the grant verifier, `act()` previews and commits every action, and invalid, expired, replayed, wrong-manifest, wrong-action and wrong-account grants fail |

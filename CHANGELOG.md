@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.0.12 (2026-12-28)
+
+- Updates `@we-the-rebel-alliance/plugin-contract` to `v0.8.1` (`ac7885054679c116c4df5633dfd6a258063fd324`) and rebuilds the bundle.
+- Adds `mode: "broker"` resolving short-lived tokens through the host `connectorToken("github", ...)` bridge with in-memory caching, single `401` refresh, disconnect invalidation, and a plain status message when GitHub is not yet configured by an administrator.
+- Limits what an added account may set via `capabilities.accounts.dynamicProfile` and inherits omitted rights from the first configured account.
+
 ## 0.0.0-beta.9 (2026-12-28)
 
 - Updates `@we-the-rebel-alliance/plugin-contract` to `v0.0.0-beta.8` (`e8a2dbce6b531a683e8015b1d7c0f1b91029b831`) and rebuilds the bundle.

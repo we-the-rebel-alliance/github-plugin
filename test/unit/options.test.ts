@@ -6,6 +6,9 @@ import { DEFAULT_TOOLSETS, TOOLSETS, accountServerName, hostOf, loadOptions } fr
 test("the defaults are the narrow set the manifest states", () => {
   const options = loadOptions(undefined)
   assert.equal(options.access, "all")
+  assert.equal(options.mode, "oauth")
+  assert.equal(options.host, undefined)
+  assert.equal(options.connectorTokenEndpoint, undefined)
   assert.deepEqual(options.accounts, {})
   assert.equal(options.allowUntestedHost, false)
   assert.equal(options.lockdown, false)
@@ -19,7 +22,10 @@ test("the defaults are the narrow set the manifest states", () => {
 test("an option the person sets wins over its default", () => {
   const options = loadOptions({
     access: "ask-changes",
-    accounts: { work: {}, enterprise: { host: "github.example.com" } },
+    mode: "broker",
+    host: "git.example.com",
+    connectorTokenEndpoint: "http://127.0.0.1:8787/connector-token",
+    accounts: { work: { mode: "oauth" }, enterprise: { host: "github.example.com" } },
     allowUntestedHost: true,
     lockdown: true,
     toolsets: ["context", "repos"],
@@ -29,7 +35,10 @@ test("an option the person sets wins over its default", () => {
     scopes: ["repo"],
   })
   assert.equal(options.access, "ask-changes")
-  assert.deepEqual(options.accounts, { work: {}, enterprise: { host: "github.example.com" } })
+  assert.equal(options.mode, "broker")
+  assert.equal(options.host, "git.example.com")
+  assert.equal(options.connectorTokenEndpoint, "http://127.0.0.1:8787/connector-token")
+  assert.deepEqual(options.accounts, { work: { mode: "oauth" }, enterprise: { host: "github.example.com" } })
   assert.equal(options.allowUntestedHost, true)
   assert.equal(options.lockdown, true)
   assert.deepEqual(options.toolsets, ["context", "repos"])
@@ -143,4 +152,24 @@ test("options.oauth accepts HTTPS redirectUri with optional clientId and rejects
   ]) {
     assert.throws(() => loadOptions({ oauth }), /OPTIONS_INVALID:/, JSON.stringify(oauth))
   }
+})
+
+test("mode, host and connectorTokenEndpoint validate strictly at top level", () => {
+  assert.throws(() => loadOptions({ mode: "pat" }), /mode must be one of/)
+  assert.throws(() => loadOptions({ accounts: { work: { mode: "pat" } } }), /accounts\.work\.mode must be one of/)
+  assert.throws(() => loadOptions({ host: "github.com" }), /github\.com by default/)
+  assert.throws(() => loadOptions({ host: "acme.ghe.com" }), /GHE\.com data residency/)
+  assert.throws(() => loadOptions({ connectorTokenEndpoint: "ftp://example.com/token" }), /https:/)
+  assert.throws(() => loadOptions({ connectorTokenEndpoint: "http://broker.example.com/token" }), /https: for non-loopback hosts/)
+  assert.doesNotThrow(() => loadOptions({ connectorTokenEndpoint: "https://broker.example.com/token" }))
+  assert.doesNotThrow(() => loadOptions({ connectorTokenEndpoint: "http://127.0.0.1:8787/token" }))
+  assert.doesNotThrow(() => loadOptions({ connectorTokenEndpoint: "http://localhost:8787/token" }))
+  assert.doesNotThrow(() => loadOptions({ connectorTokenEndpoint: "http://[::1]:8787/token" }))
+  const withEmbeddedCredentials = `https://${"user"}:${"pass"}@example.com/token`
+  assert.throws(() => loadOptions({ connectorTokenEndpoint: withEmbeddedCredentials }), /embedded credentials/)
+  assert.throws(() => loadOptions({ connectorTokenEndpoint: "https://example.com/token#frag" }), /fragment/)
+  assert.throws(() => loadOptions({ connectorTokenEndpoint: 42 }), /must be a string/)
+  const withTopHost = loadOptions({ host: "git.example.com", accounts: { work: {}, other: { host: "other.example.com" } } })
+  assert.equal(hostOf(withTopHost, "work"), "git.example.com")
+  assert.equal(hostOf(withTopHost, "other"), "other.example.com")
 })
