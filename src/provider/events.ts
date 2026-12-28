@@ -317,6 +317,8 @@ interface Read {
   readonly items: Item[]
   readonly complete: boolean
   readonly last: number
+  /** The stream failed on this call; its cursor stays held for retry without forcing `more`. */
+  readonly failed?: boolean
 }
 
 /**
@@ -332,6 +334,8 @@ interface SearchRead extends Read {
   readonly oversized?: number
   /** Its second could not be read whole for want of requests: the next call reads it first. */
   readonly held?: boolean
+  /** The held second to record when `last` stays unbounded (for example after a failed retry). */
+  readonly heldSecond?: number
   /** Its items are a walk through their second, in GitHub's order, which the position carries on. */
   readonly walk?: Walk
   /** Its items are all of their second after the position: once they are listed, the stream moves past the second. */
@@ -997,7 +1001,7 @@ export async function listEvents(get: Get, input: PageRequest): Promise<EventsLi
   // The read's cut, pinned on its first page: an event is listed once it is SETTLE_MS old, and nothing newer than the cut
   // is listed on any page of the read; the next read lists it.
   const end = state.cut ?? Math.floor(now - SETTLE_MS)
-  const failed: { external_id: string; code: string; retryAfterSec?: number }[] = []
+  const failed: { external_id: string; code: string; retryAfterSec?: number; kept: true }[] = []
   const failStream = (stream: StreamName, error: unknown): void => {
     const code = error instanceof SourceError ? error.code : "UNAVAILABLE"
     if (code === "NEEDS_SIGN_IN") throw error
@@ -1005,9 +1009,17 @@ export async function listEvents(get: Get, input: PageRequest): Promise<EventsLi
       external_id: STREAM_IDS[stream],
       code,
       ...(error instanceof SourceError && error.retryAfterSec !== undefined ? { retryAfterSec: error.retryAfterSec } : {}),
+      kept: true,
     })
   }
-  const failedRead = (start: Key): SearchRead => ({ items: [], complete: false, last: Number.POSITIVE_INFINITY, start })
+  const failedRead = (start: Key, heldSecond?: number): SearchRead => ({
+    items: [],
+    complete: false,
+    last: Number.POSITIVE_INFINITY,
+    start,
+    failed: true,
+    ...(heldSecond !== undefined ? { held: true, heldSecond } : {}),
+  })
 
   // GitHub refuses a search for issues and pull requests together from a GitHub App user token (HTTP 422): one each.
   // Review-requested pull requests not covered by involves:${login} have their own disjoint stream (`r`), so each
@@ -1037,11 +1049,12 @@ export async function listEvents(get: Get, input: PageRequest): Promise<EventsLi
   for (const stream of firsts) {
     const allowance: Budget = { left: Math.max(0, budget.left - others.length) }
     const allowed = allowance.left
+    const heldAt = heldSecond(stream)!
     try {
-      searched[stream] = await searchSecond(searchGet, searches[stream], from[stream], heldSecond(stream)!, allowance, true)
+      searched[stream] = await searchSecond(searchGet, searches[stream], from[stream], heldAt, allowance, true)
     } catch (error) {
       failStream(stream, error)
-      searched[stream] = failedRead(from[stream])
+      searched[stream] = failedRead(from[stream], from[stream].walk !== undefined ? undefined : heldAt)
     }
     budget.left -= allowed - allowance.left
   }
@@ -1064,6 +1077,7 @@ export async function listEvents(get: Get, input: PageRequest): Promise<EventsLi
       searched[stream] = await searchSecond(searchGet, searches[stream], searched[stream].start, second, budget)
     } catch (error) {
       failStream(stream, error)
+      searched[stream] = failedRead(searched[stream].start, second)
     }
   }
 
@@ -1081,7 +1095,7 @@ export async function listEvents(get: Get, input: PageRequest): Promise<EventsLi
         : await notifications(get, notifiedFrom, alias, end)
   } catch (error) {
     failStream("n", error)
-    notified = { items: [], complete: false, last: Number.POSITIVE_INFINITY, readable: false, state: state.notified, truncated: false }
+    notified = { items: [], complete: false, last: Number.POSITIVE_INFINITY, readable: false, state: state.notified, truncated: false, failed: true }
   }
   const reads: Record<StreamName, Read> = { ...searched, n: notified }
   // Nothing at or after a stream's last read time is listed while that stream has more: it could still come first.
@@ -1138,10 +1152,10 @@ export async function listEvents(get: Get, input: PageRequest): Promise<EventsLi
   // The earliest second held for want of requests, or read whole and listed in part, which the next call reads first.
   const held = searchStreams
     .flatMap((stream) => {
-      const { held: wanting, ends, items, last } = searched[stream]
+      const { held: wanting, heldSecond: heldAt, ends, items, last } = searched[stream]
       const position = positions[stream]
       if (position.walk !== undefined) return []
-      if (wanting) return [{ stream, second: last - 1000 }]
+      if (wanting) return [{ stream, second: heldAt ?? last - 1000 }]
       const second = items[0] === undefined ? undefined : secondOf(items[0].t)
       return ends && second !== undefined && secondOf(position.t) === second && position.i !== AFTER_SECOND ? [{ stream, second }] : []
     })
@@ -1167,7 +1181,8 @@ export async function listEvents(get: Get, input: PageRequest): Promise<EventsLi
       : undefined
   const lostAt = answered && owed.length > 0 ? Math.min(...owed) : undefined
   const refused = merged.slice(0, consumed).flatMap((item) => refusedIds.get(item.event.external_id) ?? [])
-  const more = merged.length > consumed || STREAMS.some((stream) => !reads[stream].complete)
+  const more = merged.length > consumed || STREAMS.some((stream) => !reads[stream].complete && !reads[stream].failed)
+  const keepHeld = held !== undefined && (more || reads[held.stream].failed === true)
   const gapAt = more ? (gap !== undefined ? now : answered ? state.gapAt : undefined) : undefined
   const cursor = encodeState(
     alias,
@@ -1179,7 +1194,7 @@ export async function listEvents(get: Get, input: PageRequest): Promise<EventsLi
     positions,
     lookback,
     remembered.seen,
-    { gapAt, cut: more ? end : undefined, lostAt, held: more ? held : undefined },
+    { gapAt, cut: more ? end : undefined, lostAt, held: keepHeld ? held : undefined },
     revisions,
   )
   return eventsListResult({ source: SOURCE, account: alias, owner }, listed.map((item) => item.event), cursor, more, {

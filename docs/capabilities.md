@@ -376,8 +376,9 @@ The plugin emits `changed` after its own write, `status` when its state changes,
 needs sign-in.
 
 If one feed stream fails, the page is still returned: the other streams are listed, and `failed[]` holds the failed
-stream (`github:issues`, `github:pull_requests`, `github:commits` or `github:notifications`) with its error code. The
-failed stream keeps its cursor position, so the next read re-reads it; a consumer holds the cursor back whenever
-`failed[]` is not empty. A cursor is also invalid if the verified numeric user id, current login, exact host, issuer,
+stream (`github:issues`, `github:pull_requests`, `github:review_requests`, `github:commits` or `github:notifications`)
+with its error code and `kept: true`. The failed stream keeps its cursor position and any held second so the next read
+retries it without forcing `more: true`; a consumer may advance its cursor when every entry in `failed[]` sets
+`kept: true`. A cursor is also invalid if the verified numeric user id, current login, exact host, issuer,
 manifest consent, host-asserted grant revision or account revision changed; another alias's, another account's or a
 tampered cursor is `CURSOR_INVALID`.

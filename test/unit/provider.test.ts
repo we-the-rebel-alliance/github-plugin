@@ -103,8 +103,8 @@ test("a stream that fails leaves a partial page with failed[] and a cursor that 
   const broken = createFakeGitHub({ failPaths: ["/search/commits"] })
   const provider = createProvider({ deviceSignIn: true, fetch: broken.fetch })
   const first = await provider.page({ credential: work, request: { alias: "work", login: work.login, request: request({ since, limit: 100 }), now: NOW, service: "GitHub" } })
-  assert.deepEqual(first.failed, [{ external_id: "github:commits", code: "UNAVAILABLE" }])
-  assert.equal(first.more, true)
+  assert.deepEqual(first.failed, [{ external_id: "github:commits", code: "UNAVAILABLE", kept: true }])
+  assert.equal(first.more, false)
   assert.ok(first.events.some((event) => event.external_id.startsWith("example/work#7@")))
   assert.ok(first.events.some((event) => event.external_id.startsWith("notification:101@")))
   assert.ok(!first.events.some((event) => event.external_id.startsWith("example/work@1a2b")))
@@ -839,8 +839,8 @@ test("429 Retry-After (seconds and HTTP date) and 403 rate limits emit RATE_LIMI
       credential: work,
       request: { alias: "work", login: work.login, request: request({ since, limit: 100 }), now: NOW, service: "GitHub" },
     })
-    assert.deepEqual(page.failed, [item.expected], item.name)
-    assert.equal(page.more, true, item.name)
+    assert.deepEqual(page.failed, [{ ...item.expected, kept: true }], item.name)
+    assert.equal(page.more, false, item.name)
     const accepted = acceptAnswer(findSource(manifest, "github.activity")!, "work", page)
     assert.equal(accepted.ok, true, accepted.ok ? "" : `${item.name}: ${accepted.failure.message}`)
   }
@@ -891,7 +891,7 @@ test("provider.api strips internal rate-limit metadata and distinguishes 429 vs 
     credential: work,
     request: { alias: "work", login: work.login, request: request({ since: "2026-11-01T00:00:00.000Z", limit: 100 }), now: NOW, service: "GitHub" },
   })
-  assert.ok(badPage.failed?.every((entry) => entry.code === "RATE_LIMITED" && entry.retryAfterSec === 60))
+  assert.ok(badPage.failed?.every((entry) => entry.code === "RATE_LIMITED" && entry.retryAfterSec === 60 && entry.kept === true))
 })
 
 test("notifications distinguishes permanent errors from rate limits, 401 and 5xx", async () => {
@@ -976,8 +976,8 @@ test("notifications distinguishes permanent errors from rate limits, 401 and 5xx
       credential,
       request: { alias: "work", login: work.login, request: request({ since, limit: 100 }), now: NOW, service: "GitHub" },
     })
-    assert.deepEqual(page.failed, [item.expected], item.name)
-    assert.equal(page.more, true, item.name)
+    assert.deepEqual(page.failed, [{ ...item.expected, kept: true }], item.name)
+    assert.equal(page.more, false, item.name)
     assert.ok(page.events.length > 0, `${item.name} still returns search events`)
   }
   const permanent = [
@@ -1114,9 +1114,14 @@ test("90-day backfill handles >1,000 search results, 429 and restart without dup
     }
     if (page.gap !== undefined) sawGap = true
     if (page.failed?.some((entry) => entry.code === "RATE_LIMITED" && entry.retryAfterSec === 15)) {
+      assert.equal(page.failed.every((entry) => entry.kept === true), true, "429 failure sets kept: true")
+      assert.equal(page.more, false, "failed stream alone does not force more: true")
       saw429 = true
       // Simulate process restart by building a brand-new provider instance resuming from the returned cursor.
       provider = createProvider({ deviceSignIn: true, fetch: makeFetch(false) })
+      collected.push(...page.events.map((event) => event.external_id))
+      cursor = page.cursor
+      continue
     }
     collected.push(...page.events.map((event) => event.external_id))
     cursor = page.cursor
@@ -1662,4 +1667,181 @@ test("default 24h start with fractional-ms now floors to whole second so mayWalk
   assert.equal(more, false, "dense first second under default fractional-ms start terminated cleanly")
   assert.equal(new Set(collected).size, collected.length)
   assert.deepEqual(collected, expectedIds)
+})
+
+test("failed stream keeps more: true only when healthy streams have real unread pagination", async () => {
+  const since = "2026-11-01T00:00:00.000Z"
+  const broken = createFakeGitHub({ failPaths: ["/search/commits"] })
+  const provider = createProvider({ deviceSignIn: true, fetch: broken.fetch })
+  const first = await provider.page({
+    credential: work,
+    request: { alias: "work", login: work.login, request: request({ since, limit: 1 }), now: NOW, service: "GitHub" },
+  })
+  assert.deepEqual(first.failed, [{ external_id: "github:commits", code: "UNAVAILABLE", kept: true }])
+  assert.equal(first.events.length, 1)
+  assert.equal(first.more, true, "real unread pagination on healthy streams keeps more: true")
+
+  const working = createProvider({ deviceSignIn: true, fetch: createFakeGitHub().fetch })
+  const seen = first.events.map((event) => event.external_id)
+  let cursor = first.cursor
+  for (let pageNumber = 0; pageNumber < 20; pageNumber++) {
+    const next = await working.page({
+      credential: work,
+      request: { alias: "work", login: work.login, request: request({ cursor, limit: 100 }), now: NOW, service: "GitHub" },
+    })
+    assert.equal(next.failed, undefined)
+    seen.push(...next.events.map((event) => event.external_id))
+    cursor = next.cursor
+    if (!next.more) break
+  }
+  assert.equal(seen.includes("example/work@1a2b3c4d5e6f"), true, "failed stream is retried and delivered")
+  assert.equal(new Set(seen).size, seen.length, "no duplicate events after advancing past kept failure")
+})
+
+test("searchSecond throw on stuck second records kept failure, preserves held state, returns healthy events and retries next poll", async () => {
+  const since = "2026-11-21T09:59:00.000Z"
+  const denseSecondMs = Date.parse("2026-11-21T10:00:00.000Z")
+  const singleSecond = "updated:2026-11-21T10:00:00Z..2026-11-21T10:00:00Z"
+  const trio = [200, 500, 700].map((ms, index) => ({
+    id: 91_000 + index,
+    number: 1 + index,
+    title: `Stuck ${ms}`,
+    body: `Stuck ${ms}.`,
+    state: "open",
+    updated_at: new Date(denseSecondMs + ms).toISOString(),
+    html_url: `https://github.com/example/work/issues/${index + 1}`,
+    repository_url: "https://api.github.com/repos/example/work",
+    user: { login: "ana-work" },
+    labels: [],
+    assignees: [],
+  }))
+  const healthyCommit = {
+    sha: "fedcba987654",
+    html_url: "https://github.com/example/work/commit/fedcba987654",
+    repository: { full_name: "example/work" },
+    author: { login: "ana-work" },
+    commit: {
+      message: "Healthy commit during stuck searchSecond failure",
+      committer: { date: "2026-11-21T10:05:00Z" },
+      author: { date: "2026-11-21T10:05:00Z", name: "Ana", email: "ana@example.com" },
+    },
+  }
+  const oversized = (): Response => {
+    const chunk = new Uint8Array(1024 * 1024)
+    let sent = 0
+    return new Response(
+      new ReadableStream<Uint8Array>({
+        pull(controller) {
+          if (sent > 33) {
+            controller.close()
+            return
+          }
+          sent++
+          controller.enqueue(chunk)
+        },
+      }),
+      { status: 200, headers: { "content-type": "application/json" } },
+    )
+  }
+  let failSingleSecond = true
+  const queries: string[] = []
+  const provider = createProvider({
+    deviceSignIn: true,
+    fetch: async (raw) => {
+      const url = new URL(raw)
+      if (url.pathname === "/search/issues" && (url.searchParams.get("q") ?? "").includes("is:issue")) {
+        const query = url.searchParams.get("q") ?? ""
+        const perPage = Number.parseInt(url.searchParams.get("per_page") ?? "30", 10)
+        queries.push(query)
+        const isSingle = query.includes(singleSecond)
+        if (isSingle && failSingleSecond) {
+          throw new Error("simulated searchSecond network failure")
+        }
+        const match = /updated:(\S+?)\.\.(\S+?)(?:\s|$)/.exec(query)
+        const from = match ? Date.parse(match[1]!) : 0
+        const to = match ? Date.parse(match[2]!) + 999 : Number.POSITIVE_INFINITY
+        const matched = trio.filter((issue) => {
+          const at = Date.parse(issue.updated_at)
+          return at >= from && at <= to
+        })
+        if (!isSingle && perPage > 1) return oversized()
+        return new Response(JSON.stringify({ total_count: matched.length, incomplete_results: false, items: isSingle ? matched : matched.slice(0, 1) }), {
+          status: 200,
+          headers: { "content-type": "application/json" },
+        })
+      }
+      if (url.pathname === "/search/commits") {
+        return new Response(JSON.stringify({ total_count: 1, incomplete_results: false, items: [healthyCommit] }), {
+          status: 200,
+          headers: { "content-type": "application/json" },
+        })
+      }
+      if (url.pathname === "/notifications") {
+        return new Response(JSON.stringify([]), { status: 200, headers: { "content-type": "application/json" } })
+      }
+      return new Response(JSON.stringify({ total_count: 0, incomplete_results: false, items: [] }), {
+        status: 200,
+        headers: { "content-type": "application/json" },
+      })
+    },
+  })
+
+  // Poll 1: wide search hands off to stuck searchSecond, which throws. Healthy commits still arrive, more is false, held is kept.
+  const first = await provider.page({
+    credential: work,
+    request: { alias: "work", login: work.login, request: request({ since, limit: 10 }), now: NOW, service: "GitHub" },
+  })
+  assert.deepEqual(first.failed, [{ external_id: "github:issues", code: "UNAVAILABLE", kept: true }])
+  assert.equal(first.more, false, "stuck searchSecond failure alone does not force more: true")
+  assert.deepEqual(first.events.map((event) => event.external_id), ["example/work@fedcba987654"])
+  const source = findSource(manifest, "github.activity")!
+  const acceptedFirst = acceptAnswer(source, "work", first)
+  assert.equal(acceptedFirst.ok, true, acceptedFirst.ok ? "" : acceptedFirst.failure.message)
+  const decodedFirst = decodeBoundCursor({ plugin: "github", source: "github", account: "work" }, first.cursor)
+  assert.equal(decodedFirst.ok, true)
+  if (!decodedFirst.ok) return
+  assert.ok(Array.isArray(decodedFirst.state["h"]), "cursor preserves held second for failed stuck searchSecond")
+  assert.equal((decodedFirst.state["h"] as unknown[])[0], 0, "held second targets stream i")
+
+  // Poll 2: held-second retry in firsts also throws; cursor must keep held second and kept: true with more: false.
+  queries.length = 0
+  const second = await provider.page({
+    credential: work,
+    request: { alias: "work", login: work.login, request: request({ cursor: first.cursor, limit: 10 }), now: NOW, service: "GitHub" },
+  })
+  assert.ok(queries[0]?.includes(singleSecond), `expected retry to query ${singleSecond} first, got ${queries[0]}`)
+  assert.deepEqual(second.failed, [{ external_id: "github:issues", code: "UNAVAILABLE", kept: true }])
+  assert.equal(second.more, false, "failed held-second retry does not force more: true")
+  assert.deepEqual(second.events, [])
+  const decodedSecond = decodeBoundCursor({ plugin: "github", source: "github", account: "work" }, second.cursor)
+  assert.equal(decodedSecond.ok, true)
+  if (!decodedSecond.ok) return
+  assert.ok(Array.isArray(decodedSecond.state["h"]), "cursor still preserves held second after failed firsts retry")
+  assert.equal((decodedSecond.state["h"] as unknown[])[0], 0, "held second still targets stream i")
+
+  // Poll 3: provider recovers; held second is retried first and delivers all three issues without duplicates.
+  failSingleSecond = false
+  queries.length = 0
+  const third = await provider.page({
+    credential: work,
+    request: { alias: "work", login: work.login, request: request({ cursor: second.cursor, limit: 10 }), now: NOW, service: "GitHub" },
+  })
+  assert.ok(queries[0]?.includes(singleSecond), `expected recovery poll to query ${singleSecond} first, got ${queries[0]}`)
+  assert.equal(third.failed, undefined)
+  assert.deepEqual(
+    third.events.map((event) => event.external_id),
+    trio.map((issue) => `example/work#${issue.number}@${issue.updated_at}`),
+  )
+  const decodedThird = decodeBoundCursor({ plugin: "github", source: "github", account: "work" }, third.cursor)
+  assert.equal(decodedThird.ok, true)
+  if (!decodedThird.ok) return
+  assert.equal(decodedThird.state["h"], undefined, "held second clears once recovered second finishes")
+  assert.equal(third.more, true)
+  const fourth = await provider.page({
+    credential: work,
+    request: { alias: "work", login: work.login, request: request({ cursor: third.cursor, limit: 10 }), now: NOW, service: "GitHub" },
+  })
+  assert.equal(fourth.failed, undefined)
+  assert.deepEqual(fourth.events, [])
+  assert.equal(fourth.more, false)
 })
