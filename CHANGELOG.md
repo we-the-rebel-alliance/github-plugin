@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.0.0-beta.8 (2026-12-27)
+
+- Updates `@we-the-rebel-alliance/plugin-contract` to `v0.0.0-beta.6` (`c8fbd1b6d9af4bdb8459ef82f6979051c16aed23`) and rebuilds the bundle.
+
 ## 0.0.0-beta.7 (2026-12-27)
 
 - Updates `@we-the-rebel-alliance/plugin-contract` to `v0.0.0-beta.5` (`3081bcae078bbaa07cdee097e6dc96427004bce5`, runtime account guard and tool prompting updates) and rebuilds the bundle.
