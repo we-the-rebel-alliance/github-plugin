@@ -9,6 +9,7 @@
 import { accountStatuses, STATUS_SCHEMA, statusAnswer, type AccountSignal } from "@we-the-rebel-alliance/plugin-contract/accounts"
 import type { MethodHandler } from "@we-the-rebel-alliance/plugin-contract/register"
 import { STILL_CONNECTING } from "../accounts.ts"
+import { ADMIN_NOT_CONFIGURED_REASON } from "../provider/broker.ts"
 import { EMPTY, unguardedOf, type HandlerRuntime } from "./shared.ts"
 
 /** `status`: name, version, host, state, one entry per alias, unguarded agents and a next step. */
@@ -22,7 +23,8 @@ export function statusHandler(runtime: HandlerRuntime): MethodHandler {
       const problems: string[] = [...runtime.accounts.problems()]
       let connecting = false
       for (const account of runtime.accounts.accounts) {
-        const signal = await runtime.accounts.state(account.alias)
+        const stateOptions = call.sessionID === undefined || call.sessionID === "" ? undefined : { sessionID: call.sessionID }
+        const signal = await runtime.accounts.state(account.alias, stateOptions)
         signals[account.alias] = signal
         // A server that is connecting says nothing about the account: no event, and the state last seen stays.
         if (signal.reason === STILL_CONNECTING) {
@@ -55,12 +57,35 @@ export function statusHandler(runtime: HandlerRuntime): MethodHandler {
         problems,
         unguardedAgents: unguarded,
       })
-      if (connecting) return { ...answer, state: "error", nextStep: answer.nextStep !== null && answer.state === "error" ? answer.nextStep : "Ask again in a few seconds." }
-      if (runtime.statusState.last !== answer.state) {
-        runtime.statusState.last = answer.state
-        await call.bus.emit("status", { state: answer.state })
+      if (connecting) {
+        const onlyConnecting =
+          problems.length === 0 &&
+          unguarded.ok &&
+          answer.accounts.every((account) => account.state !== "error" || account.reason === STILL_CONNECTING)
+        return {
+          ...answer,
+          state: "error",
+          nextStep:
+            onlyConnecting || answer.nextStep === null
+              ? "Ask again in a few seconds."
+              : answer.nextStep,
+        }
       }
-      return answer
+      const waiting = answer.accounts.find((account) => account.state === "needs_sign_in")
+      const resolvedAnswer =
+        answer.state === "needs_sign_in" && waiting !== undefined && waiting.reason === ADMIN_NOT_CONFIGURED_REASON
+          ? { ...answer, nextStep: ADMIN_NOT_CONFIGURED_REASON }
+          : answer.state === "needs_sign_in" && waiting !== undefined && runtime.accounts.isBroker?.(waiting.alias) === true
+            ? {
+                ...answer,
+                nextStep: `Authorise GitHub for the account "${waiting.alias}" in your workspace connector settings, then try again.`,
+              }
+            : answer
+      if (runtime.statusState.last !== resolvedAnswer.state) {
+        runtime.statusState.last = resolvedAnswer.state
+        await call.bus.emit("status", { state: resolvedAnswer.state })
+      }
+      return resolvedAnswer
     },
   }
 }

@@ -1,6 +1,6 @@
 import { createRequire } from "node:module";
 const require = createRequire(import.meta.url);
-// @we-the-rebel-alliance/github-plugin 0.0.0-beta.9. Built by scripts/bundle.mjs; do not edit.
+// @we-the-rebel-alliance/github-plugin 0.0.12. Built by scripts/bundle.mjs; do not edit.
 var __create = Object.create;
 var __defProp = Object.defineProperty;
 var __getOwnPropDesc = Object.getOwnPropertyDescriptor;
@@ -7371,7 +7371,7 @@ var require_dist = __commonJS({
 import { randomUUID as randomUUID6 } from "node:crypto";
 import { Plugin } from "@opencode/plugin";
 
-// node_modules/@we-the-rebel-alliance/plugin-contract/dist/chunks/chunk-JDAFY3YL.js
+// node_modules/@we-the-rebel-alliance/plugin-contract/dist/chunks/chunk-3GXA6EEI.js
 import { randomBytes } from "node:crypto";
 var SUBJECT_KINDS = ["tenant", "acct", "org", "host", "agent", "session", "turn", "call", "routine", "device"];
 var PSEUDONYM_KINDS = ["tenant", "acct", "org", "host", "agent", "session", "turn", "call", "routine", "device", "ip", "ref"];
@@ -7421,7 +7421,7 @@ function traceHeaders(trace) {
   };
 }
 
-// node_modules/@we-the-rebel-alliance/plugin-contract/dist/chunks/chunk-47UEJICK.js
+// node_modules/@we-the-rebel-alliance/plugin-contract/dist/chunks/chunk-4MOQNNFW.js
 var PRIVATE_KEY_BLOCK = /-----BEGIN (?:[A-Z0-9]+ )*PRIVATE KEY(?: BLOCK)?-----[\s\S]*?(?:-----END (?:[A-Z0-9]+ )*PRIVATE KEY(?: BLOCK)?-----|$)/g;
 var SHAPED = Object.freeze([
   // At a word start, with a key-like tail: 20 or more key characters, letters and digits.
@@ -7543,14 +7543,14 @@ function secretKinds(text5) {
   return [...new Set(secretFindings(text5).map((finding) => finding.kind))];
 }
 
-// node_modules/@we-the-rebel-alliance/plugin-contract/dist/chunks/chunk-3DWTOUEQ.js
+// node_modules/@we-the-rebel-alliance/plugin-contract/dist/chunks/chunk-KFRRSU5C.js
 var __defProp2 = Object.defineProperty;
 var __export = (target, all) => {
   for (var name in all)
     __defProp2(target, name, { get: all[name], enumerable: true });
 };
 
-// node_modules/@we-the-rebel-alliance/plugin-contract/dist/chunks/chunk-7F7XXSOO.js
+// node_modules/@we-the-rebel-alliance/plugin-contract/dist/chunks/chunk-UOJDHX52.js
 var schemas_exports2 = {};
 __export(schemas_exports2, {
   ZodAny: () => ZodAny,
@@ -16175,7 +16175,7 @@ function preprocess(fn, schema) {
   });
 }
 
-// node_modules/@we-the-rebel-alliance/plugin-contract/dist/chunks/chunk-AKWQZZPT.js
+// node_modules/@we-the-rebel-alliance/plugin-contract/dist/chunks/chunk-2ZM6CFJK.js
 var iso_exports = {};
 __export(iso_exports, {
   ZodISODate: () => ZodISODate,
@@ -16931,7 +16931,7 @@ function fromJSONSchema(schema, params) {
   return convertSchema(normalized, ctx);
 }
 
-// node_modules/@we-the-rebel-alliance/plugin-contract/dist/chunks/chunk-XEWLUI6B.js
+// node_modules/@we-the-rebel-alliance/plugin-contract/dist/chunks/chunk-QOB3SVGX.js
 import { createHash } from "node:crypto";
 function canonicalJson(value) {
   return write(value, /* @__PURE__ */ new Set());
@@ -17543,7 +17543,7 @@ function validator(name, schema) {
   };
 }
 
-// node_modules/@we-the-rebel-alliance/plugin-contract/dist/chunks/chunk-MHLCUBN5.js
+// node_modules/@we-the-rebel-alliance/plugin-contract/dist/chunks/chunk-HE247U2X.js
 import { createHash as createHash2 } from "node:crypto";
 import { isIPv4, isIPv6 } from "node:net";
 import { randomUUID } from "node:crypto";
@@ -18967,7 +18967,7 @@ function createEventLog(options) {
 }
 var SUBJECT_SET = new Set(SUBJECT_KINDS);
 
-// node_modules/@we-the-rebel-alliance/plugin-contract/dist/chunks/chunk-4JLD3FVS.js
+// node_modules/@we-the-rebel-alliance/plugin-contract/dist/chunks/chunk-S2LSFEXC.js
 var plain = (value) => typeof value === "object" && value !== null && !Array.isArray(value);
 function paramSchemaOf(spec) {
   if (!plain(spec)) return void 0;
@@ -18988,7 +18988,7 @@ function paramSchemaProblems(spec, what) {
   return [];
 }
 
-// node_modules/@we-the-rebel-alliance/plugin-contract/dist/chunks/chunk-EPOOE753.js
+// node_modules/@we-the-rebel-alliance/plugin-contract/dist/chunks/chunk-PDZJNHYP.js
 var MANIFEST_VERSION = 2;
 var OPENCODE_RANGE = "2.6.7";
 var TESTED_OPENCODE = OPENCODE_RANGE;
@@ -19035,7 +19035,7 @@ var SCOPE_KEY_KINDS = ["set", "scalar", "opaque"];
 var DETAIL_FIELDS = ["external_id", "kind", "occurred_at", "url", "thread", "actors", "labels", "hash"];
 var ACTION_EVENT_FIELDS = [...DETAIL_FIELDS, "source", "account", "reply_to", "audience", "domains"];
 
-// node_modules/@we-the-rebel-alliance/plugin-contract/dist/chunks/chunk-JRBPTQ4V.js
+// node_modules/@we-the-rebel-alliance/plugin-contract/dist/chunks/chunk-YASOASEL.js
 import { createHash as createHash3 } from "node:crypto";
 var MAX_CURSOR_LENGTH = 1024;
 var CURSOR_VERSION = 2;
@@ -19082,7 +19082,7 @@ function decodeBoundCursor(binding, cursor) {
   return { ok: true, state };
 }
 
-// node_modules/@we-the-rebel-alliance/plugin-contract/dist/chunks/chunk-4BULQCSK.js
+// node_modules/@we-the-rebel-alliance/plugin-contract/dist/chunks/chunk-6HHIMZVK.js
 import { createHash as createHash4 } from "node:crypto";
 var URL_SCHEME_PATTERN = /^[a-z][a-z0-9+.-]{0,31}$/;
 var URL_SCHEMES_MAX = 8;
@@ -19708,6 +19708,7 @@ var ERROR_CODES = [
   "TOO_LARGE",
   "INPUT_INVALID",
   "SOURCE_UNKNOWN",
+  "NOT_FOUND",
   "SCHEMA_VIOLATION",
   "PERMISSION_DENIED",
   "PLAN_INVALID",
@@ -20000,7 +20001,7 @@ function eventsListResult(identity, events2, cursor, more, extras = {}) {
   };
 }
 
-// node_modules/@we-the-rebel-alliance/plugin-contract/dist/chunks/chunk-GETY47YE.js
+// node_modules/@we-the-rebel-alliance/plugin-contract/dist/chunks/chunk-5Z7WPNTT.js
 var text2 = (max) => string2().max(max);
 var httpsUrl = string2().max(2048).refine((value) => {
   try {
@@ -20194,7 +20195,7 @@ function inlineOutputSchema(schema) {
   };
 }
 
-// node_modules/@we-the-rebel-alliance/plugin-contract/dist/chunks/chunk-E5KJQ32R.js
+// node_modules/@we-the-rebel-alliance/plugin-contract/dist/chunks/chunk-JWQ44YFG.js
 var CONTROL = /[\u0000-\u001f\u007f-\u009f]/;
 var ACCOUNT_ALIAS = /^[a-z][a-z0-9_]{0,31}$/;
 var KID = /^[A-Za-z0-9._:-]{1,64}$/;
@@ -20246,7 +20247,7 @@ function hashProblem(value, what) {
   return typeof value === "string" && HASH.test(value) ? void 0 : `${what} is not a sha256:<64 lowercase hex digits> hash`;
 }
 
-// node_modules/@we-the-rebel-alliance/plugin-contract/dist/chunks/chunk-R4PCEOTV.js
+// node_modules/@we-the-rebel-alliance/plugin-contract/dist/chunks/chunk-O6WZOBU5.js
 var plain2 = (value) => typeof value === "object" && value !== null && !Array.isArray(value);
 var METHOD_NAME = /^[a-z][a-z0-9_]*$/;
 var MCP_METHOD_NAME = /^mcp:(?:[A-Za-z0-9][A-Za-z0-9_.-]{0,99}|\*)$/;
@@ -20325,6 +20326,7 @@ var accountsAttribution = strictObject({
 var accountsInfo = strictObject({
   via: _enum(ACCOUNT_MECHANISMS),
   profile: strictObject({ $ref: literal(PROFILE_REF, { error: `must be { "$ref": "${PROFILE_REF}" }` }) }).describe("A JSON-Schema $ref to the profile schema in options.").optional(),
+  dynamicProfile: record(string2(), unknown()).describe("Optional closed JSON Schema governing runtime-added account profiles (accounts_add), separate from static options.accounts.").optional(),
   owner: string2().regex(SCHEME, { error: "must be a scheme such as mailto" }),
   attribution: accountsAttribution.optional()
 }).describe("How accounts work. Absent: the plugin signs in to nothing.");
@@ -21182,7 +21184,7 @@ var MANIFEST_SCHEMA = {
   }
 };
 
-// node_modules/@we-the-rebel-alliance/plugin-contract/dist/chunks/chunk-4TEF5YJA.js
+// node_modules/@we-the-rebel-alliance/plugin-contract/dist/chunks/chunk-UDMMPCPN.js
 import { readFileSync as readFileSync2 } from "node:fs";
 import { homedir } from "node:os";
 import { resolve as resolve2 } from "node:path";
@@ -21422,6 +21424,13 @@ async function resolveFromEndpoint(endpoint, audience, account, options, isExpli
         "Check the declared audience and project, then try again."
       );
     }
+    if (response.status === 429) {
+      return fail(
+        "RATE_LIMITED",
+        `the host rate-limited resource token requests for ${audience}`,
+        "Wait briefly, then try again."
+      );
+    }
     if (response.status < 200 || response.status >= 300) {
       const detail2 = safeDetail(plain3(body) ? body["message"] ?? body["error"] : body);
       return fail(
@@ -21473,12 +21482,30 @@ async function resolveFromBridge(bridge, audience, account, options, source2) {
       });
     }
     if (plain3(raw) && raw["ok"] === false) {
-      const code = raw["code"];
+      const status = typeof raw["status"] === "number" ? raw["status"] : void 0;
+      const trimmedCode = typeof raw["code"] === "string" ? raw["code"].trim() : "";
+      const upperCode = trimmedCode.toUpperCase();
+      const lowerCode = trimmedCode.toLowerCase();
       const detail2 = safeDetail(raw["what"] ?? raw["message"] ?? raw["error"]);
-      const next = safeDetail(raw["next"]) || (options.project === void 0 ? "Sign in, or ask the host to grant this session access." : "Ask the host owner or operator to allow this audience and project membership.");
-      if (code === "PERMISSION_DENIED" || code === "INPUT_INVALID" || code === "UNAVAILABLE" || code === "NEEDS_SIGN_IN") {
-        return fail(code, detail2 === "" ? `the host could not issue a resource token for ${audience}` : detail2, next);
+      const rawNext = safeDetail(raw["next"]);
+      const defaultNext = options.project === void 0 ? "Sign in, or ask the host to grant this session access." : "Ask the host owner or operator to allow this audience and project membership.";
+      const isDeniedCode = upperCode === "PERMISSION_DENIED" || lowerCode === "forbidden" || lowerCode === "access_denied" || lowerCode === "scope_not_allowed" || lowerCode === "principal_disabled" || upperCode === "PROJECT_UNBOUND" || upperCode === "PROJECT_FORBIDDEN";
+      if (isDeniedCode || status === 403 || status === 404) {
+        return fail("PERMISSION_DENIED", detail2 === "" ? `the host could not issue a resource token for ${audience}` : detail2, rawNext || defaultNext);
       }
+      if (upperCode === "INPUT_INVALID" || lowerCode === "invalid_request" || upperCode === "PROJECT_INVALID" || upperCode === "PROJECT_UNKNOWN" || status === 400 || status === 422) {
+        return fail("INPUT_INVALID", detail2 === "" ? `the host could not issue a resource token for ${audience}` : detail2, rawNext || defaultNext);
+      }
+      if (upperCode === "NEEDS_SIGN_IN" || status === 401) {
+        return fail("NEEDS_SIGN_IN", detail2 === "" ? `the host could not issue a resource token for ${audience}` : detail2, rawNext || defaultNext);
+      }
+      if (upperCode === "UNAVAILABLE" || lowerCode === "unavailable" || status !== void 0 && status >= 500) {
+        return fail("UNAVAILABLE", detail2 === "" ? `the host could not issue a resource token for ${audience}` : detail2, rawNext || defaultNext);
+      }
+      if (upperCode === "RATE_LIMITED" || lowerCode === "rate_limited" || upperCode === "OVERLOADED" || lowerCode === "overloaded" || status === 429) {
+        return fail("RATE_LIMITED", detail2 === "" ? `the host rate-limited resource token requests for ${audience}` : detail2, rawNext || "Wait briefly, then try again.");
+      }
+      return fail("NEEDS_SIGN_IN", detail2 === "" ? `the host could not issue a resource token for ${audience}` : detail2, rawNext || defaultNext);
     }
     const parsed = parseTokenPayload(raw, audience, source2, Date.now());
     if (parsed !== void 0) return projectScopedResult(parsed, audience, options.project);
@@ -21491,18 +21518,25 @@ async function resolveFromBridge(bridge, audience, account, options, source2) {
     const status = plain3(error2) && typeof error2["status"] === "number" ? error2["status"] : void 0;
     const rawCode = plain3(error2) && typeof error2["code"] === "string" ? error2["code"].trim() : "";
     const upper = rawCode.toUpperCase();
-    if (status === 403 || status === 404 || upper === "PERMISSION_DENIED" || rawCode === "forbidden" || rawCode === "access_denied" || rawCode === "scope_not_allowed" || upper === "PROJECT_UNBOUND" || upper === "PROJECT_FORBIDDEN") {
+    const lower = rawCode.toLowerCase();
+    if (status === 403 || status === 404 || upper === "PERMISSION_DENIED" || lower === "forbidden" || lower === "access_denied" || lower === "scope_not_allowed" || lower === "principal_disabled" || upper === "PROJECT_UNBOUND" || upper === "PROJECT_FORBIDDEN") {
       return fail(
         "PERMISSION_DENIED",
         `the host denied a resource token for ${audience}${options.project === void 0 ? "" : ` in project ${options.project}`}`,
         options.project === void 0 ? "Ask your workspace administrator to allow this resource." : "Ask your workspace administrator to allow this audience and project membership."
       );
     }
-    if (status === 400 || status === 422 || upper === "INPUT_INVALID" || rawCode === "invalid_request" || upper === "PROJECT_INVALID" || upper === "PROJECT_UNKNOWN") {
+    if (status === 400 || status === 422 || upper === "INPUT_INVALID" || lower === "invalid_request" || upper === "PROJECT_INVALID" || upper === "PROJECT_UNKNOWN") {
       return fail("INPUT_INVALID", `the host rejected the resource token request for ${audience}`, "Check the declared audience and project, then try again.");
     }
-    if (status !== void 0 && status >= 500 || upper === "UNAVAILABLE" || rawCode === "unavailable") {
+    if (status === 401 || upper === "NEEDS_SIGN_IN") {
+      return fail("NEEDS_SIGN_IN", `the host could not authenticate the resource token request for ${audience}`, "Sign in, then try again.");
+    }
+    if (status !== void 0 && status >= 500 || upper === "UNAVAILABLE" || lower === "unavailable") {
       return fail("UNAVAILABLE", `the host resource token service is unavailable for ${audience}`, "Check the host resource token service and try again.");
+    }
+    if (status === 429 || upper === "RATE_LIMITED" || lower === "rate_limited" || upper === "OVERLOADED" || lower === "overloaded") {
+      return fail("RATE_LIMITED", `the host rate-limited resource token requests for ${audience}`, "Wait briefly, then try again.");
     }
     return fail(
       "NEEDS_SIGN_IN",
@@ -21751,23 +21785,53 @@ function readConnectorBridge(name) {
     return void 0;
   }
 }
-function classifyConnectorError(error2, kind) {
-  const codeField = plain3(error2) && typeof error2["code"] === "string" ? error2["code"] : void 0;
-  const detail2 = safeDetail(error2);
-  const lower = detail2.toLowerCase();
-  const prefix = codeField === "PERMISSION_DENIED" || codeField === "INPUT_INVALID" || codeField === "UNAVAILABLE" || codeField === "NEEDS_SIGN_IN" ? codeField : detail2.startsWith("PERMISSION_DENIED:") || lower.includes("forbidden") || lower.includes("scope_not_allowed") || lower.includes("principal_disabled") || lower.includes("403") ? "PERMISSION_DENIED" : detail2.startsWith("INPUT_INVALID:") || lower.includes("invalid") || lower.includes("400") ? "INPUT_INVALID" : detail2.startsWith("UNAVAILABLE:") || lower.includes("unavailable") || lower.includes("timeout") || lower.includes("network") || lower.includes("econn") || lower.includes("502") || lower.includes("503") ? "UNAVAILABLE" : "NEEDS_SIGN_IN";
+function classifyConnectorError(error2, kind, structuredDetail = "", structuredNext = "") {
+  const status = plain3(error2) && typeof error2["status"] === "number" ? error2["status"] : void 0;
+  const codeField = plain3(error2) && typeof error2["code"] === "string" ? error2["code"].trim() : void 0;
+  const upperCode = codeField?.toUpperCase();
+  const lowerCode = codeField?.toLowerCase();
+  const rawDetail = structuredDetail !== "" ? structuredDetail : safeDetail(error2);
+  const lower = rawDetail.toLowerCase();
+  const isDeniedCode = upperCode === "PERMISSION_DENIED" || lowerCode === "forbidden" || lowerCode === "access_denied" || lowerCode === "scope_not_allowed" || lowerCode === "principal_disabled";
+  const isInputCode = upperCode === "INPUT_INVALID" || lowerCode === "invalid_request";
+  const isUnavailableCode = upperCode === "UNAVAILABLE" || lowerCode === "unavailable";
+  const isNeedsSignInCode = upperCode === "NEEDS_SIGN_IN";
+  const isRateLimitedCode = upperCode === "RATE_LIMITED" || lowerCode === "rate_limited" || upperCode === "OVERLOADED" || lowerCode === "overloaded";
+  const prefix = (
+    // Consistent precedence with resourceToken and serviceTicket: denial > input > auth > unavailable > rate limit.
+    isDeniedCode || status === 403 || status === 404 ? "PERMISSION_DENIED" : isInputCode || status === 400 || status === 422 ? "INPUT_INVALID" : isNeedsSignInCode || status === 401 ? "NEEDS_SIGN_IN" : isUnavailableCode || status !== void 0 && status >= 500 ? "UNAVAILABLE" : isRateLimitedCode || status === 429 ? "RATE_LIMITED" : status !== void 0 ? "NEEDS_SIGN_IN" : rawDetail.startsWith("PERMISSION_DENIED:") ? "PERMISSION_DENIED" : rawDetail.startsWith("INPUT_INVALID:") ? "INPUT_INVALID" : rawDetail.startsWith("NEEDS_SIGN_IN:") ? "NEEDS_SIGN_IN" : rawDetail.startsWith("UNAVAILABLE:") ? "UNAVAILABLE" : rawDetail.startsWith("RATE_LIMITED:") ? "RATE_LIMITED" : lower.includes("forbidden") || lower.includes("scope_not_allowed") || lower.includes("principal_disabled") || /(?:status|http)\s*[:=]?\s*403\b/.test(lower) ? "PERMISSION_DENIED" : lower.includes("unauthorized") || /(?:status|http)\s*[:=]?\s*401\b/.test(lower) ? "NEEDS_SIGN_IN" : lower.includes("invalid") || /(?:status|http)\s*[:=]?\s*400\b/.test(lower) ? "INPUT_INVALID" : lower.includes("unavailable") || lower.includes("timeout") || lower.includes("network") || lower.includes("econn") || /(?:status|http)\s*[:=]?\s*50[23]\b/.test(lower) ? "UNAVAILABLE" : lower.includes("rate_limited") || lower.includes("rate limit") || lower.includes("too many requests") || lower.includes("overloaded") || /(?:status|http)\s*[:=]?\s*429\b|\b429\s+too\s+many\s+requests\b/.test(lower) ? "RATE_LIMITED" : "NEEDS_SIGN_IN"
+  );
+  const safeWhat = structuredDetail;
   switch (prefix) {
+    case "RATE_LIMITED":
+      return fail(
+        "RATE_LIMITED",
+        safeWhat === "" ? `the host rate-limited connector token requests for ${kind}` : safeWhat,
+        structuredNext || "Wait briefly, then try again."
+      );
     case "PERMISSION_DENIED":
-      return fail("PERMISSION_DENIED", detail2 === "" ? `the host denied a connector token for ${kind}` : detail2, "Ask your workspace administrator to allow this connector.");
+      return fail(
+        "PERMISSION_DENIED",
+        safeWhat === "" ? `the host denied a connector token for ${kind}` : safeWhat,
+        structuredNext || "Ask your workspace administrator to allow this connector."
+      );
     case "INPUT_INVALID":
-      return fail("INPUT_INVALID", detail2 === "" ? `the connector token request for ${kind} was invalid` : detail2, "Check the connector kind and requested scopes.");
+      return fail(
+        "INPUT_INVALID",
+        safeWhat === "" ? `the connector token request for ${kind} was invalid` : safeWhat,
+        structuredNext || "Check the connector kind and requested scopes."
+      );
     case "UNAVAILABLE":
-      return fail("UNAVAILABLE", detail2 === "" ? `the host connector token service is unavailable for ${kind}` : detail2, "Try again; if it keeps failing, check the host connector broker.");
+      return fail(
+        "UNAVAILABLE",
+        safeWhat === "" ? `the host connector token service is unavailable for ${kind}` : safeWhat,
+        structuredNext || "Try again; if it keeps failing, check the host connector broker."
+      );
     case "NEEDS_SIGN_IN":
       return fail(
         "NEEDS_SIGN_IN",
-        detail2 === "" ? `the host could not issue a connector token for ${kind}` : detail2,
-        `Authorize ${kind} in your workspace connector settings, then try again.`
+        safeWhat === "" ? `the host could not issue a connector token for ${kind}` : safeWhat,
+        structuredNext || `Authorize ${kind} in your workspace connector settings, then try again.`
       );
   }
 }
@@ -21833,6 +21897,13 @@ async function resolveConnectorFromEndpoint(endpoint, kind, account, options) {
       const detail2 = safeDetail(plain3(body) ? body["message"] ?? body["error"] : body);
       return fail("INPUT_INVALID", detail2 === "" ? `the host rejected the connector token request for ${kind}` : detail2, "Check the connector kind and requested scopes.");
     }
+    if (response.status === 429) {
+      return fail(
+        "RATE_LIMITED",
+        `the host rate-limited connector token requests for ${kind}`,
+        "Wait briefly, then try again."
+      );
+    }
     if (response.status < 200 || response.status >= 300) {
       const detail2 = safeDetail(plain3(body) ? body["message"] ?? body["error"] : body);
       return fail(
@@ -21882,13 +21953,9 @@ async function resolveConnectorFromBridge(bridge, kind, account, options) {
       raw = await bridge.token(kind, { ...callInput, session: options.sessionID });
     }
     if (plain3(raw) && raw["ok"] === false) {
-      const code = raw["code"];
       const detail2 = safeDetail(raw["what"] ?? raw["message"] ?? raw["error"]);
-      const next = safeDetail(raw["next"]) || `Authorize ${kind} in your workspace connector settings, then try again.`;
-      if (code === "PERMISSION_DENIED" || code === "INPUT_INVALID" || code === "UNAVAILABLE" || code === "NEEDS_SIGN_IN") {
-        return fail(code, detail2 === "" ? `the host could not issue a connector token for ${kind}` : detail2, next);
-      }
-      return classifyConnectorError({ code, message: detail2 }, kind);
+      const rawNext = safeDetail(raw["next"]);
+      return classifyConnectorError({ code: raw["code"], status: raw["status"] }, kind, detail2, rawNext);
     }
     const parsed = parseConnectorPayload(raw, kind, "host", Date.now());
     if (parsed !== void 0) return parsed;
@@ -21998,10 +22065,281 @@ function resolveCredential(profile, env = process.env) {
   return { ok: false, problems: [`options.accounts.${profile.alias}.credential.kind: must be "env" or "pasted"`] };
 }
 
-// node_modules/@we-the-rebel-alliance/plugin-contract/dist/chunks/chunk-NHY7AQWJ.js
+// node_modules/@we-the-rebel-alliance/plugin-contract/dist/chunks/chunk-QXVJCGYA.js
 import { hostname as hostname3, userInfo } from "node:os";
 import { homedir as homedir2 } from "node:os";
 import { join } from "node:path";
+var DYNAMIC_ACCOUNT_PROFILE_FIELDS = [
+  "access",
+  "mode",
+  "method",
+  "auth",
+  "environment",
+  "region",
+  "accountId",
+  "clientId",
+  "attribution",
+  "features",
+  "scopes",
+  "oauth"
+];
+var DYNAMIC_OAUTH_FIELDS = ["clientId"];
+var ALLOWED_PROFILE_FIELD_SET = new Set(DYNAMIC_ACCOUNT_PROFILE_FIELDS);
+var ALLOWED_OAUTH_FIELD_SET = new Set(DYNAMIC_OAUTH_FIELDS);
+var ENUM_REQUIRED_FIELDS = /* @__PURE__ */ new Set(["access", "mode", "method", "auth", "environment", "region"]);
+var IDENTIFIER_FIELDS = /* @__PURE__ */ new Set(["accountId", "clientId"]);
+var ACCESS_RANK = /* @__PURE__ */ new Map([
+  ["read", 1],
+  ["read-only", 1],
+  ["ask-changes", 2],
+  ["write", 3],
+  ["all", 3]
+]);
+var RESERVED_KEYS = /* @__PURE__ */ new Set(["__proto__", "constructor", "prototype"]);
+var CONTROL_CHARS = /[\u0000-\u001f\u007f-\u009f\u2028\u2029]/;
+var URL_SCHEME_RE = /^[a-z][a-z0-9+.-]*:/i;
+var ENV_TEMPLATE_RE = /\{env:|\$\{/i;
+var IDENTIFIER_BAD_RE = /[/\\?#@\s]/;
+var SCOPE_BAD_RE = /[/\\?#@\s]|^[a-z][a-z0-9+.-]*:\/\//i;
+var MAX_IDENTIFIER_LEN = 256;
+var MAX_SCOPE_LEN = 256;
+var MAX_LIST_ITEMS = 64;
+var isPlain = (value) => {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) return false;
+  const proto = Object.getPrototypeOf(value);
+  return proto === Object.prototype || proto === null;
+};
+function staticProfileSchemaOf(manifest2) {
+  const properties = manifest2.options["properties"];
+  if (!isPlain(properties)) return void 0;
+  const accounts = properties["accounts"];
+  if (!isPlain(accounts)) return void 0;
+  return accounts["additionalProperties"];
+}
+function schemaStringDefault(manifest2, key) {
+  const staticSchema = staticProfileSchemaOf(manifest2);
+  if (isPlain(staticSchema) && isPlain(staticSchema["properties"])) {
+    const field = staticSchema["properties"][key];
+    if (isPlain(field) && typeof field["default"] === "string") return field["default"];
+  }
+  const topProps = manifest2.options["properties"];
+  if (isPlain(topProps)) {
+    const topField = topProps[key];
+    if (isPlain(topField) && typeof topField["default"] === "string") return topField["default"];
+  }
+  return void 0;
+}
+function identifierProblem(value, where) {
+  if (typeof value !== "string") return `${where}: must be a string identifier`;
+  if (value.trim().length === 0) return `${where}: must not be empty`;
+  if (value.length > MAX_IDENTIFIER_LEN) return `${where}: must be at most ${MAX_IDENTIFIER_LEN} characters`;
+  if (CONTROL_CHARS.test(value)) return `${where}: must not contain control characters`;
+  if (ENV_TEMPLATE_RE.test(value)) return `${where}: must not reference an environment variable`;
+  if (URL_SCHEME_RE.test(value) || value.includes("://") || IDENTIFIER_BAD_RE.test(value)) {
+    return `${where}: must be a plain identifier, not a URL, host, path or address`;
+  }
+  return void 0;
+}
+function enumValueProblem(value, where) {
+  if (typeof value !== "string") return `${where}: must be a string`;
+  if (value.trim().length === 0) return `${where}: must not be empty`;
+  if (CONTROL_CHARS.test(value)) return `${where}: must not contain control characters`;
+  if (ENV_TEMPLATE_RE.test(value)) return `${where}: must not reference an environment variable`;
+  if (value.includes("://") || value.includes("/") || value.includes("\\")) {
+    return `${where}: must be a fixed option name, not a URL or path`;
+  }
+  return void 0;
+}
+function scopeValueProblem(value, where) {
+  if (typeof value !== "string") return `${where}: must be a string`;
+  if (value.trim().length === 0) return `${where}: must not be empty`;
+  if (value.length > MAX_SCOPE_LEN) return `${where}: must be at most ${MAX_SCOPE_LEN} characters`;
+  if (CONTROL_CHARS.test(value)) return `${where}: must not contain control characters`;
+  if (ENV_TEMPLATE_RE.test(value)) return `${where}: must not reference an environment variable`;
+  if (SCOPE_BAD_RE.test(value)) return `${where}: must be a plain scope name, not a URL or path`;
+  return void 0;
+}
+function baseEnabledFeatures(context) {
+  const raw = context?.baseAccount?.profile?.["features"] ?? context?.options?.["features"];
+  if (Array.isArray(raw) && raw.every((item3) => typeof item3 === "string")) {
+    return new Set(raw);
+  }
+  if (isPlain(raw)) {
+    const enabled = /* @__PURE__ */ new Set();
+    for (const [key, val] of Object.entries(raw)) {
+      if (val === true) enabled.add(key);
+    }
+    return enabled;
+  }
+  return void 0;
+}
+function baseStringArray(context, key) {
+  const fromAccount = context?.baseAccount?.profile?.[key];
+  if (Array.isArray(fromAccount) && fromAccount.every((item3) => typeof item3 === "string")) return fromAccount;
+  const fromOptions = context?.options?.[key];
+  if (Array.isArray(fromOptions) && fromOptions.every((item3) => typeof item3 === "string")) return fromOptions;
+  return void 0;
+}
+function dynamicAccountProfileProblems(manifest2, profile, prefix = "profile", context) {
+  const problems = [];
+  for (const key of Object.keys(profile)) {
+    if (!ALLOWED_PROFILE_FIELD_SET.has(key)) {
+      problems.push(`${prefix}.${key}: is not allowed on a dynamically added account`);
+      continue;
+    }
+    const value = profile[key];
+    if (value === void 0) continue;
+    if (key === "oauth") {
+      if (!isPlain(value)) {
+        problems.push(`${prefix}.oauth: must be a plain object`);
+        continue;
+      }
+      for (const oauthKey of Object.keys(value)) {
+        if (!ALLOWED_OAUTH_FIELD_SET.has(oauthKey)) {
+          problems.push(`${prefix}.oauth.${oauthKey}: is not allowed on a dynamically added account`);
+          continue;
+        }
+        const oauthValue = value[oauthKey];
+        if (oauthValue !== void 0) {
+          const issue2 = identifierProblem(oauthValue, `${prefix}.oauth.${oauthKey}`);
+          if (issue2 !== void 0) problems.push(issue2);
+        }
+      }
+      continue;
+    }
+    if (key === "attribution") {
+      if (typeof value !== "boolean") problems.push(`${prefix}.attribution: must be a boolean`);
+      continue;
+    }
+    if (IDENTIFIER_FIELDS.has(key)) {
+      const issue2 = identifierProblem(value, `${prefix}.${key}`);
+      if (issue2 !== void 0) problems.push(issue2);
+      continue;
+    }
+    if (ENUM_REQUIRED_FIELDS.has(key)) {
+      const issue2 = enumValueProblem(value, `${prefix}.${key}`);
+      if (issue2 !== void 0) problems.push(issue2);
+      continue;
+    }
+    if (key === "features") {
+      const allowedFeatures = baseEnabledFeatures(context);
+      if (Array.isArray(value)) {
+        if (value.length > MAX_LIST_ITEMS) {
+          problems.push(`${prefix}.features: must contain at most ${MAX_LIST_ITEMS} items`);
+          continue;
+        }
+        for (let i = 0; i < value.length; i += 1) {
+          const issue2 = identifierProblem(value[i], `${prefix}.features[${i}]`);
+          if (issue2 !== void 0) problems.push(issue2);
+        }
+        if (allowedFeatures !== void 0) {
+          for (const item3 of value) {
+            if (typeof item3 === "string" && !allowedFeatures.has(item3)) {
+              problems.push(`${prefix}.features: "${item3}" exceeds the features allowed on the first account`);
+            }
+          }
+        }
+      } else if (isPlain(value)) {
+        const entries = Object.entries(value);
+        if (entries.length > MAX_LIST_ITEMS) {
+          problems.push(`${prefix}.features: must contain at most ${MAX_LIST_ITEMS} entries`);
+          continue;
+        }
+        for (const [featureKey, featureVal] of entries) {
+          if (RESERVED_KEYS.has(featureKey)) {
+            problems.push(`${prefix}.features.${featureKey}: is a reserved key`);
+            continue;
+          }
+          const keyIssue = identifierProblem(featureKey, `${prefix}.features.${featureKey}`);
+          if (keyIssue !== void 0) {
+            problems.push(keyIssue);
+            continue;
+          }
+          if (typeof featureVal !== "boolean") {
+            problems.push(`${prefix}.features.${featureKey}: must be a boolean`);
+            continue;
+          }
+          if (featureVal && allowedFeatures !== void 0 && !allowedFeatures.has(featureKey)) {
+            problems.push(`${prefix}.features.${featureKey}: exceeds the features allowed on the first account`);
+          }
+        }
+      } else {
+        problems.push(`${prefix}.features: must be an array of feature names or a map of booleans`);
+      }
+      continue;
+    }
+    if (key === "scopes") {
+      if (!Array.isArray(value)) {
+        problems.push(`${prefix}.scopes: must be an array of scope names`);
+        continue;
+      }
+      if (value.length > MAX_LIST_ITEMS) {
+        problems.push(`${prefix}.scopes: must contain at most ${MAX_LIST_ITEMS} items`);
+        continue;
+      }
+      for (let i = 0; i < value.length; i += 1) {
+        const issue2 = scopeValueProblem(value[i], `${prefix}.scopes[${i}]`);
+        if (issue2 !== void 0) problems.push(issue2);
+      }
+      const baseScopes = baseStringArray(context, "scopes");
+      if (baseScopes !== void 0) {
+        const allowed = new Set(baseScopes);
+        for (const item3 of value) {
+          if (typeof item3 === "string" && !allowed.has(item3)) {
+            problems.push(`${prefix}.scopes: "${item3}" exceeds the scopes allowed on the first account`);
+          }
+        }
+      }
+    }
+  }
+  const requestedAccess = profile["access"];
+  if (typeof requestedAccess === "string") {
+    const fromAccount = context?.baseAccount?.profile?.["access"];
+    const fromOptions = context?.options?.["access"];
+    const baseAccess = typeof fromAccount === "string" ? fromAccount : typeof fromOptions === "string" ? fromOptions : schemaStringDefault(manifest2, "access");
+    if (baseAccess !== void 0) {
+      const requestedRank = ACCESS_RANK.get(requestedAccess);
+      const baseRank = ACCESS_RANK.get(baseAccess);
+      if (requestedRank !== void 0 && baseRank !== void 0) {
+        if (requestedRank > baseRank) {
+          problems.push(`${prefix}.access: "${requestedAccess}" exceeds the rights of the first account ("${baseAccess}")`);
+        }
+      } else if (requestedAccess !== baseAccess) {
+        problems.push(`${prefix}.access: "${requestedAccess}" exceeds the rights of the first account ("${baseAccess}")`);
+      }
+    }
+  }
+  return problems;
+}
+var DYNAMIC_ACCOUNT_PROFILE_JSON_SCHEMA = {
+  type: "object",
+  properties: {
+    access: { type: "string", enum: ["read", "read-only", "ask-changes", "write", "all"] },
+    mode: { type: "string", minLength: 1, maxLength: 64 },
+    method: { type: "string", minLength: 1, maxLength: 64 },
+    auth: { type: "string", minLength: 1, maxLength: 64 },
+    environment: { type: "string", minLength: 1, maxLength: 64 },
+    region: { type: "string", minLength: 1, maxLength: 64 },
+    accountId: { type: "string", minLength: 1, maxLength: MAX_IDENTIFIER_LEN },
+    clientId: { type: "string", minLength: 1, maxLength: MAX_IDENTIFIER_LEN },
+    attribution: { type: "boolean" },
+    features: {
+      oneOf: [
+        { type: "array", maxItems: MAX_LIST_ITEMS, items: { type: "string", minLength: 1, maxLength: MAX_IDENTIFIER_LEN } },
+        { type: "object", additionalProperties: { type: "boolean" } }
+      ]
+    },
+    scopes: { type: "array", maxItems: MAX_LIST_ITEMS, items: { type: "string", minLength: 1, maxLength: MAX_SCOPE_LEN } },
+    oauth: {
+      type: "object",
+      properties: {
+        clientId: { type: "string", minLength: 1, maxLength: MAX_IDENTIFIER_LEN }
+      },
+      additionalProperties: false
+    }
+  },
+  additionalProperties: false
+};
 var plain4 = (value) => typeof value === "object" && value !== null && !Array.isArray(value);
 function localIdentity(identity = {}) {
   const user = identity.user ?? safeUser();
@@ -22050,7 +22388,8 @@ function profileProblems(schema, profile, alias, prefix = `options.accounts.${al
   });
 }
 function validateAccountProfile(manifest2, profile, alias, prefix) {
-  return profileProblems(profileSchema(manifest2), profile, alias, prefix);
+  const schema = manifest2.accounts?.dynamicProfile ?? profileSchema(manifest2);
+  return profileProblems(schema, profile, alias, prefix);
 }
 function accountsOf(manifest2, options = {}) {
   const declared = manifest2.accounts;
@@ -22192,9 +22531,8 @@ var ACCOUNTS_ADD_SCHEMA = {
       description: "Optional account alias: one lowercase letter, then up to 31 lowercase letters or digits (never default)."
     },
     profile: {
-      type: "object",
-      additionalProperties: true,
-      description: "Optional account profile matching the manifest's profile schema."
+      ...DYNAMIC_ACCOUNT_PROFILE_JSON_SCHEMA,
+      description: "Optional account profile matching the contract's closed allow-list and the manifest's profile schema."
     },
     label: {
       type: "string",
@@ -22229,7 +22567,7 @@ var ADD_KEYS = /* @__PURE__ */ new Set(["alias", "profile", "label", "ownerId"])
 var REMOVE_KEYS = /* @__PURE__ */ new Set(["alias"]);
 var LABEL_MAX = 160;
 var OWNER_ID_MAX = 320;
-var CONTROL_CHARS = /[\u0000-\u001f\u007f-\u009f\u2028\u2029]/;
+var CONTROL_CHARS2 = /[\u0000-\u001f\u007f-\u009f\u2028\u2029]/;
 function hasLoneSurrogate(value) {
   for (let i = 0; i < value.length; i += 1) {
     const code = value.charCodeAt(i);
@@ -22283,7 +22621,7 @@ function nonEmptyTextProblem(value, where, max) {
   if (typeof value !== "string") return `${where} must be a string`;
   if (value.trim().length === 0) return `${where} must not be empty`;
   if (value.length > max) return `${where} must be at most ${max} characters`;
-  if (CONTROL_CHARS.test(value) || hasLoneSurrogate(value)) return `${where} must be a single line of valid text with no control characters`;
+  if (CONTROL_CHARS2.test(value) || hasLoneSurrogate(value)) return `${where} must be a single line of valid text with no control characters`;
   return void 0;
 }
 function aliasSetOf(input) {
@@ -22414,6 +22752,15 @@ async function loadDynamicAccounts(storage, manifest2, options = {}) {
         problems.push(`${where}.profile: contains a reserved prototype key`);
         continue;
       }
+      const policyContext = {
+        ...options.baseAccount === void 0 ? {} : { baseAccount: options.baseAccount },
+        ...options.options === void 0 ? {} : { options: options.options }
+      };
+      const policyIssues = dynamicAccountProfileProblems(manifest2, rawProfile, `${where}.profile`, policyContext);
+      if (policyIssues.length > 0) {
+        problems.push(...policyIssues);
+        continue;
+      }
       const profileIssues = validateAccountProfile(manifest2, rawProfile, alias, `${where}.profile`);
       if (profileIssues.length > 0) {
         problems.push(...profileIssues);
@@ -22440,6 +22787,7 @@ function createDynamicAccountsManager(context, request) {
     const plan = accountsOf(request.manifest, request.options ?? {});
     return plan.ok ? plan.value.accounts : [];
   })();
+  let syncedOnce = false;
   let queue = Promise.resolve();
   const enqueue = (task) => {
     const next = queue.then(task, task);
@@ -22511,7 +22859,13 @@ function createDynamicAccountsManager(context, request) {
       }
     }
     const staticAliases = new Set(staticAccounts.map((account) => account.alias));
-    const loaded = await loadDynamicAccounts(context.storage, request.manifest, { key, staticAliases });
+    const baseAccount = staticAccounts[0];
+    const loaded = await loadDynamicAccounts(context.storage, request.manifest, {
+      key,
+      staticAliases,
+      ...baseAccount === void 0 ? {} : { baseAccount },
+      ...request.options === void 0 ? {} : { options: request.options }
+    });
     if (loaded.unreadable === true || loaded.problems.length > 0) {
       return {
         ok: false,
@@ -22586,6 +22940,19 @@ function createDynamicAccountsManager(context, request) {
       if (hasForbiddenKey(rawProfile)) {
         return { ok: false, code: "ACCOUNT_INVALID", what: "profile contains a reserved prototype key", next: "Remove reserved keys and try again." };
       }
+      const policyContext = {
+        ...baseAccount === void 0 ? {} : { baseAccount },
+        ...request.options === void 0 ? {} : { options: request.options }
+      };
+      const policyIssues = dynamicAccountProfileProblems(request.manifest, rawProfile, `accounts.${alias}.profile`, policyContext);
+      if (policyIssues.length > 0) {
+        return {
+          ok: false,
+          code: "ACCOUNT_INVALID",
+          what: policyIssues.join("; "),
+          next: "Keep addresses, hosts, paths, commands and environment variables in host settings; pass only allowed profile fields."
+        };
+      }
       const profileIssues = validateAccountProfile(request.manifest, rawProfile, alias, `accounts.${alias}.profile`);
       if (profileIssues.length > 0) {
         return { ok: false, code: "ACCOUNT_INVALID", what: profileIssues.join("; "), next: "Fix the profile to match the manifest's profile schema." };
@@ -22606,6 +22973,7 @@ function createDynamicAccountsManager(context, request) {
     activeDynamic.add(alias);
     liveProfiles = mergeProfiles(staticAccounts, nextRecords);
     const registration = await registerAccounts(context, registerRequest(nextRecords));
+    syncedOnce = true;
     const problems = [...loaded.problems, ...registration.problems];
     await reloadHost(mechanism, problems);
     const name = accountName(plugin2, alias);
@@ -22675,7 +23043,13 @@ function createDynamicAccountsManager(context, request) {
         next: "Remove it from plugin configuration (options.accounts) instead."
       };
     }
-    const loaded = await loadDynamicAccounts(context.storage, request.manifest, { key, staticAliases });
+    const baseAccount = staticAccounts[0];
+    const loaded = await loadDynamicAccounts(context.storage, request.manifest, {
+      key,
+      staticAliases,
+      ...baseAccount === void 0 ? {} : { baseAccount },
+      ...request.options === void 0 ? {} : { options: request.options }
+    });
     if (loaded.unreadable === true || loaded.problems.length > 0) {
       return {
         ok: false,
@@ -22698,6 +23072,7 @@ function createDynamicAccountsManager(context, request) {
     removed.add(alias);
     liveProfiles = mergeProfiles(staticAccounts, nextRecords);
     const registration = await registerAccounts(context, registerRequest(nextRecords));
+    syncedOnce = true;
     const problems = [...loaded.problems, ...registration.problems];
     await reloadHost(mechanism, problems);
     return {
@@ -22721,7 +23096,13 @@ function createDynamicAccountsManager(context, request) {
     }));
     if (mechanism === "local") return staticEntries;
     const staticAliases = new Set(staticAccounts.map((account) => account.alias));
-    const loaded = await loadDynamicAccounts(context.storage, request.manifest, { key, staticAliases });
+    const baseAccount = staticAccounts[0];
+    const loaded = await loadDynamicAccounts(context.storage, request.manifest, {
+      key,
+      staticAliases,
+      ...baseAccount === void 0 ? {} : { baseAccount },
+      ...request.options === void 0 ? {} : { options: request.options }
+    });
     const dynamicEntries = loaded.records.map((record5) => ({
       source: "dynamic",
       alias: record5.alias,
@@ -22747,25 +23128,35 @@ function createDynamicAccountsManager(context, request) {
       });
     }
     const staticAliases = new Set(staticAccounts.map((account) => account.alias));
-    const loaded = await loadDynamicAccounts(context.storage, request.manifest, { key, staticAliases });
-    if (loaded.unreadable === true || loaded.problems.length > 0) {
+    const baseAccount = staticAccounts[0];
+    const loaded = await loadDynamicAccounts(context.storage, request.manifest, {
+      key,
+      staticAliases,
+      ...baseAccount === void 0 ? {} : { baseAccount },
+      ...request.options === void 0 ? {} : { options: request.options }
+    });
+    if ((loaded.unreadable === true || loaded.problems.length > 0) && (syncedOnce || activeDynamic.size > 0)) {
       return {
         mechanism,
         accounts: liveProfiles.map((account) => ({ alias: account.alias, name: accountName(plan.value.plugin, account.alias) })),
         problems: [...loaded.problems]
       };
     }
-    const currentDynamic = new Set(loaded.records.map((record5) => record5.alias));
-    for (const previous of activeDynamic) {
-      if (!currentDynamic.has(previous) && !staticAliases.has(previous)) removed.add(previous);
+    if (loaded.unreadable !== true) {
+      const currentDynamic = new Set(loaded.records.map((record5) => record5.alias));
+      for (const previous of activeDynamic) {
+        if (!currentDynamic.has(previous) && !staticAliases.has(previous)) removed.add(previous);
+      }
+      activeDynamic.clear();
+      for (const alias of currentDynamic) {
+        activeDynamic.add(alias);
+        removed.delete(alias);
+      }
     }
-    activeDynamic.clear();
-    for (const alias of currentDynamic) {
-      activeDynamic.add(alias);
-      removed.delete(alias);
-    }
-    liveProfiles = mergeProfiles(staticAccounts, loaded.records);
-    const registration = await registerAccounts(context, registerRequest(loaded.records));
+    const effectiveRecords = loaded.unreadable === true ? [] : loaded.records;
+    liveProfiles = mergeProfiles(staticAccounts, effectiveRecords);
+    const registration = await registerAccounts(context, registerRequest(effectiveRecords));
+    syncedOnce = true;
     const problems = [...loaded.problems, ...registration.problems];
     await reloadHost(registration.mechanism, problems);
     return {
@@ -23041,7 +23432,10 @@ function statusAnswer(input) {
   const unguarded = input.unguardedAgents;
   if (!unguarded.ok) problems.push(unguarded.error);
   const needsSignIn = input.accounts.some((account) => account.state === "needs_sign_in");
+  const errorAccount = input.accounts.find((account) => account.state === "error");
+  const hasError = problems.length > 0 || errorAccount !== void 0;
   const hostStatus = hostTestStatus({ app: { version: input.hostVersion } }, input.manifest);
+  const errorNext = problems.length > 0 ? redactReason(problems[0]) : errorAccount === void 0 ? null : errorAccount.reason !== void 0 ? redactReason(errorAccount.reason) : redactReason(`Account "${errorAccount.alias}" reported an error.`);
   return {
     name: input.manifest.plugin.name,
     version: input.version,
@@ -23051,10 +23445,10 @@ function statusAnswer(input) {
       tested: [...input.manifest.plugin.host.tested],
       ...hostStatus.note === void 0 ? {} : { note: hostStatus.note }
     },
-    state: problems.length > 0 ? "error" : needsSignIn ? "needs_sign_in" : "ready",
+    state: hasError ? "error" : needsSignIn ? "needs_sign_in" : "ready",
     accounts: [...input.accounts],
     unguardedAgents: unguarded.ok ? [...unguarded.agents] : [],
-    nextStep: problems.length > 0 ? redactReason(problems[0]) : needsSignIn ? signInNext(input.manifest, input.accounts) : null
+    nextStep: hasError ? errorNext : needsSignIn ? signInNext(input.manifest, input.accounts) : null
   };
 }
 var STATUS_SCHEMA = {
@@ -23372,8 +23766,6 @@ async function createQuietSurface(options) {
     }
   };
 }
-
-// node_modules/@we-the-rebel-alliance/plugin-contract/dist/chunks/chunk-2R2XMDNJ.js
 var ACCOUNT_PATTERN = /^[^\s*?:\u0000-\u001f\u007f]{1,320}$/;
 function accountProblem2(account) {
   if (typeof account !== "string" || !ACCOUNT_PATTERN.test(account)) {
@@ -23516,14 +23908,14 @@ async function applyAccess(context, request) {
   };
 }
 
-// node_modules/@we-the-rebel-alliance/plugin-contract/dist/chunks/chunk-YKYBAH5F.js
+// node_modules/@we-the-rebel-alliance/plugin-contract/dist/chunks/chunk-VX3I2NKA.js
 var SEGMENT = "[A-Za-z0-9_$-]+(?:\\[\\])?";
 var PICK_PATH = new RegExp(`^${SEGMENT}(?:\\.${SEGMENT})*$`);
 
-// node_modules/@we-the-rebel-alliance/plugin-contract/dist/chunks/chunk-TFKYFD57.js
+// node_modules/@we-the-rebel-alliance/plugin-contract/dist/chunks/chunk-F2SBTNYG.js
 var DAY_MINUTES = 24 * 60;
 
-// node_modules/@we-the-rebel-alliance/plugin-contract/dist/chunks/chunk-5YUVJVRV.js
+// node_modules/@we-the-rebel-alliance/plugin-contract/dist/chunks/chunk-NXIQWORR.js
 var plain5 = (value) => typeof value === "object" && value !== null && !Array.isArray(value);
 function shortfallOf(value) {
   if (!plain5(value)) return void 0;
@@ -23544,7 +23936,7 @@ function failure2(code, what, next, retryAfterSec) {
   };
 }
 
-// node_modules/@we-the-rebel-alliance/plugin-contract/dist/chunks/chunk-723JZLQG.js
+// node_modules/@we-the-rebel-alliance/plugin-contract/dist/chunks/chunk-HUXVJQED.js
 var plain6 = (value) => typeof value === "object" && value !== null && !Array.isArray(value);
 function reject(code, what, next) {
   return { ok: false, code, what, next };
@@ -23706,7 +24098,7 @@ function parseHostCostCeiling(value) {
   return { ok: true, micros: value };
 }
 
-// node_modules/@we-the-rebel-alliance/plugin-contract/dist/chunks/chunk-FEEFWFVZ.js
+// node_modules/@we-the-rebel-alliance/plugin-contract/dist/chunks/chunk-QLZBQIOU.js
 import { createHash as createHash5 } from "node:crypto";
 var GRANT_TYP = "plugin-contract-act+jwt";
 var GRANT_ALG = "Ed25519";
@@ -23847,7 +24239,7 @@ function canonicalScope2(scope2) {
   return out;
 }
 
-// node_modules/@we-the-rebel-alliance/plugin-contract/dist/chunks/chunk-ARUU5UGD.js
+// node_modules/@we-the-rebel-alliance/plugin-contract/dist/chunks/chunk-LTFPDQB2.js
 import { createPrivateKey, createPublicKey, sign } from "node:crypto";
 import { TextDecoder as TextDecoder2 } from "node:util";
 import { verify as verifySignature } from "node:crypto";
@@ -24278,7 +24670,7 @@ async function verify(request, requireStore) {
   return { ok: true, kid, claims: verified };
 }
 
-// node_modules/@we-the-rebel-alliance/plugin-contract/dist/chunks/chunk-WUX6HZKS.js
+// node_modules/@we-the-rebel-alliance/plugin-contract/dist/chunks/chunk-S6OLMKIR.js
 import { createHash as createHash6, randomBytes as randomBytes3, randomUUID as randomUUID3 } from "node:crypto";
 import { chmodSync, existsSync as existsSync2, mkdirSync as mkdirSync2, readFileSync as readFileSync3 } from "node:fs";
 import { dirname as dirname2 } from "node:path";
@@ -24552,8 +24944,7 @@ function confirmationRule(manifest2, method) {
   const item3 = manifest2.methods[method];
   if (item3 === void 0) return "required";
   if (item3.effect === "ask" || item3.effect === "deny") return "required";
-  const source2 = manifest2.sources.find((entry) => entry.method === method);
-  if (source2 !== void 0 && (source2.cost.class === "metered" || source2.cost.class === "billed")) return "required";
+  if (manifest2.sources.some((entry) => entry.method === method && (entry.cost.class === "metered" || entry.cost.class === "billed"))) return "required";
   if (item3.class !== "read") return "required";
   if (item3.commits !== void 0) return "required";
   if (manifest2.actions.some((entry) => entry.commit === method)) return "required";
@@ -26224,7 +26615,7 @@ async function authorizeHostExecution(provider, request) {
   return validateHostExecutionGrant(grant);
 }
 
-// node_modules/@we-the-rebel-alliance/plugin-contract/dist/chunks/chunk-FG2DLH46.js
+// node_modules/@we-the-rebel-alliance/plugin-contract/dist/chunks/chunk-ZETLDRVU.js
 var BUS_EVENTS = ["changed", "status", "account"];
 var BUS_STATES = ["ready", "needs_sign_in", "error"];
 var REASON_MAX2 = 160;
@@ -27058,13 +27449,17 @@ function currentMethodAllowance() {
 function methodAllowanceCovers(scope2, call) {
   if (scope2 === void 0 || !scope2.active) return false;
   if (call.plugin !== scope2.plugin) return false;
-  if (call.vendorActionSpending === true) return false;
   if (typeof call.sessionID !== "string" || call.sessionID !== scope2.sessionID) return false;
   if (typeof call.agent !== "string" || call.agent !== scope2.agent) return false;
-  if (call.vendorSpending === true) {
+  if (call.vendorActionSpending === true) {
+    if (call.vendorSourceSpending !== true || scope2.methodClass !== "read" && !scope2.asked || call.vendorClass !== "read" || call.vendorClassifierForced === true || typeof call.vendorToolName !== "string" || scope2.declaredOperations.size === 0 || !scope2.declaredOperations.has(normalizeToolName(stripMcp(call.vendorToolName)))) {
+      return false;
+    }
+  }
+  if (call.vendorSpending === true || call.vendorActionSpending === true) {
     if (call.vendorClass !== "read" || call.vendorClassifierForced === true) return false;
     if (scope2.asked) {
-      if (scope2.hasAccounts === true) {
+      if (scope2.hasAccounts !== false) {
         if (scope2.account === void 0 || call.account !== scope2.account) return false;
       } else if (scope2.account !== void 0 && call.account !== scope2.account) {
         return false;
@@ -27704,28 +28099,44 @@ function boundedPostDispatchText(value, secret) {
   if (secret !== void 0 && secret !== "") what = what.split(secret).join("redacted");
   return what.replace(/[\u0000-\u001f\u007f]+/g, " ").trim().slice(0, 160);
 }
+var RETRY_WORDING = /\b(?:try|send|run|call|submit)\s+again\b|\bre-?(?:try|submit|attempt)\b|\brepeat\b/i;
+function isAlreadyDispatchedText(what, dispatched) {
+  if (what.startsWith(dispatched)) return true;
+  if (/\b(?:not|never)\s+dispatched\b/i.test(what)) return false;
+  return /\bwas dispatched\b/i.test(what);
+}
+function formatPostDispatchWhat(dispatched, what, fallback = dispatched) {
+  const safeDispatched = dispatched.slice(0, 160);
+  const safeFallback = fallback.slice(0, 160);
+  if (what === "" || RETRY_WORDING.test(what)) return safeFallback;
+  if (isAlreadyDispatchedText(what, dispatched)) return what.slice(0, 160);
+  return safeDispatched.length >= 160 ? safeDispatched : `${safeDispatched}: ${what}`.slice(0, 160);
+}
 function postDispatchFailure(entry, error2, secret, completed) {
+  const dispatched = `${entry.name} was dispatched, but its outcome could not be confirmed`;
+  const safeDispatched = dispatched.slice(0, 160);
   if (completed !== void 0) {
     if (completed.code === "TOO_LARGE") {
       const what = boundedPostDispatchText(completed.what, secret);
-      const safeWhat = what === "" || /try again|retry/i.test(what) ? `${entry.name} answered over the execution result bound` : what;
-      return refusal("TOO_LARGE", safeWhat, RECONCILIATION_NEXT);
+      return refusal("TOO_LARGE", formatPostDispatchWhat(dispatched, what, `${dispatched} (result exceeded bound)`), RECONCILIATION_NEXT);
     }
     if (completed.code !== "UNAVAILABLE") {
       const what = boundedPostDispatchText(completed.what, secret);
-      const safeWhat = what === "" || /try again|retry/i.test(what) ? `${entry.name} was dispatched, but its outcome could not be confirmed` : what;
-      return refusal(completed.code, safeWhat, RECONCILIATION_NEXT);
+      return refusal(completed.code, formatPostDispatchWhat(dispatched, what), RECONCILIATION_NEXT);
     }
   }
   if (completed === void 0 && error2 instanceof RegisterError && validationRefusals.has(error2)) {
     const what = boundedPostDispatchText(error2.refusal.what, secret);
-    return refusal(error2.refusal.code, what === "" ? `${entry.name} answered a value its output schema does not describe` : what, RECONCILIATION_NEXT);
+    return refusal(error2.refusal.code, formatPostDispatchWhat(dispatched, what, `${dispatched} (invalid output)`), RECONCILIATION_NEXT);
   }
   if (completed === void 0 && error2 !== void 0) {
     const own2 = refusalOf(error2);
     if (own2 !== void 0 && (own2.code !== "UNAVAILABLE" || isNothingWritten(own2))) {
-      const safeWhat = redactReason(secret !== void 0 && secret !== "" ? own2.what.split(secret).join("redacted") : own2.what);
-      const safeNext = redactReason(secret !== void 0 && secret !== "" ? own2.next.split(secret).join("redacted") : own2.next);
+      const scrubbedWhat = redactReason(secret !== void 0 && secret !== "" ? own2.what.split(secret).join("redacted") : own2.what);
+      const scrubbedNext = redactReason(secret !== void 0 && secret !== "" ? own2.next.split(secret).join("redacted") : own2.next);
+      const hasRetry = !isNothingWritten(own2) && (RETRY_WORDING.test(scrubbedWhat) || RETRY_WORDING.test(scrubbedNext));
+      const safeWhat = hasRetry ? formatPostDispatchWhat(dispatched, scrubbedWhat) : scrubbedWhat.slice(0, 160);
+      const safeNext = hasRetry ? RECONCILIATION_NEXT : scrubbedNext;
       return refusal(
         own2.code,
         safeWhat,
@@ -27736,14 +28147,10 @@ function postDispatchFailure(entry, error2, secret, completed) {
     const rawReason = own2 !== void 0 ? own2.what : reasonOf2(error2);
     const scrubbed = secret !== void 0 && secret !== "" ? rawReason.split(secret).join("redacted") : rawReason;
     const safeReason = redactReason(scrubbed);
-    const suffix = safeReason === "" || safeReason === "No reason was given." ? "" : `: ${safeReason}`;
-    return refusal("UNAVAILABLE", `${entry.name} was dispatched, but its outcome could not be confirmed${suffix}`, RECONCILIATION_NEXT);
+    const suffix = safeReason === "" || safeReason === "No reason was given." || RETRY_WORDING.test(safeReason) ? "" : `: ${safeReason}`;
+    return refusal("UNAVAILABLE", suffix === "" || safeDispatched.length >= 160 ? safeDispatched : `${safeDispatched}${suffix}`.slice(0, 160), RECONCILIATION_NEXT);
   }
-  return refusal(
-    "UNAVAILABLE",
-    `${entry.name} was dispatched, but its outcome could not be confirmed`,
-    RECONCILIATION_NEXT
-  );
+  return refusal("UNAVAILABLE", safeDispatched, RECONCILIATION_NEXT);
 }
 function attributionSatisfied(principal) {
   if (principal === void 0) return false;
@@ -27960,7 +28367,7 @@ async function execute(environment, entry, prepared, call, bus, hostPrincipal, a
         sessionID: call.sessionID,
         agent: call.agent,
         messageID: call.messageID,
-        account: entry.item.accounts === "none" && environment.manifest.accounts !== void 0 ? void 0 : prepared.account,
+        account: entry.item.accounts === "none" && entry.item.commits === void 0 && environment.manifest.accounts !== void 0 ? void 0 : prepared.account,
         methodOperations: entry.item.operations
       },
       () => entry.handler.run(prepared.input, handlerCall)
@@ -28632,11 +29039,13 @@ function isPlainObject4(value) {
 }
 var RULE_WILDCARD = /[*?]/;
 var NUMERIC_STRING = /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$/;
+var SPECIAL_NUMERIC_STRING = /^(?:[+-]?(?:infinity|nan)|[+-]?0[xbo][0-9a-f]+)$/i;
 function matchSourceForCall(manifest2, methodName2, input) {
   const candidates = manifest2.sources.filter((candidate) => candidate.method === methodName2 && (candidate.kind === "events" || candidate.kind === "snapshot"));
   const matched = candidates.filter((candidate) => {
     if (candidate.input === void 0) return true;
     for (const [key, expected] of Object.entries(candidate.input)) {
+      if (expected === void 0) return false;
       if (!Object.hasOwn(input, key) || input[key] === void 0) return false;
       try {
         if (canonicalJson(input[key]) !== canonicalJson(expected)) return false;
@@ -28646,7 +29055,16 @@ function matchSourceForCall(manifest2, methodName2, input) {
     }
     return true;
   });
-  return matched.length === 1 ? matched[0] : void 0;
+  if (matched.length <= 1) return matched[0];
+  const keySetOf = (source2) => source2.input === void 0 ? [] : Object.keys(source2.input);
+  const isStrictSuperset = (more, less) => {
+    const moreKeys = new Set(keySetOf(more));
+    const lessKeys = keySetOf(less);
+    if (moreKeys.size <= lessKeys.length) return false;
+    return lessKeys.every((key) => moreKeys.has(key));
+  };
+  const winners = matched.filter((candidate) => matched.every((other) => other === candidate || isStrictSuperset(candidate, other)));
+  return winners.length === 1 ? winners[0] : void 0;
 }
 function isFencedSourceSession(environment, source2, account, sessionRules2) {
   if (sessionRules2.length < 2) return false;
@@ -28697,6 +29115,7 @@ function isConfiguredLimitValue(value) {
   if (typeof value === "string") {
     const trimmed = value.trim();
     if (trimmed.length === 0) return false;
+    if (SPECIAL_NUMERIC_STRING.test(trimmed)) return false;
     if (NUMERIC_STRING.test(trimmed)) {
       const parsed = Number(trimmed);
       return Number.isFinite(parsed) && parsed > 0;
@@ -28860,6 +29279,7 @@ async function invoke(context, environment, level, entry, wiring, raw, rpc, fres
     let granted = false;
     let grantClaims;
     let readAllowedBy = "rule";
+    let policyEffect;
     if (needsConfirmation) {
       if (mutating && level === "read-only") {
         throw new RegisterError(declined(`${environment.name}.${entry.name} is ${kind} and the plugin's access is read-only`));
@@ -28885,6 +29305,7 @@ async function invoke(context, environment, level, entry, wiring, raw, rpc, fres
         trace.account = prepared.account;
         if (prepared.intent !== void 0) trace.intent = prepared.intent;
         const effect = callEffect(environment.name, entry, prepared.account, resolved.rules);
+        policyEffect = effect;
         if (effect === "deny") throw new RegisterError(declined(`${environment.name}.${entry.name} is denied for this session's agent`));
         fresh = mutating || sensitiveRead || effect === "ask" || effectAsk;
       }
@@ -28893,6 +29314,7 @@ async function invoke(context, environment, level, entry, wiring, raw, rpc, fres
       trace.account = prepared.account;
       if (prepared.intent !== void 0) trace.intent = prepared.intent;
       const effect = callEffect(environment.name, entry, prepared.account, resolved.rules);
+      policyEffect = effect;
       readAllowedBy = effect === "ask" || effectAsk ? "ask" : "rule";
       fresh = effectAsk;
     }
@@ -28903,7 +29325,7 @@ async function invoke(context, environment, level, entry, wiring, raw, rpc, fres
       if (matchedSource !== void 0 && isFencedSourceSession(environment, matchedSource, prepared.account, resolved.sessionRules)) {
         if (matchedSource.cost.class === "free") {
           fresh = false;
-          readAllowedBy = "rule";
+          readAllowedBy = policyEffect === "ask" ? "ask" : "rule";
         } else if (matchedSource.dailyLimit === void 0) {
           throw new RegisterError(
             refusal(
@@ -28934,11 +29356,11 @@ async function invoke(context, environment, level, entry, wiring, raw, rpc, fres
           }
           fresh = false;
           fencedSourceOperations = (matchedSource.operations ?? []).map(String);
-          readAllowedBy = "rule";
+          readAllowedBy = policyEffect === "ask" ? "ask" : "rule";
         } else {
           fresh = false;
           fencedSourceOperations = (matchedSource.operations ?? []).map(String);
-          readAllowedBy = "rule";
+          readAllowedBy = policyEffect === "ask" ? "ask" : "rule";
         }
       }
     }
@@ -29395,7 +29817,12 @@ function buildModel(manifest2, accounts, options) {
     const autoActionBacked = row2.item.class !== "read" && plans.length > 0;
     const actionBacked = routed !== void 0 || autoActionBacked;
     const actionSpending = matchesOps(actionSpendOps, row2.item, toolName);
-    const sourceSpending = matchesOps(sourceSpendOps, row2.item, toolName);
+    const hasActionOnlySpendOp = (row2.item.operations ?? []).some((operation) => {
+      const op = normalizeToolName(stripMcp2(String(operation)));
+      return actionSpendOps.has(op) && !sourceSpendOps.has(op);
+    });
+    const directSourceSpending = sourceSpendOps.has(normalized2) && !hasActionOnlySpendOp;
+    const anySourceSpending = matchesOps(sourceSpendOps, row2.item, toolName);
     return {
       row: row2,
       toolName,
@@ -29403,7 +29830,8 @@ function buildModel(manifest2, accounts, options) {
       explicitRoute: routed,
       actionBacked,
       plans,
-      spending: actionSpending || sourceSpending,
+      spending: actionSpending || anySourceSpending,
+      sourceSpending: directSourceSpending,
       actionSpending
     };
   };
@@ -29439,6 +29867,7 @@ function buildModel(manifest2, accounts, options) {
         actionBacked: false,
         plans: [],
         spending: false,
+        sourceSpending: false,
         actionSpending: false
       };
       cache2.set(action2, result);
@@ -29609,6 +30038,7 @@ async function installMcpGuard(context, manifest2, accounts, options) {
       vendorForced: decision.forced,
       vendorExplicitAskOnly: decision.explicitAskOnly,
       vendorSpending: matched.spending,
+      vendorSourceSpending: matched.sourceSpending,
       vendorActionSpending: matched.actionSpending,
       vendorClassifierForced: decision.classifierForced
     })) {
@@ -29990,6 +30420,226 @@ async function registerWithCapability(context, manifest2, handlers, wiring, host
       });
     });
   });
+}
+
+// src/provider/broker.ts
+var ADMIN_NOT_CONFIGURED_REASON = "Your administrator has not set up GitHub yet.";
+var REFRESH_MARGIN_MS = 3e4;
+var MAX_CACHE_ENTRIES = 256;
+var ADMIN_UNCONFIGURED_PATTERN = /not[_\s-]*configured|unconfigured|missing[_\s-]+connector|connector[_\s-]+not[_\s-]+found|no[_\s-]+oauth[_\s-]+client|has[_\s-]+not[_\s-]+set[_\s-]+up/i;
+var BROKER_HTTP_404_PATTERN = /(?:answered|status)\s+404\b/i;
+var isRecord4 = (value) => typeof value === "object" && value !== null && !Array.isArray(value);
+function normalizeExpiryMs(expiresAt, expiresIn, nowMs) {
+  if (expiresAt !== void 0 && Number.isFinite(expiresAt)) {
+    return expiresAt > 1e12 ? expiresAt : expiresAt * 1e3;
+  }
+  if (expiresIn !== void 0 && Number.isFinite(expiresIn)) {
+    return nowMs + Math.max(0, Math.floor(expiresIn)) * 1e3;
+  }
+  return void 0;
+}
+function hasBridgeSymbol() {
+  try {
+    const store = globalThis;
+    const direct = store[Symbol.for(DEFAULT_CONNECTOR_TOKEN_SYMBOL)];
+    if (typeof direct === "function") return true;
+    if (isRecord4(direct) && (typeof direct["connectorToken"] === "function" || typeof direct["token"] === "function")) {
+      return true;
+    }
+    const shared = store[Symbol.for(DEFAULT_RESOURCE_TOKEN_SYMBOL)];
+    return isRecord4(shared) && typeof shared["connectorToken"] === "function";
+  } catch {
+    return false;
+  }
+}
+function hasHostBroker(endpoint, env = process.env) {
+  const url2 = endpoint?.trim() || env[CONNECTOR_TOKEN_URL_ENV]?.trim();
+  return url2 !== void 0 && url2 !== "" || hasBridgeSymbol();
+}
+function isAdminUnconfiguredDetail(code, what) {
+  if (code === "NOT_CONFIGURED") return true;
+  if (code === "NEEDS_SIGN_IN") return ADMIN_UNCONFIGURED_PATTERN.test(what);
+  if (code === "UNAVAILABLE") return BROKER_HTTP_404_PATTERN.test(what);
+  return false;
+}
+async function resolveBrokerToken(alias, method, options = {}, signal) {
+  const now = options.now ?? Date.now;
+  const env = options.env ?? process.env;
+  const kind = options.kind ?? "github";
+  const scope2 = options.scopes !== void 0 && options.scopes.length > 0 ? options.scopes.join(" ") : void 0;
+  if (!hasHostBroker(options.endpoint, env)) {
+    throw new SourceError({
+      code: "NEEDS_SIGN_IN",
+      what: ADMIN_NOT_CONFIGURED_REASON,
+      next: ADMIN_NOT_CONFIGURED_REASON
+    });
+  }
+  const result = await connectorToken(kind, {
+    account: alias,
+    ...options.sessionID === void 0 || options.sessionID === "" ? {} : { sessionID: options.sessionID },
+    ...scope2 === void 0 ? {} : { scope: scope2 },
+    ...options.scopes === void 0 ? {} : { scopes: options.scopes },
+    ...options.endpoint === void 0 ? {} : { endpoint: options.endpoint },
+    env,
+    ...options.fetch === void 0 ? {} : { fetch: options.fetch },
+    ...options.forceRefresh === true ? { forceRefresh: true } : {},
+    ...signal === void 0 ? {} : { signal }
+  });
+  if (!result.ok) {
+    if (isAdminUnconfiguredDetail(result.code, result.what)) {
+      throw new SourceError({
+        code: "NEEDS_SIGN_IN",
+        what: ADMIN_NOT_CONFIGURED_REASON,
+        next: ADMIN_NOT_CONFIGURED_REASON
+      });
+    }
+    if (result.code === "NEEDS_SIGN_IN") {
+      const what = result.what.trim() !== "" ? result.what : `${method} has no usable GitHub sign-in for the account "${alias}"`;
+      const next = result.next.trim() !== "" ? result.next : `Authorise GitHub for the account "${alias}" in your workspace connector settings, then try again.`;
+      throw new SourceError({ code: result.code, what, next });
+    }
+    throw new SourceError({ code: result.code, what: result.what, next: result.next });
+  }
+  const expiresAtMs = normalizeExpiryMs(result.value.expiresAt, result.value.expiresIn, now());
+  return expiresAtMs === void 0 ? { token: result.value.accessToken } : { token: result.value.accessToken, expiresAtMs };
+}
+function brokerCacheKey(alias, sessionID) {
+  return `${alias}\0${sessionID ?? ""}`;
+}
+function isFresh(entry, nowMs) {
+  return entry.expiresAtMs === void 0 || nowMs + REFRESH_MARGIN_MS < entry.expiresAtMs;
+}
+function capMap(map2, max) {
+  while (map2.size > max) {
+    const oldest = map2.keys().next();
+    if (oldest.done) break;
+    map2.delete(oldest.value);
+  }
+}
+function capSet(set2, max) {
+  while (set2.size > max) {
+    const oldest = set2.values().next();
+    if (oldest.done) break;
+    set2.delete(oldest.value);
+  }
+}
+function createBrokerTokenCache(options = {}) {
+  const cache2 = /* @__PURE__ */ new Map();
+  const invalidated = /* @__PURE__ */ new Set();
+  const generations = /* @__PURE__ */ new Map();
+  const aliasEpochs = /* @__PURE__ */ new Map();
+  const keySeenAliasEpoch = /* @__PURE__ */ new Map();
+  const now = options.now ?? Date.now;
+  const generationOf = (key) => generations.get(key) ?? 0;
+  const aliasEpochOf = (alias) => aliasEpochs.get(alias) ?? 0;
+  const prune = (nowMs) => {
+    for (const [key, entry] of [...cache2.entries()]) {
+      if (!isFresh(entry, nowMs)) cache2.delete(key);
+    }
+    capMap(cache2, MAX_CACHE_ENTRIES);
+    capSet(invalidated, MAX_CACHE_ENTRIES);
+    capMap(generations, MAX_CACHE_ENTRIES);
+    capMap(aliasEpochs, MAX_CACHE_ENTRIES);
+    capMap(keySeenAliasEpoch, MAX_CACHE_ENTRIES);
+  };
+  return {
+    current(alias, sessionID) {
+      const nowMs = now();
+      prune(nowMs);
+      const key = brokerCacheKey(alias, sessionID);
+      if (invalidated.has(key) || (keySeenAliasEpoch.get(key) ?? 0) < aliasEpochOf(alias)) {
+        cache2.delete(key);
+        return void 0;
+      }
+      const cached2 = cache2.get(key);
+      if (cached2 === void 0) return void 0;
+      if (!isFresh(cached2, nowMs)) {
+        cache2.delete(key);
+        return void 0;
+      }
+      return cached2.token;
+    },
+    async resolve(alias, method, signal, callOptions) {
+      const nowMs = now();
+      prune(nowMs);
+      const sessionID = callOptions?.sessionID !== void 0 && callOptions.sessionID !== "" ? callOptions.sessionID : void 0;
+      const key = brokerCacheKey(alias, sessionID);
+      const startGeneration = generationOf(key);
+      const targetEpoch = aliasEpochOf(alias);
+      const needsRefresh = invalidated.has(key) || (keySeenAliasEpoch.get(key) ?? 0) < targetEpoch;
+      const forceRefresh = callOptions?.forceRefresh === true || needsRefresh;
+      if (forceRefresh) {
+        cache2.delete(key);
+      } else {
+        const cached2 = cache2.get(key);
+        if (cached2 !== void 0) {
+          if (isFresh(cached2, nowMs)) return cached2.token;
+          cache2.delete(key);
+        }
+      }
+      const endpoint = options.endpointFor?.(alias);
+      const kind = options.kindFor?.(alias);
+      const scopes2 = options.scopesFor?.(alias);
+      const fresh = await resolveBrokerToken(
+        alias,
+        method,
+        {
+          ...kind === void 0 ? {} : { kind },
+          ...sessionID === void 0 ? {} : { sessionID },
+          ...endpoint === void 0 ? {} : { endpoint },
+          ...options.env === void 0 ? {} : { env: options.env },
+          ...options.fetch === void 0 ? {} : { fetch: options.fetch },
+          ...forceRefresh ? { forceRefresh: true } : {},
+          now,
+          ...scopes2 === void 0 ? {} : { scopes: scopes2 }
+        },
+        signal
+      );
+      if (generationOf(key) !== startGeneration || aliasEpochOf(alias) !== targetEpoch) {
+        throw new SourceError({
+          code: "NEEDS_SIGN_IN",
+          what: `the ${alias} account's sign-in changed while refreshing`,
+          next: `Authorise GitHub for the account "${alias}" in your workspace connector settings, then try again.`
+        });
+      }
+      invalidated.delete(key);
+      keySeenAliasEpoch.delete(key);
+      keySeenAliasEpoch.set(key, targetEpoch);
+      const resolvedNow = now();
+      if (isFresh(fresh, resolvedNow)) {
+        cache2.delete(key);
+        cache2.set(key, fresh);
+      } else {
+        cache2.delete(key);
+      }
+      prune(resolvedNow);
+      return fresh.token;
+    },
+    invalidate(alias, sessionID) {
+      if (sessionID !== void 0 && sessionID !== "") {
+        const key = brokerCacheKey(alias, sessionID);
+        cache2.delete(key);
+        const nextGen = generationOf(key) + 1;
+        generations.delete(key);
+        generations.set(key, nextGen);
+        invalidated.delete(key);
+        invalidated.add(key);
+        prune(now());
+        return;
+      }
+      const prefix = `${alias}\0`;
+      const nextEpoch = aliasEpochOf(alias) + 1;
+      aliasEpochs.delete(alias);
+      aliasEpochs.set(alias, nextEpoch);
+      for (const existing of [...cache2.keys()]) {
+        if (existing.startsWith(prefix)) cache2.delete(existing);
+      }
+      for (const existing of [...invalidated]) {
+        if (existing.startsWith(prefix)) invalidated.delete(existing);
+      }
+      prune(now());
+    }
+  };
 }
 
 // src/provider/endpoints.ts
@@ -31411,6 +32061,7 @@ function assertRepositoryAllowed(allowed, slug, what) {
 
 // src/accounts.ts
 var ACCESS = ["all", "ask-changes", "read-only"];
+var AUTH_MODES = ["oauth", "broker"];
 var TOOLSETS = [
   "context",
   "actions",
@@ -31463,13 +32114,47 @@ var optionsError = (detail2) => {
   throw new Error(`OPTIONS_INVALID: ${detail2}. Next step: fix the plugin's options in opencode.json.`);
 };
 var plain9 = (value) => typeof value === "object" && value !== null && !Array.isArray(value);
+function isLoopbackHost(hostname4) {
+  return hostname4 === "localhost" || hostname4 === "127.0.0.1" || hostname4 === "[::1]" || hostname4 === "::1";
+}
+function brokerUrlProblem(value) {
+  let url2;
+  try {
+    url2 = new URL(value.trim());
+  } catch {
+    return "must be a valid https: URL (or loopback http: URL)";
+  }
+  if (url2.protocol !== "http:" && url2.protocol !== "https:") return "must use https: (or loopback http:)";
+  if (url2.protocol === "http:" && !isLoopbackHost(url2.hostname)) return "must use https: for non-loopback hosts";
+  if (url2.username !== "" || url2.password !== "") return "must not carry embedded credentials";
+  if (url2.hash !== "") return "must not carry a fragment";
+  return void 0;
+}
+function checkEnterpriseHost(host2, where) {
+  if (host2 === void 0) return void 0;
+  if (typeof host2 !== "string" || !HOST2.test(host2)) optionsError(`${where} must be a host name such as github.example.com`);
+  if (/^(.*\.)?github\.com(:[0-9]+)?$/i.test(host2)) optionsError(`${where} is github.com by default; leave it out`);
+  if (/\.ghe\.com(:[0-9]+)?$/i.test(host2)) optionsError(`${where}: GHE.com data residency is not supported yet`);
+  return host2;
+}
+var DYNAMIC_PROFILE_FIELDS = /* @__PURE__ */ new Set(["access"]);
 function loadOptions(raw) {
   if (raw === void 0 || raw === null) raw = {};
   if (!plain9(raw)) return optionsError("the plugin's options must be an object");
-  const known = /* @__PURE__ */ new Set(["access", "accounts", "allowUntestedHost", "toolsets", "repositories", "lockdown", "clientId", "appSlug", "scopes", "oauth"]);
+  const known = /* @__PURE__ */ new Set(["access", "mode", "host", "connectorTokenEndpoint", "accounts", "allowUntestedHost", "toolsets", "repositories", "lockdown", "clientId", "appSlug", "scopes", "oauth"]);
   for (const key of Object.keys(raw)) if (!known.has(key)) optionsError(`"${key}" is not an option of this plugin`);
   const access = raw["access"] ?? "all";
   if (typeof access !== "string" || !ACCESS.includes(access)) optionsError(`access must be one of ${ACCESS.join(", ")}`);
+  const mode = raw["mode"] ?? "oauth";
+  if (typeof mode !== "string" || !AUTH_MODES.includes(mode)) optionsError(`mode must be one of ${AUTH_MODES.join(", ")}`);
+  const host2 = checkEnterpriseHost(raw["host"], "host");
+  let connectorTokenEndpoint;
+  const rawEndpoint = raw["connectorTokenEndpoint"];
+  if (rawEndpoint !== void 0) {
+    const problem = typeof rawEndpoint === "string" ? brokerUrlProblem(rawEndpoint) : "must be a string";
+    if (problem !== void 0) optionsError(`connectorTokenEndpoint ${problem}`);
+    connectorTokenEndpoint = rawEndpoint.trim();
+  }
   const allowUntestedHost = raw["allowUntestedHost"] ?? false;
   if (typeof allowUntestedHost !== "boolean") optionsError("allowUntestedHost must be true or false");
   const lockdown = raw["lockdown"] ?? false;
@@ -31511,14 +32196,15 @@ function loadOptions(raw) {
   const rawAccounts = raw["accounts"] ?? {};
   if (!plain9(rawAccounts)) optionsError("accounts must be a map of alias to profile");
   const accounts = {};
-  const accountFields = /* @__PURE__ */ new Set(["host", "access", "toolsets", "repositories"]);
+  const accountFields = /* @__PURE__ */ new Set(["host", "mode", "access", "toolsets", "repositories"]);
   for (const [alias, profile] of Object.entries(rawAccounts)) {
     if (!plain9(profile)) optionsError(`accounts.${alias} must be an object`);
     for (const key of Object.keys(profile)) if (!accountFields.has(key)) optionsError(`accounts.${alias}.${key} is not a profile field`);
-    const host2 = profile["host"];
-    if (host2 !== void 0 && (typeof host2 !== "string" || !HOST2.test(host2))) optionsError(`accounts.${alias}.host must be a host name such as github.example.com`);
-    if (host2 !== void 0 && /^(.*\.)?github\.com(:[0-9]+)?$/i.test(host2)) optionsError(`accounts.${alias}.host is github.com by default; leave it out`);
-    if (host2 !== void 0 && /\.ghe\.com(:[0-9]+)?$/i.test(host2)) optionsError(`accounts.${alias}.host: GHE.com data residency is not supported yet`);
+    const aliasHost = checkEnterpriseHost(profile["host"], `accounts.${alias}.host`);
+    const aliasMode = profile["mode"];
+    if (aliasMode !== void 0 && (typeof aliasMode !== "string" || !AUTH_MODES.includes(aliasMode))) {
+      optionsError(`accounts.${alias}.mode must be one of ${AUTH_MODES.join(", ")}`);
+    }
     const aliasAccess = profile["access"];
     if (aliasAccess !== void 0 && (typeof aliasAccess !== "string" || !ACCESS.includes(aliasAccess))) {
       optionsError(`accounts.${alias}.access must be one of ${ACCESS.join(", ")}`);
@@ -31535,7 +32221,8 @@ function loadOptions(raw) {
     }
     const aliasRepositories = profile["repositories"] === void 0 ? void 0 : parseRepositories(profile["repositories"], `accounts.${alias}.repositories`);
     accounts[alias] = {
-      ...host2 === void 0 ? {} : { host: host2 },
+      ...aliasHost === void 0 ? {} : { host: aliasHost },
+      ...aliasMode === void 0 ? {} : { mode: aliasMode },
       ...aliasAccess === void 0 ? {} : { access: aliasAccess },
       ...aliasToolsets === void 0 ? {} : { toolsets: aliasToolsets },
       ...aliasRepositories === void 0 ? {} : { repositories: aliasRepositories }
@@ -31545,6 +32232,9 @@ function loadOptions(raw) {
   if (!oauthChecked.ok) return optionsError(oauthChecked.problems.join("; "));
   return {
     access,
+    mode,
+    ...host2 === void 0 ? {} : { host: host2 },
+    ...connectorTokenEndpoint === void 0 ? {} : { connectorTokenEndpoint },
     accounts,
     allowUntestedHost,
     toolsets,
@@ -31559,14 +32249,51 @@ function loadOptions(raw) {
 function accountServerName(alias) {
   return accountName("github", alias);
 }
+var ACCESS_RANK2 = {
+  "read-only": 0,
+  "ask-changes": 1,
+  all: 2
+};
+function firstAccountBounds(options, staticAccounts) {
+  const first = staticAccounts[0];
+  const profile = first?.profile ?? (first === void 0 ? void 0 : options.accounts[first.alias]);
+  const repositories = profile?.repositories ?? options.repositories;
+  return {
+    access: profile?.access ?? options.access,
+    toolsets: profile?.toolsets ?? options.toolsets,
+    ...repositories === void 0 ? {} : { repositories: normalizeRepositories(repositories) }
+  };
+}
+function boundDynamicProfile(bounds, profile) {
+  const access = profile?.access === void 0 ? bounds.access : ACCESS_RANK2[profile.access] > ACCESS_RANK2[bounds.access] ? bounds.access : profile.access;
+  const allowedToolsets = new Set(bounds.toolsets);
+  const narrowedToolsets = profile?.toolsets?.filter((toolset) => allowedToolsets.has(toolset));
+  const toolsets = narrowedToolsets !== void 0 && narrowedToolsets.length > 0 ? narrowedToolsets : bounds.toolsets;
+  let repositories;
+  if (bounds.repositories === void 0) {
+    repositories = profile?.repositories;
+  } else if (profile?.repositories === void 0) {
+    repositories = bounds.repositories;
+  } else {
+    const allowedRepos = new Set(bounds.repositories);
+    const narrowedRepos = profile.repositories.filter((repo) => allowedRepos.has(repo));
+    repositories = narrowedRepos.length > 0 ? narrowedRepos : bounds.repositories;
+  }
+  return {
+    ...profile,
+    access,
+    toolsets,
+    ...repositories === void 0 ? {} : { repositories }
+  };
+}
 function repositoriesFor(options, alias) {
   return options.accounts[alias]?.repositories ?? options.repositories;
 }
 function accessFor(options, alias) {
   return options.accounts[alias]?.access ?? options.access;
 }
-function serverConfig(options, account) {
-  const override = account.profile ?? options.accounts[account.alias];
+function serverConfig(options, account, resolved) {
+  const override = resolved ?? (account.profile ?? options.accounts[account.alias]);
   const toolsets = override?.toolsets ?? options.toolsets;
   const access = override?.access ?? options.access;
   return {
@@ -31620,7 +32347,8 @@ var STARTUP_POLL_MS = 250;
 var STARTUP_WINDOW_MS = 1e4;
 var RESUBSCRIBE_MS = 5e3;
 function isLocalProfile(options, profile) {
-  return profile?.host !== void 0 || (profile?.repositories ?? options.repositories) !== void 0;
+  const mode = profile?.mode ?? options.mode;
+  return mode === "broker" || (profile?.host ?? options.host) !== void 0 || (profile?.repositories ?? options.repositories) !== void 0;
 }
 async function registerGithubAccounts(ctx, request) {
   const { manifest: manifest2, options } = request;
@@ -31635,19 +32363,34 @@ async function registerGithubAccounts(ctx, request) {
     get: (key) => ctx.storage.get(key),
     set: (key, value) => ctx.storage.set(key, value)
   };
+  const staticAliases = new Set(plan.value.accounts.map((account) => account.alias));
+  const firstBounds = firstAccountBounds(options, plan.value.accounts);
+  const effectiveProfileOf = (alias, rawProfile) => staticAliases.has(alias) ? rawProfile ?? options.accounts[alias] : boundDynamicProfile(firstBounds, rawProfile);
   let profilesSnapshot = () => plan.value.accounts;
   const profileOf = (alias) => {
     const found = profilesSnapshot().find((account) => account.alias === alias);
-    return found?.profile ?? options.accounts[alias];
+    return effectiveProfileOf(alias, found?.profile);
   };
-  const hostFor = (alias) => profileOf(alias)?.host;
+  const hostFor = (alias) => profileOf(alias)?.host ?? options.host;
+  const modeFor = (alias) => profileOf(alias)?.mode ?? options.mode;
+  const isBrokerAlias = (alias) => modeFor(alias) === "broker";
   const reposFor = (alias) => profileOf(alias)?.repositories ?? options.repositories;
   const accessOf = (alias) => profileOf(alias)?.access ?? options.access;
   const localFor = (alias) => isLocalProfile(options, profileOf(alias));
+  const brokerCache = createBrokerTokenCache({
+    endpointFor: () => options.connectorTokenEndpoint,
+    kindFor: () => "github",
+    scopesFor: () => options.scopes,
+    env: request.env ?? process.env,
+    ...request.brokerFetch === void 0 ? {} : { fetch: request.brokerFetch },
+    ...request.now === void 0 ? {} : { now: request.now }
+  });
+  const revokedAliases = /* @__PURE__ */ new Set();
   const localServerNames = () => {
     const names2 = /* @__PURE__ */ new Set();
     for (const account of profilesSnapshot()) {
-      if (isLocalProfile(options, account.profile)) names2.add(accountServerName(account.alias));
+      const effective = effectiveProfileOf(account.alias, account.profile);
+      if (isLocalProfile(options, effective)) names2.add(accountServerName(account.alias));
     }
     return names2;
   };
@@ -31684,7 +32427,10 @@ async function registerGithubAccounts(ctx, request) {
   const manager = createDynamicAccountsManager(dynamicContext, {
     manifest: manifest2,
     options,
-    server: (account) => isLocalProfile(options, account.profile) ? {} : serverConfig(options, account)
+    server: (account) => {
+      const effective = effectiveProfileOf(account.alias, account.profile);
+      return isLocalProfile(options, effective) ? {} : serverConfig(options, account, effective);
+    }
   });
   profilesSnapshot = () => manager.profiles();
   const registered = await manager.sync();
@@ -31692,7 +32438,7 @@ async function registerGithubAccounts(ctx, request) {
   const targetsOf = () => manager.profiles().map((account) => ({
     alias: account.alias,
     name: accountServerName(account.alias),
-    create: isLocalProfile(options, account.profile)
+    create: isLocalProfile(options, effectiveProfileOf(account.alias, account.profile))
   }));
   const aliasGenerations = /* @__PURE__ */ new Map();
   const generationOf = (alias) => aliasGenerations.get(alias) ?? 0;
@@ -31704,6 +32450,12 @@ async function registerGithubAccounts(ctx, request) {
   const attached = /* @__PURE__ */ new Map();
   const serviceOf3 = (alias) => localFor(alias) ? accountLabel(manifest2.plugin.title, alias) : accountServerName(alias);
   const attach = async (target, id, expectedGeneration) => {
+    if (isBrokerAlias(target.alias)) {
+      const previous2 = attached.get(target.alias);
+      attached.delete(target.alias);
+      await previous2?.dispose();
+      return;
+    }
     const methods = signIn(
       {
         ...options.clientId === void 0 ? {} : { clientId: options.clientId },
@@ -31818,7 +32570,75 @@ async function registerGithubAccounts(ctx, request) {
     return serverIntegration(accountServerName(alias));
   };
   const signInNext2 = (alias) => signInStep(serviceOf3(alias));
-  const read = async (alias, signal) => {
+  const readBroker = async (alias, signal, callOptions) => {
+    const assertStillUsable = () => {
+      signal?.throwIfAborted();
+      if (!isActiveAlias(alias)) {
+        throw new SourceError({
+          code: "ACCOUNT_UNKNOWN",
+          what: `${alias} is not an account of github`,
+          next: "Use one of the aliases in the plugin's accounts option."
+        });
+      }
+      if (revokedAliases.has(alias)) {
+        throw signInFailure(
+          `the ${alias} account was disconnected`,
+          `Authorise GitHub for the account "${alias}" in your workspace connector settings, then try again.`
+        );
+      }
+    };
+    assertStillUsable();
+    const sessionID = callOptions?.sessionID;
+    const host2 = hostFor(alias);
+    const endpoints = endpointsFor(host2);
+    const issuer = new URL(endpoints.web).origin;
+    const resolveAndVerify = async (forceRefresh) => {
+      const token = await brokerCache.resolve(alias, "github", signal, {
+        ...forceRefresh ? { forceRefresh: true } : {},
+        ...sessionID === void 0 ? {} : { sessionID }
+      });
+      assertStillUsable();
+      const verified = await fetchVerifiedUser({
+        token,
+        endpoints,
+        service: serviceOf3(alias),
+        fetch: send2,
+        ...signal === void 0 ? {} : { signal }
+      });
+      assertStillUsable();
+      const revision = ["broker", alias, verified.id, verified.login, host2 ?? "github.com", issuer].join("|");
+      return {
+        token,
+        id: verified.id,
+        login: verified.login,
+        issuer,
+        revision,
+        service: serviceOf3(alias),
+        ...host2 === void 0 ? {} : { host: host2 }
+      };
+    };
+    try {
+      return await resolveAndVerify(callOptions?.forceRefresh === true);
+    } catch (error2) {
+      if (error2 instanceof SourceError && error2.code === "NEEDS_SIGN_IN") {
+        brokerCache.invalidate(alias, sessionID);
+        if (callOptions?.forceRefresh === true) throw error2;
+        if (!error2.what.startsWith("GitHub rejected the saved sign-in")) throw error2;
+        assertStillUsable();
+        try {
+          return await resolveAndVerify(true);
+        } catch (retryError) {
+          if (retryError instanceof SourceError && retryError.code === "NEEDS_SIGN_IN") {
+            brokerCache.invalidate(alias, sessionID);
+          }
+          throw retryError;
+        }
+      }
+      throw error2;
+    }
+  };
+  const read = async (alias, signal, callOptions) => {
+    if (isBrokerAlias(alias)) return readBroker(alias, signal, callOptions);
     signal?.throwIfAborted();
     const id = await integrationFor(alias);
     if (id === void 0) {
@@ -31893,33 +32713,39 @@ async function registerGithubAccounts(ctx, request) {
           next: "Pass a profile matching the manifest's profile schema."
         };
       }
-      const rawHost = rawProfile !== void 0 && typeof rawProfile["host"] === "string" ? rawProfile["host"] : void 0;
-      if (rawHost !== void 0 && /^(.*\.)?github\.com(:[0-9]+)?$/i.test(rawHost)) {
+      if (rawProfile !== void 0) {
+        for (const key of Object.keys(rawProfile)) {
+          if (!DYNAMIC_PROFILE_FIELDS.has(key)) {
+            return {
+              ok: false,
+              code: "ACCOUNT_INVALID",
+              what: key === "host" ? "profile.host is not accepted by accounts_add" : `profile.${key} is not accepted by accounts_add`,
+              next: key === "host" ? "Configure custom GitHub Enterprise hosts in top-level operator settings (options.host or options.accounts.<alias>.host)." : "Pass only access in profile; toolsets and repositories are inherited from the first configured account."
+            };
+          }
+        }
+      }
+      const rawAccess = rawProfile !== void 0 ? rawProfile["access"] : void 0;
+      if (rawAccess !== void 0 && (typeof rawAccess !== "string" || !ACCESS.includes(rawAccess))) {
         return {
           ok: false,
           code: "ACCOUNT_INVALID",
-          what: "profile.host is github.com by default; leave it out",
-          next: "Omit host for github.com, or pass a GitHub Enterprise Server host name."
+          what: `profile.access must be one of ${ACCESS.join(", ")}`,
+          next: `Omit access or pass one of ${ACCESS.join(", ")}.`
         };
       }
-      if (rawHost !== void 0 && /\.ghe\.com(:[0-9]+)?$/i.test(rawHost)) {
+      if (rawAccess !== void 0 && ACCESS_RANK2[rawAccess] > ACCESS_RANK2[firstBounds.access]) {
         return {
           ok: false,
           code: "ACCOUNT_INVALID",
-          what: "profile.host: GHE.com data residency is not supported yet",
-          next: "Omit host for github.com, or pass a GitHub Enterprise Server host name."
+          what: `profile.access "${rawAccess}" is wider than the first account's "${firstBounds.access}"`,
+          next: `Omit access or pass "${firstBounds.access}" or narrower.`
         };
       }
-      const rawRepositories = rawProfile !== void 0 ? rawProfile["repositories"] : void 0;
-      if (rawRepositories !== void 0 && (!Array.isArray(rawRepositories) || rawRepositories.length === 0 || !rawRepositories.every((entry) => isRepository(entry)))) {
-        return {
-          ok: false,
-          code: "ACCOUNT_INVALID",
-          what: "profile.repositories must hold owner/repo values such as example/work",
-          next: "Pass a non-empty list of owner/repo values without . or .. repository segments."
-        };
-      }
-      const result = await manager.add(input);
+      const dynamicProfile = {
+        access: rawAccess ?? firstBounds.access
+      };
+      const result = await manager.add({ ...input ?? {}, profile: dynamicProfile });
       if (!result.ok) return result;
       bumpGeneration(result.value.alias);
       await schedule();
@@ -31942,6 +32768,8 @@ async function registerGithubAccounts(ctx, request) {
       const result = await manager.remove(input);
       if (!result.ok) return result;
       bumpGeneration(result.value.alias);
+      brokerCache.invalidate(result.value.alias);
+      revokedAliases.delete(result.value.alias);
       const held = attached.get(result.value.alias);
       if (held !== void 0) {
         attached.delete(result.value.alias);
@@ -31971,11 +32799,12 @@ async function registerGithubAccounts(ctx, request) {
     remove,
     repositories: reposFor,
     access: accessOf,
+    isBroker: isBrokerAlias,
     problems: () => [...problems],
     read,
-    async state(alias) {
+    async state(alias, callOptions) {
       try {
-        const credential = await read(alias);
+        const credential = await read(alias, void 0, callOptions);
         const owner = ownerOf3(credential.id, credential.login, credential.host);
         if (!localFor(alias) && await connecting(accountServerName(alias))) return { state: "error", reason: STILL_CONNECTING, owner };
         return { state: "ready", owner };
@@ -31985,6 +32814,10 @@ async function registerGithubAccounts(ctx, request) {
       }
     },
     async mark(alias, reason) {
+      if (isBrokerAlias(alias)) {
+        brokerCache.invalidate(alias);
+        return;
+      }
       const id = await integrationFor(alias);
       if (id === void 0) return;
       try {
@@ -31994,7 +32827,34 @@ async function registerGithubAccounts(ctx, request) {
       } catch {
       }
     },
+    async revoke(alias) {
+      if (isBrokerAlias(alias)) {
+        brokerCache.invalidate(alias);
+        revokedAliases.add(alias);
+        return;
+      }
+      const id = await integrationFor(alias);
+      if (id === void 0) return;
+      try {
+        const connection = await ctx.integration.connection.active(id);
+        if (connection === void 0) return;
+        await ctx.integration.connection.status({
+          integrationID: id,
+          connection,
+          status: { status: "needs_auth", message: redactReason("GitHub sign-in revoked for this alias.") }
+        });
+      } catch {
+      }
+    },
+    async reauthorise(alias) {
+      if (!isBrokerAlias(alias)) return;
+      revokedAliases.delete(alias);
+      brokerCache.invalidate(alias);
+    },
     async clear(alias) {
+      if (isBrokerAlias(alias)) {
+        return;
+      }
       const id = await integrationFor(alias);
       if (id === void 0) return;
       try {
@@ -32946,7 +33806,8 @@ function grantRevisionOf(principal) {
 }
 async function credentialFor(runtime, call) {
   try {
-    const credential = await runtime.accounts.read(call.account, call.signal);
+    const readOptions = call.sessionID === void 0 || call.sessionID === "" ? void 0 : { sessionID: call.sessionID };
+    const credential = await runtime.accounts.read(call.account, call.signal, readOptions);
     if (runtime.statusState.lastAccounts.get(call.account) === "needs_sign_in") {
       runtime.statusState.lastAccounts.set(call.account, "ready");
       await call.bus.emit("account", { account: call.account, state: "ready" });
@@ -33153,14 +34014,38 @@ function apiHandler(runtime) {
       }
       const allowed = repositoriesForCall(runtime, call.account, input);
       assertApiAllowed(allowed, checked2);
-      const credential = await credentialFor(runtime, call);
-      const answer = await runtime.provider.api({
+      let credential = await credentialFor(runtime, call);
+      let answer = await runtime.provider.api({
         credential,
         input: checked2,
         ...allowed === void 0 ? {} : { repositories: [...allowed] },
         root: runtime.root,
         signal: call.signal
       });
+      if (answer.output.status === 401 && runtime.accounts.isBroker?.(call.account) === true) {
+        await runtime.accounts.mark(call.account, "GitHub rejected the saved sign-in");
+        try {
+          credential = await runtime.accounts.read(call.account, call.signal, {
+            forceRefresh: true,
+            ...call.sessionID === void 0 || call.sessionID === "" ? {} : { sessionID: call.sessionID }
+          });
+        } catch (error2) {
+          if (error2 instanceof SourceError && error2.code === "NEEDS_SIGN_IN") {
+            if (runtime.statusState.lastAccounts.get(call.account) !== "needs_sign_in") {
+              runtime.statusState.lastAccounts.set(call.account, "needs_sign_in");
+              await call.bus.emit("account", { account: call.account, state: "needs_sign_in" });
+            }
+          }
+          throw error2;
+        }
+        answer = await runtime.provider.api({
+          credential,
+          input: checked2,
+          ...allowed === void 0 ? {} : { repositories: [...allowed] },
+          root: runtime.root,
+          signal: call.signal
+        });
+      }
       if (answer.output.status === 401) await runtime.accounts.mark(call.account, "GitHub rejected the saved sign-in");
       else if (answer.output.ok) await runtime.accounts.clear(call.account);
       return answer.output;
@@ -34345,7 +35230,7 @@ function commitHandler(runtime, action2) {
         if (!plain10(plan) || plan["account"] !== call.account || plan["method"] !== "commit_revoke") {
           throw new SourceError({ code: "PLAN_INVALID", what: `${action2.id}'s plan does not match this account`, next: "Plan again, then commit with the planId it answers." });
         }
-        await runtime.accounts.mark(call.account, "GitHub sign-in revoked for this alias.");
+        await (runtime.accounts.revoke?.(call.account) ?? runtime.accounts.mark(call.account, "GitHub sign-in revoked for this alias."));
         runtime.statusState.lastAccounts.set(call.account, "needs_sign_in");
         await call.bus.emit("account", { account: call.account, state: "needs_sign_in" });
         return { trust: "untrusted", output: { account: call.account, revoked: true } };
@@ -34474,12 +35359,54 @@ function errorCodeFor(code) {
   if (code === "UNSUPPORTED") return "UNAVAILABLE";
   return "INPUT_INVALID";
 }
-function accountsAddHandler(runtime) {
+var DYNAMIC_PROFILE_KEYS = /* @__PURE__ */ new Set(["access"]);
+function accountsAddInput(dynamicProfileSchema) {
+  const properties = ACCOUNTS_ADD_SCHEMA["properties"] ?? {};
+  const sourceProps = dynamicProfileSchema?.["properties"] ?? {};
+  const allowedProps = {};
+  for (const key of DYNAMIC_PROFILE_KEYS) {
+    if (sourceProps[key] !== void 0) allowedProps[key] = sourceProps[key];
+  }
   return {
-    description: "Add a dynamic GitHub account alias at runtime without restarting the plugin. Inputs: optional alias, profile, label, ownerId. Persists to plugin storage, registers the alias's server or integration, and leaves existing accounts untouched.",
-    input: ACCOUNTS_ADD_SCHEMA,
+    ...ACCOUNTS_ADD_SCHEMA,
+    properties: {
+      ...properties,
+      profile: {
+        type: "object",
+        properties: allowedProps,
+        additionalProperties: false
+      }
+    }
+  };
+}
+function accountsAddHandler(runtime) {
+  const dynamicProfile = runtime.manifest.accounts?.dynamicProfile;
+  const rawOptions = runtime.manifest.options;
+  const profileSource = dynamicProfile ?? rawOptions?.properties?.accounts?.additionalProperties ?? runtime.manifest.accounts?.profile;
+  return {
+    description: "Add a dynamic GitHub account alias at runtime without restarting the plugin. Inputs: optional alias, profile (access only), label, ownerId. Persists to plugin storage, inherits toolsets and repositories from the first account, and leaves existing accounts untouched.",
+    input: accountsAddInput(profileSource),
     output: ADD_OUTPUT,
     async run(input) {
+      const rawProfile = input["profile"];
+      if (rawProfile !== void 0) {
+        if (typeof rawProfile !== "object" || rawProfile === null || Array.isArray(rawProfile)) {
+          throw new SourceError({
+            code: "INPUT_INVALID",
+            what: "profile must be an object",
+            next: "Pass only access in profile."
+          });
+        }
+        for (const key of Object.keys(rawProfile)) {
+          if (!DYNAMIC_PROFILE_KEYS.has(key)) {
+            throw new SourceError({
+              code: "INPUT_INVALID",
+              what: key === "host" ? "profile.host is not accepted by accounts_add" : `profile.${key} is not accepted by accounts_add`,
+              next: key === "host" ? "Configure custom GitHub Enterprise hosts in top-level operator settings (options.host or options.accounts.<alias>.host)." : "Pass only access in profile; toolsets and repositories are inherited from the first configured account."
+            });
+          }
+        }
+      }
       if (runtime.accounts.add === void 0) {
         throw new SourceError({
           code: "UNAVAILABLE",
@@ -34794,7 +35721,8 @@ function statusHandler(runtime) {
       const problems = [...runtime.accounts.problems()];
       let connecting = false;
       for (const account of runtime.accounts.accounts) {
-        const signal = await runtime.accounts.state(account.alias);
+        const stateOptions = call.sessionID === void 0 || call.sessionID === "" ? void 0 : { sessionID: call.sessionID };
+        const signal = await runtime.accounts.state(account.alias, stateOptions);
         signals[account.alias] = signal;
         if (signal.reason === STILL_CONNECTING) {
           connecting = true;
@@ -34824,12 +35752,24 @@ function statusHandler(runtime) {
         problems,
         unguardedAgents: unguarded
       });
-      if (connecting) return { ...answer, state: "error", nextStep: answer.nextStep !== null && answer.state === "error" ? answer.nextStep : "Ask again in a few seconds." };
-      if (runtime.statusState.last !== answer.state) {
-        runtime.statusState.last = answer.state;
-        await call.bus.emit("status", { state: answer.state });
+      if (connecting) {
+        const onlyConnecting = problems.length === 0 && unguarded.ok && answer.accounts.every((account) => account.state !== "error" || account.reason === STILL_CONNECTING);
+        return {
+          ...answer,
+          state: "error",
+          nextStep: onlyConnecting || answer.nextStep === null ? "Ask again in a few seconds." : answer.nextStep
+        };
       }
-      return answer;
+      const waiting = answer.accounts.find((account) => account.state === "needs_sign_in");
+      const resolvedAnswer = answer.state === "needs_sign_in" && waiting !== void 0 && waiting.reason === ADMIN_NOT_CONFIGURED_REASON ? { ...answer, nextStep: ADMIN_NOT_CONFIGURED_REASON } : answer.state === "needs_sign_in" && waiting !== void 0 && runtime.accounts.isBroker?.(waiting.alias) === true ? {
+        ...answer,
+        nextStep: `Authorise GitHub for the account "${waiting.alias}" in your workspace connector settings, then try again.`
+      } : answer;
+      if (runtime.statusState.last !== resolvedAnswer.state) {
+        runtime.statusState.last = resolvedAnswer.state;
+        await call.bus.emit("status", { state: resolvedAnswer.state });
+      }
+      return resolvedAnswer;
     }
   };
 }

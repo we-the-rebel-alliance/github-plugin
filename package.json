@@ -1,6 +1,6 @@
 {
   "name": "@we-the-rebel-alliance/github-plugin",
-  "version": "0.0.0-beta.9",
+  "version": "0.0.12",
   "description": "GitHub's repositories, code, issues, pull requests and Actions in OpenCode, through its MCP server and API",
   "private": true,
   "keywords": [
@@ -74,6 +74,21 @@
       "profile": {
         "$ref": "#/options/properties/accounts/additionalProperties"
       },
+      "dynamicProfile": {
+        "type": "object",
+        "properties": {
+          "access": {
+            "type": "string",
+            "enum": [
+              "read-only",
+              "ask-changes",
+              "all"
+            ],
+            "description": "Effective access level for this added account, capped by the first configured account."
+          }
+        },
+        "additionalProperties": false
+      },
       "owner": "github"
     },
     "options": {
@@ -90,6 +105,28 @@
           "title": "Access",
           "description": "How much the plugin's methods may do: all, ask-changes or read-only."
         },
+        "mode": {
+          "type": "string",
+          "enum": [
+            "oauth",
+            "broker"
+          ],
+          "default": "oauth",
+          "title": "Authentication mode",
+          "description": "How accounts authenticate: oauth (device flow or personal access token) or broker (short-lived tokens from the host connector broker)."
+        },
+        "host": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?(\\.[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?)+(:[0-9]{1,5})?$",
+          "title": "GitHub Enterprise host",
+          "description": "Optional default GitHub Enterprise Server host such as github.example.com; leave it out for github.com."
+        },
+        "connectorTokenEndpoint": {
+          "type": "string",
+          "minLength": 1,
+          "title": "Connector token endpoint",
+          "description": "Optional host connector-token broker URL for mode: broker accounts, used when OPENCODE_CONNECTOR_TOKEN_URL is not set."
+        },
         "accounts": {
           "type": "object",
           "title": "Accounts",
@@ -101,6 +138,14 @@
                 "type": "string",
                 "pattern": "^[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?(\\.[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?)+(:[0-9]{1,5})?$",
                 "description": "A GitHub Enterprise host such as github.example.com; leave it out for github.com."
+              },
+              "mode": {
+                "type": "string",
+                "enum": [
+                  "oauth",
+                  "broker"
+                ],
+                "description": "Per-account authentication mode override: oauth or broker; defaults to the top-level mode option."
               },
               "access": {
                 "type": "string",
@@ -3919,7 +3964,7 @@
     "@opencode/plugin": "2.6.7",
     "@opencode/sdk": "2.6.7",
     "@types/node": "24.19.2",
-    "@we-the-rebel-alliance/plugin-contract": "git+https://github.com/we-the-rebel-alliance/plugin-contract.git#v0.0.0-beta.8",
+    "@we-the-rebel-alliance/plugin-contract": "git+https://github.com/we-the-rebel-alliance/plugin-contract.git#v0.8.1",
     "esbuild": "0.28.2",
     "typescript": "5.9.3",
     "yaml": "2.9.1"

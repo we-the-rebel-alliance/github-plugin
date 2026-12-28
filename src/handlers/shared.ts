@@ -99,7 +99,8 @@ export function grantRevisionOf(principal: MethodCall["principal"]): string {
  */
 export async function credentialFor(runtime: HandlerRuntime, call: MethodCall): Promise<Credential> {
   try {
-    const credential = await runtime.accounts.read(call.account, call.signal)
+    const readOptions = call.sessionID === undefined || call.sessionID === "" ? undefined : { sessionID: call.sessionID }
+    const credential = await runtime.accounts.read(call.account, call.signal, readOptions)
     if (runtime.statusState.lastAccounts.get(call.account) === "needs_sign_in") {
       runtime.statusState.lastAccounts.set(call.account, "ready")
       await call.bus.emit("account", { account: call.account, state: "ready" })

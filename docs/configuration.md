@@ -6,6 +6,9 @@ The options and their defaults, generated from `capabilities.options`.
 | Option | Type | Default | Description |
 |---|---|---|---|
 | `access` | `all` \| `ask-changes` \| `read-only` | `"all"` | How much the plugin's methods may do: all, ask-changes or read-only. |
+| `mode` | `oauth` \| `broker` | `"oauth"` | How accounts authenticate: oauth (device flow or personal access token) or broker (short-lived tokens from the host connector broker). |
+| `host` | string | none | Optional default GitHub Enterprise Server host such as github.example.com; leave it out for github.com. |
+| `connectorTokenEndpoint` | string | none | Optional host connector-token broker URL for mode: broker accounts, used when OPENCODE_CONNECTOR_TOKEN_URL is not set. |
 | `accounts` | object | none | One profile per account alias, keyed by alias. |
 | `allowUntestedHost` | boolean | `false` | Accepted and has no effect. The plugin starts on other OpenCode versions, and status reports them as untested. |
 | `toolsets` | array | `["context","repos","issues","pull_requests","users","actions","git","labels","code_quality","code_security","secret_protection","dependabot","security_advisories","discussions","orgs"]` | Which GitHub MCP toolsets every github.com alias's MCP server offers. |

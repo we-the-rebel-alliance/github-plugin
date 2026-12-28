@@ -19,9 +19,9 @@ const REPOSITORIES_SCOPE = {
   describe: "Repositories to read, each written as owner/repo.",
 }
 
-test("the package is the github plugin at 0.0.0-beta.9", () => {
+test("the package is the github plugin at 0.0.12", () => {
   assert.equal(packageName, "@we-the-rebel-alliance/github-plugin")
-  assert.equal(version, "0.0.0-beta.9")
+  assert.equal(version, "0.0.12")
   assert.equal(manifest.plugin.name, "github")
   assert.equal(manifest.plugin.title, "GitHub")
   assert.equal(manifest.plugin.vendor.id, "github")
@@ -316,10 +316,19 @@ test("the options carry access, accounts and the plugin's own settings, each wit
   assert.equal(options.properties["access"]?.default, "all")
   assert.equal((options.properties["allowUntestedHost"] as { default?: unknown } | undefined)?.default, false)
   assert.ok(options.properties["accounts"] !== undefined)
+  assert.ok(options.properties["mode"] !== undefined)
+  assert.ok(options.properties["host"] !== undefined)
+  assert.ok(options.properties["connectorTokenEndpoint"] !== undefined)
   assert.ok(options.properties["oauth"] !== undefined)
   assert.ok(options.properties["repositories"] !== undefined)
-  const profile = (options.properties["accounts"] as { additionalProperties?: { properties?: Record<string, unknown> } }).additionalProperties
-  assert.ok(profile?.properties?.["host"] !== undefined)
-  assert.ok(profile?.properties?.["repositories"] !== undefined)
+  const accountProfile = (options.properties["accounts"] as { additionalProperties?: { properties?: Record<string, unknown> } }).additionalProperties
+  assert.ok(accountProfile?.properties?.["host"] !== undefined)
+  assert.ok(accountProfile?.properties?.["mode"] !== undefined)
+  assert.ok(accountProfile?.properties?.["repositories"] !== undefined)
   assert.deepEqual(manifest.accounts?.via, "mcp")
+  // Static operator config keeps the $ref; added accounts accept only capabilities.accounts.dynamicProfile (access).
+  assert.deepEqual(manifest.accounts?.profile, { $ref: "#/options/properties/accounts/additionalProperties" })
+  const dynamicProfile = (manifest.accounts as { dynamicProfile?: { properties?: Record<string, unknown>; additionalProperties?: boolean } } | undefined)?.dynamicProfile
+  assert.equal(dynamicProfile?.additionalProperties, false)
+  assert.deepEqual(Object.keys(dynamicProfile?.properties ?? {}), ["access"])
 })

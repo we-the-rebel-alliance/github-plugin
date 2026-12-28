@@ -469,22 +469,32 @@ test("dynamic accounts_add and accounts_remove update live registrations without
     assert.ok(fake.servers.has(`github-${added.alias}`))
     assert.ok(fake.reloads().mcp >= 2)
 
-    // Add a local Enterprise account: integration only, no hosted MCP server.
-    const enterprise = (await handlers["accounts_add"]!.run(
-      { alias: "corp", profile: { host: "github.example.com" }, label: "Corp GHE" },
+    // Add a second hosted account using the only permitted dynamic profile field (access).
+    const scoped = (await handlers["accounts_add"]!.run(
+      { alias: "corp", profile: { access: "read-only" }, label: "Corp Read" },
       callFor("work"),
     )) as { alias: string; name: string }
-    assert.equal(enterprise.alias, "corp")
-    assert.equal(fake.servers.has("github-corp"), false)
-    await wait()
-    assert.ok(fake.integrations.has("github-corp"))
-    assert.equal(wiring.repositories?.("corp"), undefined)
+    assert.equal(scoped.alias, "corp")
+    assert.equal(wiring.access?.("corp"), "read-only")
+    assert.ok(fake.servers.has("github-corp"))
 
-    // Refuse invalid hosts, static alias removal and unknown alias removal.
-    await assert.rejects(
-      () => handlers["accounts_add"]!.run({ alias: "badhost", profile: { host: "github.com" } }, callFor("work")),
-      (error: unknown) => error instanceof SourceError && error.code === "INPUT_INVALID",
-    )
+    // Refuse host, toolsets, repositories, mode, broker, connectorTokenEndpoint, static alias removal and unknown alias removal.
+    for (const profile of [
+      { host: "github.com" },
+      { host: "github.example.com" },
+      { host: "127.0.0.1:9999" },
+      { toolsets: ["issues"] },
+      { repositories: ["example/corp"] },
+      { mode: "broker" },
+      { broker: { endpoint: "http://127.0.0.1:9999/token" } },
+      { connectorTokenEndpoint: "http://127.0.0.1:9999/token" },
+    ]) {
+      await assert.rejects(
+        () => handlers["accounts_add"]!.run({ alias: "badprofile", profile }, callFor("work")),
+        (error: unknown) => error instanceof SourceError && error.code === "INPUT_INVALID",
+        JSON.stringify(profile),
+      )
+    }
     await assert.rejects(
       () => handlers["accounts_remove"]!.run({ alias: "work" }, callFor("work")),
       (error: unknown) => error instanceof SourceError && error.code === "INPUT_INVALID",
@@ -503,12 +513,12 @@ test("dynamic accounts_add and accounts_remove update live registrations without
     assert.equal(removed.removed, true)
     assert.equal(fake.servers.has(`github-${added.alias}`), false)
     assert.equal(fake.servers.has("github-work"), true, "sibling MCP server stays live")
-    assert.ok(fake.integrations.has("github-corp"), "sibling Enterprise integration stays live")
+    assert.ok(fake.servers.has("github-corp"), "sibling dynamic server stays live")
     assert.deepEqual(wiring.accounts.map((a) => a.alias), ["work", "corp"])
 
-    // Remove the local Enterprise account: sibling `work` stays live.
+    // Remove the second dynamic account: sibling `work` stays live.
     await handlers["accounts_remove"]!.run({ alias: "corp" }, callFor("work"))
-    assert.equal(fake.integrations.has("github-corp"), false)
+    assert.equal(fake.servers.has("github-corp"), false)
     assert.equal(fake.servers.has("github-work"), true)
     assert.deepEqual(wiring.accounts.map((a) => a.alias), ["work"])
     assert.ok(Array.isArray(fake.store.get("accounts.dynamic.v1")))
@@ -622,11 +632,11 @@ test("attach() re-checks alias activity inside integration.transform so remove()
 
   const wiring = await registerGithubAccounts(fake.context, {
     manifest,
-    options: loadOptions({ accounts: { work: {} } }),
+    options: loadOptions({ repositories: ["example/work"], accounts: { work: {} } }),
     fetch: fake.fetch,
   })
   try {
-    const added = await wiring.add!({ alias: "corp", profile: { host: "github.example.com" } })
+    const added = await wiring.add!({ alias: "corp" })
     assert.equal(added.ok, true)
     assert.ok(fake.integrations.has("github-corp"))
 
@@ -689,14 +699,14 @@ test("per-alias serialization prevents concurrent add() and remove() from orphan
 
   const wiring = await registerGithubAccounts(fake.context, {
     manifest,
-    options: loadOptions({ accounts: { work: {} } }),
+    options: loadOptions({ repositories: ["example/work"], accounts: { work: {} } }),
     fetch: fake.fetch,
   })
   try {
     // Case 1: add("corp") is mid-flight when remove("corp") arrives; remove must wait, observe wasLocal=true, and delete github-corp.
     const addReloadGate = { entered: deferred(), release: deferred() }
     gateReload = addReloadGate
-    const firstAdd = wiring.add!({ alias: "corp", profile: { host: "github.example.com" } })
+    const firstAdd = wiring.add!({ alias: "corp" })
     await addReloadGate.entered.promise
     assert.ok(fake.integrations.has("github-corp"))
     const firstRemove = wiring.remove!({ alias: "corp" })
@@ -710,7 +720,7 @@ test("per-alias serialization prevents concurrent add() and remove() from orphan
     assert.deepEqual(wiring.accounts.map((account) => account.alias), ["work"])
 
     // Case 2: remove("corp") is mid-flight when add("corp") re-adds the same alias; add must wait so the earlier remove cannot tear it down.
-    const seed = await wiring.add!({ alias: "corp", profile: { host: "github.example.com" } })
+    const seed = await wiring.add!({ alias: "corp" })
     assert.equal(seed.ok, true)
     assert.ok(fake.integrations.has("github-corp"))
 
@@ -718,7 +728,7 @@ test("per-alias serialization prevents concurrent add() and remove() from orphan
     gateTransform = removeTransformGate
     const secondRemove = wiring.remove!({ alias: "corp" })
     await removeTransformGate.entered.promise
-    const reAdd = wiring.add!({ alias: "corp", profile: { host: "github.example.com" } })
+    const reAdd = wiring.add!({ alias: "corp" })
     await wait(10)
     assert.equal(
       wiring.accounts.some((account) => account.alias === "corp"),
@@ -730,7 +740,7 @@ test("per-alias serialization prevents concurrent add() and remove() from orphan
     assert.equal(secondRemoved.ok, true)
     assert.equal(reAdded.ok, true)
     assert.deepEqual(wiring.accounts.map((account) => account.alias), ["work", "corp"])
-    assert.ok(fake.integrations.has("github-corp"), "re-added Enterprise integration stays live")
+    assert.ok(fake.integrations.has("github-corp"), "re-added local integration stays live")
     assert.deepEqual(
       fake.integrations.get("github-corp")?.methods.map((method) => method.id).sort(),
       ["github-token"],
@@ -768,6 +778,7 @@ test("attach() generation check prevents ABA race when remove() and add() replac
   let recordAttaches = false
   let onMcpReload: (() => void) | undefined
   const attachedUrls: string[] = []
+  let attachCount = 0
   let liveCorpAuthorize: (() => Promise<{ url: string }>) | undefined
   const currentAuthorize = () => liveCorpAuthorize
   const entered = deferred()
@@ -809,6 +820,7 @@ test("attach() generation check prevents ABA race when remove() and add() replac
               const authorize = input.authorize
               liveCorpAuthorize = authorize
               if (recordAttaches) {
+                attachCount += 1
                 pending.push(
                   authorize().then((auth) => {
                     attachedUrls.push(auth.url)
@@ -852,25 +864,25 @@ test("attach() generation check prevents ABA race when remove() and add() replac
 
   const wiring = await registerGithubAccounts(fake.context, {
     manifest,
-    options: loadOptions({ accounts: { work: {} } }),
+    options: loadOptions({ repositories: ["example/work"], accounts: { work: {} } }),
     fetch: fake.fetch,
   })
   try {
-    const added = await wiring.add!({ alias: "corp", profile: { host: "a.example.com" } })
+    const added = await wiring.add!({ alias: "corp" })
     assert.equal(added.ok, true)
     assert.ok(fake.integrations.has("github-corp"))
     const initialAuthorize = currentAuthorize()
     assert.ok(initialAuthorize !== undefined)
-    assert.match((await initialAuthorize()).url, /^https:\/\/a\.example\.com\//)
+    assert.match((await initialAuthorize()).url, /^https:\/\/github\.com\//)
 
-    // Suspend check()'s attach() for `corp` (a.example.com) inside ctx.integration.transform.
+    // Suspend check()'s attach() for `corp` (generation 1) inside ctx.integration.transform.
     gateNextTransform = true
     fake.integrations.get("github-corp")!.methods.push({ id: "host-oauth", type: "oauth" })
     assert.ok(emit !== undefined)
     emit()
     await entered.promise
 
-    // Complete remove("corp") while attach() is suspended, then re-add `corp` for b.example.com.
+    // Complete remove("corp") while attach() is suspended, then re-add `corp` with read-only access.
     const removed = await wiring.remove!({ alias: "corp" })
     assert.equal(removed.ok, true)
     assert.equal(fake.integrations.has("github-corp"), false)
@@ -882,30 +894,21 @@ test("attach() generation check prevents ABA race when remove() and add() replac
       onMcpReload = undefined
       reAddReloaded.resolve()
     }
-    const reAddPromise = wiring.add!({ alias: "corp", profile: { host: "b.example.com" } })
+    const reAddPromise = wiring.add!({ alias: "corp", profile: { access: "read-only" } })
     await reAddReloaded.promise
     // Let manager.add() resolve, bump generation, and call schedule() (setting again = true).
     await wait(10)
 
-    // Resume the stale a.example.com callback; it must bail out and never attach a.example.com.
+    // Resume the stale generation-1 callback; it must bail out and never attach.
     release.resolve()
     await finished.promise
     const reAdded = await reAddPromise
     assert.equal(reAdded.ok, true)
     assert.equal(deferredDisposed, true)
-    assert.equal(
-      attachedUrls.some((url) => url.startsWith("https://a.example.com/")),
-      false,
-      "stale a.example.com must never be attached to github-corp",
-    )
-    assert.equal(
-      attachedUrls.some((url) => url.startsWith("https://b.example.com/")),
-      true,
-      "follow-up check() must attach b.example.com",
-    )
-    const finalAuthorize = currentAuthorize()
-    assert.ok(finalAuthorize !== undefined)
-    assert.match((await finalAuthorize()).url, /^https:\/\/b\.example\.com\//)
+    assert.equal(attachCount, 1, "only the re-added generation should attach")
+    assert.equal(attachedUrls.length, 1)
+    assert.equal(wiring.access?.("corp"), "read-only")
+    assert.deepEqual(wiring.repositories?.("corp"), ["example/work"])
     assert.deepEqual(wiring.accounts.map((account) => account.alias), ["work", "corp"])
   } finally {
     release.resolve()
@@ -913,18 +916,143 @@ test("attach() generation check prevents ABA race when remove() and add() replac
   }
 })
 
-test("wiring.add rejects owner/. and owner/.. repositories with ACCOUNT_INVALID", async () => {
+test("wiring.add rejects repositories, toolsets and wider access with ACCOUNT_INVALID", async () => {
   const fake = fakeContext()
   const wiring = await registerGithubAccounts(fake.context, {
     manifest,
-    options: loadOptions({ accounts: { work: {} } }),
+    options: loadOptions({ accounts: { work: { access: "read-only", toolsets: ["issues"], repositories: ["org/only"] } } }),
     fetch: fake.fetch,
   })
   try {
-    for (const bad of [["owner/."], ["owner/.."], []]) {
-      const result = await wiring.add!({ alias: "badrepo", profile: { repositories: bad } })
-      assert.ok(!result.ok, `expected rejection for ${JSON.stringify(bad)}`)
+    for (const profile of [
+      { repositories: ["org/only"] },
+      { repositories: ["owner/.."] },
+      { toolsets: ["issues"] },
+      { host: "github.example.com" },
+      { access: "all" },
+    ]) {
+      const result = await wiring.add!({ alias: "bad", profile })
+      assert.ok(!result.ok, `expected rejection for ${JSON.stringify(profile)}`)
       assert.equal(result.code, "ACCOUNT_INVALID")
+    }
+  } finally {
+    await wiring.dispose()
+  }
+})
+
+test("added accounts inherit omitted access and toolsets from the first account and refuse wider overrides", async () => {
+  const fake = fakeContext()
+  // Seed a pre-existing dynamic account whose stored profile omitted access and toolsets.
+  fake.store.set("accounts.dynamic.v1", [
+    { alias: "stored", profile: {}, addedAt: "2026-12-28T00:00:00.000Z" },
+  ])
+  const wiring = await registerGithubAccounts(fake.context, {
+    manifest,
+    options: loadOptions({
+      access: "all",
+      toolsets: ["context", "repos", "issues"],
+      accounts: {
+        first: { access: "read-only", toolsets: ["issues"] },
+      },
+    }),
+    fetch: fake.fetch,
+  })
+  try {
+    const runtime = runtimeFor({ overrides: { accounts: wiring } })
+    const handlers = handlersFor(runtime)
+
+    // Pre-existing dynamic record inherits first account's narrowed rights instead of top-level defaults.
+    assert.equal(wiring.access?.("stored"), "read-only")
+    const storedServer = fake.servers.get("github-stored")
+    assert.ok(storedServer !== undefined)
+    const storedHeaders = (storedServer.config as { headers: Record<string, string> }).headers
+    assert.equal(storedHeaders["X-MCP-Readonly"], "true")
+    assert.equal(storedHeaders["X-MCP-Toolsets"], "issues")
+
+    // Newly added account omitting access and toolsets inherits the first account's effective rights.
+    await handlers["accounts_add"]!.run({ alias: "second", profile: {} }, callFor("first"))
+    assert.equal(wiring.access?.("second"), "read-only")
+    const secondServer = fake.servers.get("github-second")
+    assert.ok(secondServer !== undefined)
+    const secondHeaders = (secondServer.config as { headers: Record<string, string> }).headers
+    assert.equal(secondHeaders["X-MCP-Readonly"], "true")
+    assert.equal(secondHeaders["X-MCP-Toolsets"], "issues")
+    const records = fake.store.get("accounts.dynamic.v1") as Array<{ alias: string; profile?: Record<string, unknown> }>
+    const secondRecord = records.find((entry) => entry.alias === "second")
+    assert.deepEqual(secondRecord?.profile, { access: "read-only" })
+
+    // Explicit wider access is refused with INPUT_INVALID; toolsets is rejected because it is not in dynamicProfile.
+    for (const wider of [
+      { access: "all" },
+      { access: "ask-changes" },
+      { toolsets: ["issues", "repos"] },
+      { toolsets: ["repos"] },
+      { toolsets: ["issues"] },
+    ]) {
+      await assert.rejects(
+        () => handlers["accounts_add"]!.run({ alias: "wider", profile: wider }, callFor("first")),
+        (error: unknown) => error instanceof SourceError && error.code === "INPUT_INVALID",
+        JSON.stringify(wider),
+      )
+    }
+  } finally {
+    await wiring.dispose()
+  }
+})
+
+test("added accounts inherit omitted repositories from the first account and wider stored records are rejected", async () => {
+  const options = loadOptions({
+    access: "all",
+    toolsets: ["context", "repos", "issues"],
+    accounts: {
+      first: { access: "read-only", toolsets: ["issues"], repositories: ["org/only"] },
+    },
+  })
+
+  // Case 1: A pre-existing dynamic record with wider access or disallowed fields is rejected by v0.8.1 storage checks.
+  const corrupt = fakeContext()
+  corrupt.store.set("accounts.dynamic.v1", [
+    {
+      alias: "stored",
+      profile: { access: "all", toolsets: ["repos"], repositories: ["org/other"] },
+      addedAt: "2026-12-28T00:00:00.000Z",
+    },
+  ])
+  const corruptWiring = await registerGithubAccounts(corrupt.context, { manifest, options, fetch: corrupt.fetch })
+  try {
+    assert.equal(corrupt.servers.has("github-stored"), false)
+    assert.ok(corruptWiring.problems().length > 0, "wider stored record must be reported in problems")
+    const corruptHandlers = handlersFor(runtimeFor({ overrides: { accounts: corruptWiring } }))
+    await assert.rejects(
+      () => corruptHandlers["accounts_add"]!.run({ alias: "second" }, callFor("first")),
+      (error: unknown) => error instanceof SourceError && error.code === "INPUT_INVALID",
+    )
+  } finally {
+    await corruptWiring.dispose()
+  }
+
+  // Case 2: On clean storage, adding an account omitting profile inherits access, toolsets and repositories.
+  const fake = fakeContext()
+  const wiring = await registerGithubAccounts(fake.context, { manifest, options, fetch: fake.fetch })
+  try {
+    const runtime = runtimeFor({ overrides: { accounts: wiring } })
+    const handlers = handlersFor(runtime)
+
+    await handlers["accounts_add"]!.run({ alias: "second" }, callFor("first"))
+    assert.equal(wiring.access?.("second"), "read-only")
+    assert.deepEqual(wiring.repositories?.("second"), ["org/only"])
+    assert.equal(fake.servers.has("github-second"), false)
+    const records = fake.store.get("accounts.dynamic.v1") as Array<{ alias: string; profile?: Record<string, unknown> }>
+    const secondRecord = records.find((entry) => entry.alias === "second")
+    assert.deepEqual(secondRecord?.profile, { access: "read-only" })
+
+    // Explicit repositories are refused with INPUT_INVALID because repositories is not in dynamicProfile.
+    for (const wider of [{ repositories: ["org/only"] }, { repositories: ["org/other"] }, { repositories: ["org/only", "org/other"] }]) {
+      await assert.rejects(
+        () => handlers["accounts_add"]!.run({ alias: "wider", profile: wider }, callFor("first")),
+        (error: unknown) => error instanceof SourceError && error.code === "INPUT_INVALID",
+        JSON.stringify(wider),
+      )
     }
   } finally {
     await wiring.dispose()

@@ -217,14 +217,38 @@ export function apiHandler(runtime: HandlerRuntime): MethodHandler {
       }
       const allowed = repositoriesForCall(runtime, call.account, input)
       assertApiAllowed(allowed, checked)
-      const credential = await credentialFor(runtime, call)
-      const answer = await runtime.provider.api({
+      let credential = await credentialFor(runtime, call)
+      let answer = await runtime.provider.api({
         credential,
         input: checked,
         ...(allowed === undefined ? {} : { repositories: [...allowed] }),
         root: runtime.root,
         signal: call.signal,
       })
+      if (answer.output.status === 401 && runtime.accounts.isBroker?.(call.account) === true) {
+        await runtime.accounts.mark(call.account, "GitHub rejected the saved sign-in")
+        try {
+          credential = await runtime.accounts.read(call.account, call.signal, {
+            forceRefresh: true,
+            ...(call.sessionID === undefined || call.sessionID === "" ? {} : { sessionID: call.sessionID }),
+          })
+        } catch (error) {
+          if (error instanceof SourceError && error.code === "NEEDS_SIGN_IN") {
+            if (runtime.statusState.lastAccounts.get(call.account) !== "needs_sign_in") {
+              runtime.statusState.lastAccounts.set(call.account, "needs_sign_in")
+              await call.bus.emit("account", { account: call.account, state: "needs_sign_in" })
+            }
+          }
+          throw error
+        }
+        answer = await runtime.provider.api({
+          credential,
+          input: checked,
+          ...(allowed === undefined ? {} : { repositories: [...allowed] }),
+          root: runtime.root,
+          signal: call.signal,
+        })
+      }
       // Keep /mcps (or /connect for local integrations) and status in step with the credential.
       if (answer.output.status === 401) await runtime.accounts.mark(call.account, "GitHub rejected the saved sign-in")
       else if (answer.output.ok) await runtime.accounts.clear(call.account)

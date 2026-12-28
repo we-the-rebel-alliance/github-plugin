@@ -36,6 +36,7 @@ import { SourceError } from "@we-the-rebel-alliance/plugin-contract/events"
 import type { Manifest } from "@we-the-rebel-alliance/plugin-contract/manifest"
 import type { Credential } from "./provider/client.ts"
 import type { Fetch } from "./provider/api.ts"
+import { createBrokerTokenCache } from "./provider/broker.ts"
 import { endpointsFor, MCP_URL } from "./provider/endpoints.ts"
 import { fetchVerifiedUser, signInStep } from "./provider/identity.ts"
 import { isOwnMethod, signIn, type IntegrationEditor } from "./provider/sign-in.ts"
@@ -45,6 +46,10 @@ import { isRepository, normalizeRepositories } from "./repositories.ts"
 /** The three access levels the contract defines. */
 const ACCESS = ["all", "ask-changes", "read-only"] as const
 export type Access = (typeof ACCESS)[number]
+
+/** How an account authenticates: OpenCode OAuth (device flow or PAT) or the host connector-token broker. */
+const AUTH_MODES = ["oauth", "broker"] as const
+export type AuthMode = (typeof AUTH_MODES)[number]
 
 /** GitHub's documented toolsets, including the ones only the remote server offers. */
 export const TOOLSETS = [
@@ -102,6 +107,7 @@ const HOST = /^[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?(\.[A-Za-z0-9]([A-Za-z0-9-]
 
 interface AccountOverride {
   readonly host?: string
+  readonly mode?: AuthMode
   readonly access?: Access
   readonly toolsets?: readonly Toolset[]
   readonly repositories?: readonly string[]
@@ -110,6 +116,9 @@ interface AccountOverride {
 /** The plugin's options, after the checks the manifest's JSON Schema also states. */
 export interface Options {
   readonly access: Access
+  readonly mode: AuthMode
+  readonly host?: string
+  readonly connectorTokenEndpoint?: string
   readonly accounts: Readonly<Record<string, AccountOverride>>
   readonly allowUntestedHost: boolean
   readonly toolsets: readonly Toolset[]
@@ -127,15 +136,60 @@ const optionsError: (detail: string) => never = (detail) => {
 
 const plain = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value)
 
+/** True for a loopback hostname where local plaintext HTTP is permitted. */
+function isLoopbackHost(hostname: string): boolean {
+  return hostname === "localhost" || hostname === "127.0.0.1" || hostname === "[::1]" || hostname === "::1"
+}
+
+/** Validate a host connector-token broker URL: `https:`, or loopback-only `http:`, with no credentials or fragment. */
+function brokerUrlProblem(value: string): string | undefined {
+  let url: URL
+  try {
+    url = new URL(value.trim())
+  } catch {
+    return "must be a valid https: URL (or loopback http: URL)"
+  }
+  if (url.protocol !== "http:" && url.protocol !== "https:") return "must use https: (or loopback http:)"
+  if (url.protocol === "http:" && !isLoopbackHost(url.hostname)) return "must use https: for non-loopback hosts"
+  if (url.username !== "" || url.password !== "") return "must not carry embedded credentials"
+  if (url.hash !== "") return "must not carry a fragment"
+  return undefined
+}
+
+/** Validate a GitHub Enterprise Server host name from operator configuration. */
+function checkEnterpriseHost(host: unknown, where: string): string | undefined {
+  if (host === undefined) return undefined
+  if (typeof host !== "string" || !HOST.test(host)) optionsError(`${where} must be a host name such as github.example.com`)
+  if (/^(.*\.)?github\.com(:[0-9]+)?$/i.test(host)) optionsError(`${where} is github.com by default; leave it out`)
+  if (/\.ghe\.com(:[0-9]+)?$/i.test(host)) optionsError(`${where}: GHE.com data residency is not supported yet`)
+  return host
+}
+
+/** The profile fields `accounts_add` may accept at runtime (closed allow-list). */
+const DYNAMIC_PROFILE_FIELDS = new Set(["access"])
+
 /** Read and check the plugin's options. Unknown keys and wrong types are OPTIONS_INVALID, never a silent default. */
 export function loadOptions(raw: unknown): Options {
   if (raw === undefined || raw === null) raw = {}
   if (!plain(raw)) return optionsError("the plugin's options must be an object")
-  const known = new Set(["access", "accounts", "allowUntestedHost", "toolsets", "repositories", "lockdown", "clientId", "appSlug", "scopes", "oauth"])
+  const known = new Set(["access", "mode", "host", "connectorTokenEndpoint", "accounts", "allowUntestedHost", "toolsets", "repositories", "lockdown", "clientId", "appSlug", "scopes", "oauth"])
   for (const key of Object.keys(raw)) if (!known.has(key)) optionsError(`"${key}" is not an option of this plugin`)
 
   const access = raw["access"] ?? "all"
   if (typeof access !== "string" || !(ACCESS as readonly string[]).includes(access)) optionsError(`access must be one of ${ACCESS.join(", ")}`)
+
+  const mode = raw["mode"] ?? "oauth"
+  if (typeof mode !== "string" || !(AUTH_MODES as readonly string[]).includes(mode)) optionsError(`mode must be one of ${AUTH_MODES.join(", ")}`)
+
+  const host = checkEnterpriseHost(raw["host"], "host")
+
+  let connectorTokenEndpoint: string | undefined
+  const rawEndpoint = raw["connectorTokenEndpoint"]
+  if (rawEndpoint !== undefined) {
+    const problem = typeof rawEndpoint === "string" ? brokerUrlProblem(rawEndpoint) : "must be a string"
+    if (problem !== undefined) optionsError(`connectorTokenEndpoint ${problem}`)
+    connectorTokenEndpoint = (rawEndpoint as string).trim()
+  }
 
   const allowUntestedHost = raw["allowUntestedHost"] ?? false
   if (typeof allowUntestedHost !== "boolean") optionsError("allowUntestedHost must be true or false")
@@ -185,14 +239,15 @@ export function loadOptions(raw: unknown): Options {
   const rawAccounts = raw["accounts"] ?? {}
   if (!plain(rawAccounts)) optionsError("accounts must be a map of alias to profile")
   const accounts: Record<string, AccountOverride> = {}
-  const accountFields = new Set(["host", "access", "toolsets", "repositories"])
+  const accountFields = new Set(["host", "mode", "access", "toolsets", "repositories"])
   for (const [alias, profile] of Object.entries(rawAccounts)) {
     if (!plain(profile)) optionsError(`accounts.${alias} must be an object`)
     for (const key of Object.keys(profile)) if (!accountFields.has(key)) optionsError(`accounts.${alias}.${key} is not a profile field`)
-    const host = profile["host"]
-    if (host !== undefined && (typeof host !== "string" || !HOST.test(host))) optionsError(`accounts.${alias}.host must be a host name such as github.example.com`)
-    if (host !== undefined && /^(.*\.)?github\.com(:[0-9]+)?$/i.test(host)) optionsError(`accounts.${alias}.host is github.com by default; leave it out`)
-    if (host !== undefined && /\.ghe\.com(:[0-9]+)?$/i.test(host)) optionsError(`accounts.${alias}.host: GHE.com data residency is not supported yet`)
+    const aliasHost = checkEnterpriseHost(profile["host"], `accounts.${alias}.host`)
+    const aliasMode = profile["mode"]
+    if (aliasMode !== undefined && (typeof aliasMode !== "string" || !(AUTH_MODES as readonly string[]).includes(aliasMode))) {
+      optionsError(`accounts.${alias}.mode must be one of ${AUTH_MODES.join(", ")}`)
+    }
     const aliasAccess = profile["access"]
     if (aliasAccess !== undefined && (typeof aliasAccess !== "string" || !(ACCESS as readonly string[]).includes(aliasAccess))) {
       optionsError(`accounts.${alias}.access must be one of ${ACCESS.join(", ")}`)
@@ -209,7 +264,8 @@ export function loadOptions(raw: unknown): Options {
     }
     const aliasRepositories = profile["repositories"] === undefined ? undefined : parseRepositories(profile["repositories"], `accounts.${alias}.repositories`)
     accounts[alias] = {
-      ...(host === undefined ? {} : { host }),
+      ...(aliasHost === undefined ? {} : { host: aliasHost }),
+      ...(aliasMode === undefined ? {} : { mode: aliasMode as AuthMode }),
       ...(aliasAccess === undefined ? {} : { access: aliasAccess as Access }),
       ...(aliasToolsets === undefined ? {} : { toolsets: aliasToolsets }),
       ...(aliasRepositories === undefined ? {} : { repositories: aliasRepositories }),
@@ -221,6 +277,9 @@ export function loadOptions(raw: unknown): Options {
 
   return {
     access: access as Access,
+    mode: mode as AuthMode,
+    ...(host === undefined ? {} : { host }),
+    ...(connectorTokenEndpoint === undefined ? {} : { connectorTokenEndpoint }),
     accounts,
     allowUntestedHost,
     toolsets,
@@ -240,7 +299,67 @@ export function accountServerName(alias: string): string {
 
 /** The alias's GitHub Enterprise host, or undefined on github.com. */
 export function hostOf(options: Options, alias: string): string | undefined {
-  return options.accounts[alias]?.host
+  return options.accounts[alias]?.host ?? options.host
+}
+
+/** The effective authentication mode for one account alias: its static override or the top-level mode. */
+export function modeOf(options: Options, alias: string): AuthMode {
+  return options.accounts[alias]?.mode ?? options.mode ?? "oauth"
+}
+
+/** Ordered restrictiveness for access levels: lower rank is narrower. */
+const ACCESS_RANK: Readonly<Record<Access, number>> = {
+  "read-only": 0,
+  "ask-changes": 1,
+  all: 2,
+}
+
+interface FirstAccountBounds {
+  readonly access: Access
+  readonly toolsets: readonly Toolset[]
+  readonly repositories?: readonly string[]
+}
+
+/** The first configured account's effective rights, used as both default and ceiling for added accounts. */
+function firstAccountBounds(options: Options, staticAccounts: readonly AccountProfile[]): FirstAccountBounds {
+  const first = staticAccounts[0]
+  const profile = (first?.profile ?? (first === undefined ? undefined : options.accounts[first.alias])) as AccountOverride | undefined
+  const repositories = profile?.repositories ?? options.repositories
+  return {
+    access: profile?.access ?? options.access,
+    toolsets: profile?.toolsets ?? options.toolsets,
+    ...(repositories === undefined ? {} : { repositories: normalizeRepositories(repositories) }),
+  }
+}
+
+/** Resolve a dynamic account's effective profile, inheriting omitted rights from the first account and never widening past it. */
+function boundDynamicProfile(bounds: FirstAccountBounds, profile: AccountOverride | undefined): AccountOverride {
+  const access =
+    profile?.access === undefined
+      ? bounds.access
+      : ACCESS_RANK[profile.access] > ACCESS_RANK[bounds.access]
+        ? bounds.access
+        : profile.access
+  const allowedToolsets = new Set(bounds.toolsets)
+  const narrowedToolsets = profile?.toolsets?.filter((toolset) => allowedToolsets.has(toolset))
+  const toolsets =
+    narrowedToolsets !== undefined && narrowedToolsets.length > 0 ? narrowedToolsets : bounds.toolsets
+  let repositories: readonly string[] | undefined
+  if (bounds.repositories === undefined) {
+    repositories = profile?.repositories
+  } else if (profile?.repositories === undefined) {
+    repositories = bounds.repositories
+  } else {
+    const allowedRepos = new Set(bounds.repositories)
+    const narrowedRepos = profile.repositories.filter((repo) => allowedRepos.has(repo))
+    repositories = narrowedRepos.length > 0 ? narrowedRepos : bounds.repositories
+  }
+  return {
+    ...profile,
+    access,
+    toolsets,
+    ...(repositories === undefined ? {} : { repositories }),
+  }
 }
 
 /** The repositories the alias's methods may touch, or undefined when the account is not repository-restricted. */
@@ -254,8 +373,8 @@ export function accessFor(options: Options, alias: string): Access {
 }
 
 /** The MCP server config for one github.com alias, applying per-alias `access` and `toolsets` overrides. */
-function serverConfig(options: Options, account: AccountProfile): Record<string, unknown> {
-  const override = (account.profile ?? options.accounts[account.alias]) as AccountOverride | undefined
+function serverConfig(options: Options, account: AccountProfile, resolved?: AccountOverride): Record<string, unknown> {
+  const override = resolved ?? ((account.profile ?? options.accounts[account.alias]) as AccountOverride | undefined)
   const toolsets = override?.toolsets ?? options.toolsets
   const access = override?.access ?? options.access
   return {
@@ -273,10 +392,16 @@ function serverConfig(options: Options, account: AccountProfile): Record<string,
   }
 }
 
+/** Options accepted when reading an alias's credential. */
+export interface AccountReadOptions {
+  readonly forceRefresh?: boolean | undefined
+  readonly sessionID?: string | undefined
+}
+
 /** One alias's sign-in, resolved when a handler runs; status reads `state` instead. */
 interface AccountCredentials {
-  read(alias: string, signal?: AbortSignal | undefined): Promise<Credential>
-  state(alias: string): Promise<AccountSignal>
+  read(alias: string, signal?: AbortSignal | undefined, options?: AccountReadOptions | undefined): Promise<Credential>
+  state(alias: string, options?: AccountReadOptions | undefined): Promise<AccountSignal>
 }
 
 /** The account wiring a handler runtime holds. */
@@ -290,10 +415,16 @@ export interface AccountWiring extends AccountCredentials {
   repositories?(alias: string): readonly string[] | undefined
   /** Live effective access level for an account alias (static or dynamic). */
   access?(alias: string): Access
+  /** True when the account alias authenticates through the host connector-token broker. */
+  isBroker?(alias: string): boolean
   /** What registering the servers and attaching the sign-in methods could not do, read by status. */
   problems(): readonly string[]
   /** Record that GitHub rejected an alias's credential, so /mcps (or /connect for local integrations) and status say so. */
   mark(alias: string, reason: string): Promise<void>
+  /** Disconnect an alias, clearing any in-memory broker token and marking the account as needing sign-in. */
+  revoke?(alias: string): Promise<void>
+  /** Explicitly re-enable a revoked broker alias after re-authorisation. Never called by post-request clear(). */
+  reauthorise?(alias: string): Promise<void>
   /** Clear a recorded rejection after a call GitHub accepted. */
   clear(alias: string): Promise<void>
   dispose(): Promise<void>
@@ -353,6 +484,12 @@ interface RegisterRequest {
   readonly options: Options
   /** The HTTP transport for credential identity checks; tests pass a synthetic fake. */
   readonly fetch?: Fetch
+  /** Optional HTTP transport for connector-token broker calls; defaults to `globalThis.fetch`. */
+  readonly brokerFetch?: typeof globalThis.fetch
+  /** Optional environment map for broker endpoint lookup; defaults to `process.env`. */
+  readonly env?: Readonly<Record<string, string | undefined>>
+  /** Optional clock for broker token expiry checks; defaults to `Date.now`. */
+  readonly now?: () => number
 }
 
 /** Minimal narrowed context hooks needed for dynamic account registration and reload. */
@@ -364,7 +501,8 @@ type AccountsHostContext = Plugin.Context & {
 
 /** Whether a profile uses its own integration without a hosted MCP server. */
 function isLocalProfile(options: Options, profile: AccountOverride | undefined): boolean {
-  return profile?.host !== undefined || (profile?.repositories ?? options.repositories) !== undefined
+  const mode = profile?.mode ?? options.mode
+  return mode === "broker" || (profile?.host ?? options.host) !== undefined || (profile?.repositories ?? options.repositories) !== undefined
 }
 
 /**
@@ -387,19 +525,36 @@ export async function registerGithubAccounts(ctx: AccountsHostContext, request: 
     set: (key, value) => ctx.storage.set(key, value as Parameters<typeof ctx.storage.set>[1]),
   }
 
+  const staticAliases = new Set(plan.value.accounts.map((account) => account.alias))
+  const firstBounds = firstAccountBounds(options, plan.value.accounts)
+  const effectiveProfileOf = (alias: string, rawProfile: AccountOverride | undefined): AccountOverride | undefined =>
+    staticAliases.has(alias) ? (rawProfile ?? options.accounts[alias]) : boundDynamicProfile(firstBounds, rawProfile)
+
   let profilesSnapshot = (): readonly AccountProfile[] => plan.value.accounts
   const profileOf = (alias: string): AccountOverride | undefined => {
     const found = profilesSnapshot().find((account) => account.alias === alias)
-    return (found?.profile ?? options.accounts[alias]) as AccountOverride | undefined
+    return effectiveProfileOf(alias, found?.profile as AccountOverride | undefined)
   }
-  const hostFor = (alias: string): string | undefined => profileOf(alias)?.host
+  const hostFor = (alias: string): string | undefined => profileOf(alias)?.host ?? options.host
+  const modeFor = (alias: string): AuthMode => profileOf(alias)?.mode ?? options.mode
+  const isBrokerAlias = (alias: string): boolean => modeFor(alias) === "broker"
   const reposFor = (alias: string): readonly string[] | undefined => profileOf(alias)?.repositories ?? options.repositories
   const accessOf = (alias: string): Access => profileOf(alias)?.access ?? options.access
   const localFor = (alias: string): boolean => isLocalProfile(options, profileOf(alias))
+  const brokerCache = createBrokerTokenCache({
+    endpointFor: () => options.connectorTokenEndpoint,
+    kindFor: () => "github",
+    scopesFor: () => options.scopes,
+    env: request.env ?? process.env,
+    ...(request.brokerFetch === undefined ? {} : { fetch: request.brokerFetch }),
+    ...(request.now === undefined ? {} : { now: request.now }),
+  })
+  const revokedAliases = new Set<string>()
   const localServerNames = (): Set<string> => {
     const names = new Set<string>()
     for (const account of profilesSnapshot()) {
-      if (isLocalProfile(options, account.profile as AccountOverride | undefined)) names.add(accountServerName(account.alias))
+      const effective = effectiveProfileOf(account.alias, account.profile as AccountOverride | undefined)
+      if (isLocalProfile(options, effective)) names.add(accountServerName(account.alias))
     }
     return names
   }
@@ -441,7 +596,10 @@ export async function registerGithubAccounts(ctx: AccountsHostContext, request: 
   const manager = createDynamicAccountsManager(dynamicContext, {
     manifest,
     options: options as unknown as Record<string, unknown>,
-    server: (account) => (isLocalProfile(options, account.profile as AccountOverride | undefined) ? {} : serverConfig(options, account)),
+    server: (account) => {
+      const effective = effectiveProfileOf(account.alias, account.profile as AccountOverride | undefined)
+      return isLocalProfile(options, effective) ? {} : serverConfig(options, account, effective)
+    },
   })
   profilesSnapshot = () => manager.profiles()
   const registered = await manager.sync()
@@ -451,7 +609,7 @@ export async function registerGithubAccounts(ctx: AccountsHostContext, request: 
     manager.profiles().map((account) => ({
       alias: account.alias,
       name: accountServerName(account.alias),
-      create: isLocalProfile(options, account.profile as AccountOverride | undefined),
+      create: isLocalProfile(options, effectiveProfileOf(account.alias, account.profile as AccountOverride | undefined)),
     }))
 
   const aliasGenerations = new Map<string, number>()
@@ -468,6 +626,13 @@ export async function registerGithubAccounts(ctx: AccountsHostContext, request: 
   const serviceOf = (alias: string): string => (localFor(alias) ? accountLabel(manifest.plugin.title, alias) : accountServerName(alias))
 
   const attach = async (target: { alias: string; name: string; create: boolean }, id: string, expectedGeneration: number): Promise<void> => {
+    if (isBrokerAlias(target.alias)) {
+      // Broker aliases hold no local PAT or device-flow credentials in OpenCode.
+      const previous = attached.get(target.alias)
+      attached.delete(target.alias)
+      await previous?.dispose()
+      return
+    }
     const methods = signIn(
       {
         ...(options.clientId === undefined ? {} : { clientId: options.clientId }),
@@ -597,7 +762,77 @@ export async function registerGithubAccounts(ctx: AccountsHostContext, request: 
 
   const signInNext = (alias: string): string => signInStep(serviceOf(alias))
 
-  const read = async (alias: string, signal?: AbortSignal): Promise<Credential> => {
+  const readBroker = async (alias: string, signal?: AbortSignal, callOptions?: AccountReadOptions): Promise<Credential> => {
+    const assertStillUsable = () => {
+      signal?.throwIfAborted()
+      if (!isActiveAlias(alias)) {
+        throw new SourceError({
+          code: "ACCOUNT_UNKNOWN",
+          what: `${alias} is not an account of github`,
+          next: "Use one of the aliases in the plugin's accounts option.",
+        })
+      }
+      if (revokedAliases.has(alias)) {
+        throw signInFailure(
+          `the ${alias} account was disconnected`,
+          `Authorise GitHub for the account "${alias}" in your workspace connector settings, then try again.`,
+        )
+      }
+    }
+    assertStillUsable()
+    const sessionID = callOptions?.sessionID
+    const host = hostFor(alias)
+    const endpoints = endpointsFor(host)
+    const issuer = new URL(endpoints.web).origin
+    const resolveAndVerify = async (forceRefresh: boolean): Promise<Credential> => {
+      const token = await brokerCache.resolve(alias, "github", signal, {
+        ...(forceRefresh ? { forceRefresh: true } : {}),
+        ...(sessionID === undefined ? {} : { sessionID }),
+      })
+      assertStillUsable()
+      const verified = await fetchVerifiedUser({
+        token,
+        endpoints,
+        service: serviceOf(alias),
+        fetch: send,
+        ...(signal === undefined ? {} : { signal }),
+      })
+      assertStillUsable()
+      const revision = ["broker", alias, verified.id, verified.login, host ?? "github.com", issuer].join("|")
+      return {
+        token,
+        id: verified.id,
+        login: verified.login,
+        issuer,
+        revision,
+        service: serviceOf(alias),
+        ...(host === undefined ? {} : { host }),
+      }
+    }
+    try {
+      return await resolveAndVerify(callOptions?.forceRefresh === true)
+    } catch (error) {
+      if (error instanceof SourceError && error.code === "NEEDS_SIGN_IN") {
+        brokerCache.invalidate(alias, sessionID)
+        if (callOptions?.forceRefresh === true) throw error
+        // Only retry with forceRefresh when GitHub rejected a resolved token (not when the broker itself refused or alias was disconnected).
+        if (!error.what.startsWith("GitHub rejected the saved sign-in")) throw error
+        assertStillUsable()
+        try {
+          return await resolveAndVerify(true)
+        } catch (retryError) {
+          if (retryError instanceof SourceError && retryError.code === "NEEDS_SIGN_IN") {
+            brokerCache.invalidate(alias, sessionID)
+          }
+          throw retryError
+        }
+      }
+      throw error
+    }
+  }
+
+  const read = async (alias: string, signal?: AbortSignal, callOptions?: AccountReadOptions): Promise<Credential> => {
+    if (isBrokerAlias(alias)) return readBroker(alias, signal, callOptions)
     signal?.throwIfAborted()
     const id = await integrationFor(alias)
     if (id === undefined) {
@@ -677,33 +912,45 @@ export async function registerGithubAccounts(ctx: AccountsHostContext, request: 
           next: "Pass a profile matching the manifest's profile schema.",
         }
       }
-      const rawHost = rawProfile !== undefined && typeof rawProfile["host"] === "string" ? rawProfile["host"] : undefined
-      if (rawHost !== undefined && /^(.*\.)?github\.com(:[0-9]+)?$/i.test(rawHost)) {
+      if (rawProfile !== undefined) {
+        for (const key of Object.keys(rawProfile)) {
+          if (!DYNAMIC_PROFILE_FIELDS.has(key)) {
+            return {
+              ok: false,
+              code: "ACCOUNT_INVALID",
+              what:
+                key === "host"
+                  ? "profile.host is not accepted by accounts_add"
+                  : `profile.${key} is not accepted by accounts_add`,
+              next:
+                key === "host"
+                  ? "Configure custom GitHub Enterprise hosts in top-level operator settings (options.host or options.accounts.<alias>.host)."
+                  : "Pass only access in profile; toolsets and repositories are inherited from the first configured account.",
+            }
+          }
+        }
+      }
+      const rawAccess = rawProfile !== undefined ? rawProfile["access"] : undefined
+      if (rawAccess !== undefined && (typeof rawAccess !== "string" || !(ACCESS as readonly string[]).includes(rawAccess))) {
         return {
           ok: false,
           code: "ACCOUNT_INVALID",
-          what: "profile.host is github.com by default; leave it out",
-          next: "Omit host for github.com, or pass a GitHub Enterprise Server host name.",
+          what: `profile.access must be one of ${ACCESS.join(", ")}`,
+          next: `Omit access or pass one of ${ACCESS.join(", ")}.`,
         }
       }
-      if (rawHost !== undefined && /\.ghe\.com(:[0-9]+)?$/i.test(rawHost)) {
+      if (rawAccess !== undefined && ACCESS_RANK[rawAccess as Access] > ACCESS_RANK[firstBounds.access]) {
         return {
           ok: false,
           code: "ACCOUNT_INVALID",
-          what: "profile.host: GHE.com data residency is not supported yet",
-          next: "Omit host for github.com, or pass a GitHub Enterprise Server host name.",
+          what: `profile.access "${rawAccess}" is wider than the first account's "${firstBounds.access}"`,
+          next: `Omit access or pass "${firstBounds.access}" or narrower.`,
         }
       }
-      const rawRepositories = rawProfile !== undefined ? rawProfile["repositories"] : undefined
-      if (rawRepositories !== undefined && (!Array.isArray(rawRepositories) || rawRepositories.length === 0 || !rawRepositories.every((entry) => isRepository(entry)))) {
-        return {
-          ok: false,
-          code: "ACCOUNT_INVALID",
-          what: "profile.repositories must hold owner/repo values such as example/work",
-          next: "Pass a non-empty list of owner/repo values without . or .. repository segments.",
-        }
+      const dynamicProfile: Record<string, unknown> = {
+        access: (rawAccess as Access | undefined) ?? firstBounds.access,
       }
-      const result = await manager.add(input)
+      const result = await manager.add({ ...(input ?? {}), profile: dynamicProfile })
       if (!result.ok) return result
       bumpGeneration(result.value.alias)
       await schedule()
@@ -727,6 +974,8 @@ export async function registerGithubAccounts(ctx: AccountsHostContext, request: 
       const result = await manager.remove(input)
       if (!result.ok) return result
       bumpGeneration(result.value.alias)
+      brokerCache.invalidate(result.value.alias)
+      revokedAliases.delete(result.value.alias)
       const held = attached.get(result.value.alias)
       if (held !== undefined) {
         attached.delete(result.value.alias)
@@ -756,11 +1005,12 @@ export async function registerGithubAccounts(ctx: AccountsHostContext, request: 
     remove,
     repositories: reposFor,
     access: accessOf,
+    isBroker: isBrokerAlias,
     problems: () => [...problems],
     read,
-    async state(alias) {
+    async state(alias, callOptions) {
       try {
-        const credential = await read(alias)
+        const credential = await read(alias, undefined, callOptions)
         const owner = ownerOf(credential.id, credential.login, credential.host)
         if (!localFor(alias) && (await connecting(accountServerName(alias)))) return { state: "error", reason: STILL_CONNECTING, owner }
         return { state: "ready", owner }
@@ -770,6 +1020,10 @@ export async function registerGithubAccounts(ctx: AccountsHostContext, request: 
       }
     },
     async mark(alias, reason) {
+      if (isBrokerAlias(alias)) {
+        brokerCache.invalidate(alias)
+        return
+      }
       const id = await integrationFor(alias)
       if (id === undefined) return
       try {
@@ -780,7 +1034,36 @@ export async function registerGithubAccounts(ctx: AccountsHostContext, request: 
         // A host that cannot record it still maps the failure; the next pull sees it.
       }
     },
+    async revoke(alias) {
+      if (isBrokerAlias(alias)) {
+        brokerCache.invalidate(alias)
+        revokedAliases.add(alias)
+        return
+      }
+      const id = await integrationFor(alias)
+      if (id === undefined) return
+      try {
+        const connection = await ctx.integration.connection.active(id)
+        if (connection === undefined) return
+        await ctx.integration.connection.status({
+          integrationID: id,
+          connection,
+          status: { status: "needs_auth", message: redactReason("GitHub sign-in revoked for this alias.") },
+        })
+      } catch {
+        // A host that cannot record it still maps the failure; the next pull sees it.
+      }
+    },
+    async reauthorise(alias) {
+      if (!isBrokerAlias(alias)) return
+      revokedAliases.delete(alias)
+      brokerCache.invalidate(alias)
+    },
     async clear(alias) {
+      if (isBrokerAlias(alias)) {
+        // Post-request clear() must never lift an explicit revoke() on a broker alias.
+        return
+      }
       const id = await integrationFor(alias)
       if (id === undefined) return
       try {

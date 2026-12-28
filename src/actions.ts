@@ -715,7 +715,7 @@ function commitHandler(runtime: HandlerRuntime, action: ActionItem): MethodHandl
         if (!plain(plan) || plan["account"] !== call.account || plan["method"] !== "commit_revoke") {
           throw new SourceError({ code: "PLAN_INVALID", what: `${action.id}'s plan does not match this account`, next: "Plan again, then commit with the planId it answers." })
         }
-        await runtime.accounts.mark(call.account, "GitHub sign-in revoked for this alias.")
+        await (runtime.accounts.revoke?.(call.account) ?? runtime.accounts.mark(call.account, "GitHub sign-in revoked for this alias."))
         runtime.statusState.lastAccounts.set(call.account, "needs_sign_in")
         await call.bus.emit("account", { account: call.account, state: "needs_sign_in" })
         return { trust: "untrusted", output: { account: call.account, revoked: true } }
