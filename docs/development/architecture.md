@@ -111,7 +111,7 @@ automatically, and leaves the plan consumed so a replay is `PLAN_USED`; the plug
 
 ## Contract modules
 
-The plugin ships `capabilities.version: 2` and consumes `@we-the-rebel-alliance/plugin-contract` `v0.0.0-beta.5`, at commit `3081bcae078bbaa07cdee097e6dc96427004bce5`:
+The plugin ships `capabilities.version: 2` and consumes `@we-the-rebel-alliance/plugin-contract` `v0.0.0-beta.6`, at commit `c8fbd1b6d9af4bdb8459ef82f6979051c16aed23`:
 
 - **Manifest and schemas** validate `capabilities` with `checkManifest`; presentation title, summary, icons and source
   service labels stay outside the consent projection, and every other declaration field stays inside it.
