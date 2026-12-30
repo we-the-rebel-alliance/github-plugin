@@ -4,10 +4,11 @@
  *
  * Triggering Actions workflow work uses Actions minutes, and Copilot assignments or reviews use Copilot capacity.
  * `merge_pull_request`, `create_pull_request` and `issue_write` overlap declared GitHub actions (which use the API
- * directly) and ask freshly every time without refusing their broader raw inputs. `create_or_update_file` and
- * `push_files` write directly to a branch, so they ask every time too. `create_gist` asks every time because anyone
- * with the link can open a secret gist. `create_repository` asks every time unless `private: true`. `label_write` and
- * `projects_write` ask as `delete` when `method` starts with `delete`.
+ * directly). `create_or_update_file` and `push_files` write directly to a branch. `create_gist` publishes content
+ * anyone with the link can open; `create_repository` is public unless `private: true`. `label_write` and
+ * `projects_write` delete when `method` starts with `delete`. The classifier gives each tool its exact class for the
+ * access rules and the per-call checks; v0.8.3's allow-by-default policy lets them run under `all`, while
+ * `ask-changes` asks before every mutating call and `read-only` denies every non-read call.
  */
 type MethodClass = "read" | "write" | "send" | "share" | "delete" | "admin" | "export"
 

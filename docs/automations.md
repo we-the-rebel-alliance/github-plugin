@@ -27,9 +27,9 @@ second so a consumer may save the cursor and the next read retries that stream a
 
 Subscribe to `rpc.github.changed` to re-read sooner: the plugin emits it after its own accepted write (a typed commit or
 `commit_api`). The event carries no content; re-read the source through `events_list`. A direct `api` write is refused,
-and raw MCP mutations follow their classes: strict classes and quota-spending calls ask every time, ordinary writes
-follow the person's rules, and `read-only` denies every non-read call. An alias with a `repositories` ceiling refuses
-the whole-account activity feed.
+and raw MCP mutations keep their classes: `all` allows them by default, `ask-changes` asks before every mutating call,
+`read-only` denies every non-read call, and the person's OpenCode rules still apply. An alias with a `repositories`
+ceiling refuses the whole-account activity feed.
 
 ## A recipe
 

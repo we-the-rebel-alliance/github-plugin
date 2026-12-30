@@ -10,15 +10,16 @@ The plugin is one `Plugin.define` entry, one `register` call, and one provider d
 | Manifest | `src/manifest.ts` | reads `package.json` `capabilities`, checks it with the contract's manifest module |
 | Accounts | `src/accounts.ts` | the `mcp` mechanism per alias, the Enterprise integration, the sign-in methods, credential resolution, status states |
 | Actions | `src/actions.ts` | every action's plan and commit: `github.api`'s API answer, `github.revoke`'s local forget, and the typed actions built from `src/typed-actions.ts` |
-| Typed actions | `src/typed-actions.ts` | one input schema, one checked call and the words a person reads for each of the ten typed actions; a builder does no I/O |
+| Typed actions | `src/typed-actions.ts` | one input schema, one checked call and the words a person reads for each of the sixteen typed actions; a builder does no I/O |
 | Grants | `src/grant.ts` | the host's published Ed25519 action key, and the durable `grant:jti:` single-use ledger over OpenCode storage |
 | Skills | `src/skills.ts` | reads every `skills/<name>/SKILL.md`, parses its YAML frontmatter (including `>` and `\|` block scalars), checks it and registers it through `ctx.skill.transform` |
-| Handlers | `src/handlers/` | one file per method: `status`, `probe`, `events_list`, `issues`, `notifications`, `api`; the action methods come from `src/actions.ts` |
+| Handlers | `src/handlers/` | one file per method: `status`, `probe`, `events_list`, `issues`, `releases`, `runs`, `workflows`, `repos`, `notifications`, `api`; the action methods come from `src/actions.ts` |
 | Repository restrictions | `src/repositories.ts` | the shared `owner/repo` grammar and the configured/source-scope ceiling checks |
-| Provider | `src/provider/` | GitHub's REST and GraphQL client, the activity feed algorithm, the issues table, the notifications inbox, device flow, endpoints |
+| Provider | `src/provider/` | GitHub's REST and GraphQL client, the activity feed algorithm, the issues and table snapshots, the notifications inbox, device flow, endpoints |
 
-`register` wires doors 1 to 3: one agent tool per plugin method (`status`, `probe`, `events_list`, `issues`,
-`notifications`, `api`, and each action's `plan_*` and `commit_*`) in the `github` namespace, the same tools in Code Mode,
+`register` wires doors 1 to 3: one agent tool per plugin method (`status`, `probe`, `events_list`, `issues`, `releases`,
+`runs`, `workflows`, `repos`, `notifications`, `api`, and each action's `plan_*` and `commit_*`) in the `github` namespace,
+the same tools in Code Mode,
 one RPC id `github`, the bus events, and the access rules from `capabilities.methods` and `options.access`. The 98
 pass-through `mcp:<tool>` methods are the vendor MCP server's own
 tools; the plugin classifies them for the access rules and does not register or proxy them. No handler touches
@@ -71,7 +72,8 @@ Email observations also keep their original case.
 
 `src/provider/issues.ts` sends one GraphQL read that selects only the issue and pull request fields a dashboard shows.
 It maps both connections to the contract's `table` output, newest update first, and refuses an answer over the inline
-limit rather than cutting it.
+limit rather than cutting it. `src/provider/tables.ts` reads releases, Actions workflow runs, Actions workflow
+definitions and the signed-in user's repositories through REST and maps each list to the same `table` output.
 
 `src/provider/device-flow.ts` implements RFC 8628 device flow, the GitHub App token refresh, the token identity check
 and the installation count. No client secret is used.
@@ -86,11 +88,11 @@ revalidates the commit method, account, the reviewed output, the checked input a
 then dispatches under the plan. An app previews the action and asks the person; it then
 commits with the plan id and a host-signed action grant, which `register` verifies before the handler runs. The action's
 declared output is an `anyOf` of the preview shape and the API answer shape, so `act()` can check each phase against
-the same declaration. Pass-through `mcp:` methods work by class, and `src/mcp-classify.ts` forces a fresh question for
-the Actions and Copilot quota-spending tools; `plan_*` and `commit_*` methods ask for explicit confirmation at `all`
-and `ask-changes`, and commits are denied under `read-only`.
+the same declaration. Pass-through `mcp:` methods keep their classes and the per-call classifier; under `all` every
+method the manifest does not deny is allowed by default, under `ask-changes` every mutating method asks, and under
+`read-only` every mutating method is denied.
 
-The other ten actions are typed. `src/typed-actions.ts` holds, for each one, its input schema as JSON Schema 2020-12
+The other sixteen actions are typed. `src/typed-actions.ts` holds, for each one, its input schema as JSON Schema 2020-12
 and one builder that checks the input and answers the one REST call or GraphQL mutation it sends, with the sentences a person reads. A
 builder does no I/O, so a preview cannot write (for `github.pr-automerge`, the pull request node id is resolved at commit time). Every path segment is checked against the characters GitHub sends as
 themselves and then encoded, and a branch name refuses a leading hyphen and an empty or `..` segment, so nothing a caller
@@ -112,20 +114,21 @@ automatically, and leaves the plan consumed so a replay is `PLAN_USED`; the plug
 
 ## Contract modules
 
-The plugin ships `capabilities.version: 2` and consumes `@we-the-rebel-alliance/plugin-contract` `v0.8.1`, at commit `ac7885054679c116c4df5633dfd6a258063fd324`:
+The plugin ships `capabilities.version: 2` and consumes `@we-the-rebel-alliance/plugin-contract` `v0.8.3`, at commit `cccf84a31421717b335bde9f7d06bf86e5a863ec`:
 
 - **Manifest and schemas** validate `capabilities` with `checkManifest`; presentation title, summary, icons and source
   service labels stay outside the consent projection, and every other declaration field stays inside it.
-- **Source binding and scope** declare `repositories` on `github.issues` and `github.pulls` and bind every snapshot
-  param to `github.<source>.<param>` authority capabilities, including filters, defaults and page bounds. The handler
-  checks each combined `owner/repo` pair against the exact selected set before any provider call, refusing pair
-  substitution and cross products. `github.notifications` binds `limit` to `"github.notifications.limit"` and accepts
-  whole-source consent only. The plugin never invents a local grant or treats caller JSON as proof of an account, grant
+- **Source binding and scope** declare `repositories` on `github.issues`, `github.pulls`, `github.releases`,
+  `github.runs` and `github.workflows` and bind every snapshot param to `github.<source>.<param>` authority capabilities,
+  including filters, defaults and page bounds. The handler checks each combined `owner/repo` pair against the exact
+  selected set before any provider call, refusing pair substitution and cross products. `github.notifications` and
+  `github.repos` bind `limit` to `"github.notifications.limit"` and `"github.repos.limit"` and accept whole-source consent
+  only. The plugin never invents a local grant or treats caller JSON as proof of an account, grant
   or identity, and relies on the host session fence, grant revision and credential bound to the account.
 - **Actions and plans** use the contract's single-use 15-minute plan store and host-signed grant verifier. The plugin
-  requires plans for direct `api` writes, keeps raw MCP mutations on their class rules with forced questions for
-  quota-spending tools, rebuilds and revalidates commit input and classification, and reports ambiguous commit failures
-  as uncertain with no automatic retry. A completed plan replays its first result once; a failed uncertain plan is
+  requires plans for direct `api` writes, keeps raw MCP mutations on their class rules and per-call classifier, rebuilds
+  and revalidates commit input and classification, and reports ambiguous commit failures as uncertain with no automatic
+  retry. A completed plan replays its first result once; a failed uncertain plan is
   `PLAN_USED`.
 - **Host checks** target OpenCode `2.6.7` and keep `tested` empty until a release build passes verification. Another
   version still starts and `status` reports it as untested; only a missing required host function refuses, naming it.

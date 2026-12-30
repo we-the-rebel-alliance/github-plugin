@@ -11,6 +11,10 @@ import { accountsAddHandler, accountsRemoveHandler } from "./accounts-manage.ts"
 import { apiHandler } from "./api.ts"
 import { eventsListHandler } from "./events-list.ts"
 import { issuesHandler } from "./issues.ts"
+import { releasesHandler } from "./releases.ts"
+import { reposHandler } from "./repos.ts"
+import { runsHandler } from "./runs.ts"
+import { workflowsHandler } from "./workflows.ts"
 import { notificationsHandler } from "./notifications.ts"
 import { probeHandler } from "./probe.ts"
 import { statusHandler } from "./status.ts"
@@ -28,6 +32,10 @@ export function handlersFor(runtime: HandlerRuntime): HandlerTable {
     probe: probeHandler(runtime),
     events_list: eventsListHandler(runtime),
     issues: issuesHandler(runtime),
+    releases: releasesHandler(runtime),
+    runs: runsHandler(runtime),
+    workflows: workflowsHandler(runtime),
+    repos: reposHandler(runtime),
     notifications: notificationsHandler(runtime),
     api: apiHandler(runtime),
     ...actionHandlers(runtime),

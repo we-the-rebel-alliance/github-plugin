@@ -22,9 +22,9 @@ plugin does not serve is `ACCOUNT_UNKNOWN`. Never assume an alias exists.
 - A GitHub Enterprise alias (`host` in its profile) has no pass-through tools; use `tools.github.api` with that account.
   An alias with a `repositories` restriction also has no pass-through tools, because the vendor tools cannot enforce a
   per-repository ceiling; use the repository-scoped methods or `api` with that account.
-- Raw MCP mutations work by class: send, delete, admin and export calls ask every time, the quota-spending Actions
-  and Copilot tools ask every time through the per-call classifier, ordinary writes follow the person's rules, and
-  `read-only` denies every non-read call. Prefer the typed action or `plan_api` then `commit_api` for reviewed changes.
+- Raw MCP mutations work by class: `all` allows them by default, `ask-changes` asks before every mutating call, and
+  `read-only` denies every non-read call; the person's OpenCode rules and `effect: "deny"` still apply. Prefer the typed
+  action or `plan_api` then `commit_api` for reviewed changes.
 
 ## Reading
 
@@ -35,6 +35,11 @@ plugin does not serve is `ACCOUNT_UNKNOWN`. Never assume an alias exists.
 - `tools.github.notifications` reads the newest notifications as an `inbox` snapshot: id, title, repository, time and a
   page for each, with an unread thread marked `important`. Use it to show the inbox at a glance; the `github.notifications`
   source binds the same read to a dashboard.
+- `tools.github.releases`, `tools.github.runs`, `tools.github.workflows` and `tools.github.repos` read a repository's
+  releases, Actions workflow runs, Actions workflow definitions and the signed-in user's repositories as `table`
+  snapshots behind `github.releases`, `github.runs`, `github.workflows` and `github.repos`. The repository-scoped reads
+  take `owner`, `repo`, `limit` and `scope`; `repos` takes `limit` only and is refused when a `repositories` ceiling is
+  set.
 - `tools.github.issues` lists one repository's issues and pull requests as a `table` snapshot; passing `kind: "pull_requests"`
   is the read behind `github.pulls`. A source grant for `github.issues` or `github.pulls` may restrict `repositories` as
   an exact set of `owner/repo` values; the combined owner/repo pair must be one selected value, never a mix of one
@@ -54,16 +59,19 @@ plugin does not serve is `ACCOUNT_UNKNOWN`. Never assume an alias exists.
 
 Every change is previewed, then committed with a plan and explicit confirmation. `tools.github.api` is a read method:
 for a REST or GraphQL write use `plan_api` then `commit_api`. For a comment, an issue, a review, a merge, a pull
-request, a label or a notification, prefer the typed action: `plan_comment`, `plan_issue_create`, `plan_issue_update`,
-`plan_pr_review`, `plan_pr_merge`, `plan_pr_create`, `plan_label_add` or `plan_notification_read`, then commit the
-`planId` the preview answers. A preview writes nothing and never confirms the change.
+request, a label, a notification, a branch, a workflow dispatch, a release, a pull request update, closing an issue or
+requesting reviewers, prefer the typed action: `plan_comment`, `plan_issue_create`, `plan_issue_update`,
+`plan_pr_review`, `plan_pr_merge`, `plan_pr_create`, `plan_label_add`, `plan_notification_read`,
+`plan_branch_create`, `plan_workflow_dispatch`, `plan_release_create`, `plan_pr_update`, `plan_issue_close` or
+`plan_pr_reviewer_request`, then commit the `planId` the preview answers. A preview writes nothing and never confirms the
+change.
 
 Under `access: "read-only"`, every non-read method is denied, including `commit_*` and `api`; a preview is a read but
-cannot be committed. Under `access: "ask-changes"` and `all`, commits and `api` still require explicit confirmation
-because they are declared `effect: "ask"`. Raw MCP mutations work by class: strict-class and quota-spending calls ask
-every time, ordinary non-spending writes follow the person's rules, and `read-only` denies every non-read call. Tell the
-person what a change will do before you plan it; a refusal is the person's answer, never something to retry with
-another route.
+cannot be committed. `access: "all"` (the default) allows every method the manifest does not deny; `access:
+"ask-changes"` asks before every mutating method. `effect: "deny"` and the person's own OpenCode rules always apply.
+Raw MCP mutations work by class: `all` allows them by default, `ask-changes` asks before every mutating call, and
+`read-only` denies every non-read call. Tell the person what a change will do before you plan it; a refusal is the
+person's answer, never something to retry with another route.
 
 No action declares an undo action: no change is promised reversible, and a merge cannot be undone from this plugin. Say
 so before you plan it. A commit whose outcome is uncertain (for example a dropped connection after dispatch) must not be

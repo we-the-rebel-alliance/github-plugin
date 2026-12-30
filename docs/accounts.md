@@ -27,7 +27,7 @@ Accounts are held by the **mcp** mechanism: the vendor's MCP server holds them.
 GitHub's hosted MCP server has no dynamic client registration. The plugin replaces its generic OAuth method with
 GitHub device flow (when `clientId` is set) and a fine-grained personal access token, on the server's own integration.
 The MCP transport sends that credential as the Bearer token, and the plugin reads the same credential for `api`,
-`events_list`, `issues`, `notifications` and `probe`.
+`events_list`, `issues`, `releases`, `runs`, `workflows`, `repos`, `notifications` and `probe`.
 
 A GitHub App with expiring user tokens is renewed by the sign-in method's refresh hook. A rejected renewal, and a
 `probe` or `api` call GitHub answers 401, marks the connection as needing sign-in: the next call is `NEEDS_SIGN_IN` and
@@ -76,7 +76,7 @@ state, owner or redacted problem without failing on one bad alias.
 The pass-through MCP read tools are permitted per alias: `github-work_*` for `work`, `github-personal_*` for `personal`
 and `"github_*"` for `default`. The derivation is the contract's `serverOf` and `toolAction`, so a rule or grant for one
 alias cannot reach another alias's tool. The hosted servers send `X-MCP-Readonly: true` only when that alias's access
-level is `read-only`. Raw MCP mutations work by class: send, delete, admin and export calls ask every time, the
-quota-spending Actions and Copilot tools ask every time through the per-call classifier, ordinary writes follow the
-person's rules, and `read-only` denies every non-read call. Use a typed action or `plan_api` then `commit_api` for
-reviewed changes. An Enterprise or repository-restricted alias registers no MCP server.
+level is `read-only`. Raw MCP mutations keep their classes for the access rules and the per-call classifier: `all`
+allows them by default, `ask-changes` asks before every mutating call, `read-only` denies every non-read call, and the
+person's own OpenCode rules still apply. Use a typed action or `plan_api` then `commit_api` for reviewed changes. An
+Enterprise or repository-restricted alias registers no MCP server.

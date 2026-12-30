@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.0.13] - 2026-12-30
+
+- Updates `@we-the-rebel-alliance/plugin-contract` to `v0.8.3` (`cccf84a31421717b335bde9f7d06bf86e5a863ec`) and rebuilds the bundle. Permissions are allow-by-default under `access: "all"`; `ask-changes` prompts for mutating methods, `read-only` denies them, and `effect: "deny"` plus the person's OpenCode rules always apply. The old manifest-level `effect: "ask"` declarations are removed.
+- Adds four `table` snapshot sources with real handlers and tests: `github.releases` (`releases`), `github.runs` (`runs`), `github.workflows` (`workflows`) scoped by repository, and `github.repos` (`repos`) for the signed-in user's repositories.
+- Adds six typed plan-and-commit actions: `github.branch-create`, `github.workflow-dispatch`, `github.release-create`, `github.pr-update`, `github.issue-close` and `github.pr-reviewer-request`, bringing the manifest to eighteen actions and 147 methods.
+- Updates the security, configuration, capabilities, architecture, testing and skill guidance for allow-by-default permissions and the new sources and actions.
+
 ## 0.0.12 (2026-12-28)
 
 - Updates `@we-the-rebel-alliance/plugin-contract` to `v0.8.1` (`ac7885054679c116c4df5633dfd6a258063fd324`) and rebuilds the bundle.

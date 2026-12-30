@@ -67,6 +67,6 @@ A profile with `host` names a GitHub Enterprise Server:
 GitHub does not host an MCP server for an Enterprise Server, so that alias gets an integration of its own under the same
 name, with the same two sign-in methods, and `api` (reads, with writes through `plan_api` and `commit_api`) and the
 typed actions are its tools. No pass-through MCP tools exist for it, and the same applies to an alias with a
-`repositories` ceiling. Raw MCP mutations work by class for every alias; strict-class and quota-spending calls ask every
-time, ordinary writes follow the person's rules, and `read-only` denies every non-read call. Use a typed action or
-`plan_api` then `commit_api` for reviewed changes.
+`repositories` ceiling. Raw MCP mutations keep their classes for every alias: `all` allows them by default,
+`ask-changes` asks before every mutating call, `read-only` denies every non-read call, and the person's OpenCode rules
+still apply. Use a typed action or `plan_api` then `commit_api` for reviewed changes.

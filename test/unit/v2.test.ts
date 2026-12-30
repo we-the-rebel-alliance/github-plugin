@@ -39,9 +39,9 @@ test("the installed manifest is v2, private, exact-host and carries complete act
   const checked = checkManifest(manifest)
   assert.equal(checked.ok, true, checked.ok ? "" : checked.problems.join("; "))
   assert.equal(manifest.version, 2)
-  assert.equal(version, "0.0.12")
+  assert.equal(version, "0.0.13")
   assert.deepEqual(manifest.plugin.host, { opencode: "2.6.7", tested: [] })
-  assert.equal(manifest.sources.length, 4)
+  assert.equal(manifest.sources.length, 8)
   for (const source of manifest.sources) {
     assert.equal(source.private, true, source.id)
     assert.equal(source.category, "code", source.id)
@@ -68,7 +68,7 @@ test("the installed manifest is v2, private, exact-host and carries complete act
   assert.equal(findSource(manifest, "github.activity")?.scope, undefined)
   assert.equal(findSource(manifest, "github.notifications")?.scope, undefined)
 
-  assert.equal(manifest.actions.length, 12)
+  assert.equal(manifest.actions.length, 18)
   for (const action of manifest.actions) {
     assert.ok(action.title.length > 0 && action.title.length <= 80, action.id)
     assert.ok(action.description.length > 0 && action.description.length <= 300, action.id)
@@ -92,6 +92,12 @@ test("the installed manifest is v2, private, exact-host and carries complete act
     "github.notification-read": ["local"],
     "github.pr-automerge": ["notify", "irreversible"],
     "github.assign": ["notify"],
+    "github.branch-create": ["notify"],
+    "github.workflow-dispatch": ["notify"],
+    "github.release-create": ["notify"],
+    "github.pr-update": ["notify"],
+    "github.issue-close": ["notify"],
+    "github.pr-reviewer-request": ["notify"],
   })
 })
 

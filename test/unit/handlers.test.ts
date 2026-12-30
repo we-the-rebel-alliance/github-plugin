@@ -24,7 +24,7 @@ test("status reports the plugin, the host, both aliases and a ready state", asyn
   const sent: Sent[] = []
   const answer = (await run(runtime, "status", {}, "work", sent)) as Record<string, unknown>
   assert.equal(answer["name"], "github")
-  assert.equal(answer["version"], "0.0.12")
+  assert.equal(answer["version"], "0.0.13")
   assert.deepEqual(answer["host"], {
     version: "2.6.7",
     range: "2.6.7",
@@ -431,4 +431,59 @@ test("the handler passes consent, grant and account revisions into the cursor fe
     () => switchedHandler.run({ cursor: initial.cursor }, callFor("work")),
     (error: unknown) => error instanceof SourceError && error.code === "CURSOR_INVALID",
   )
+})
+
+test("releases, runs, workflows and repos answer table snapshots, with scope and ceiling checks", async () => {
+  const fake = createFakeGitHub()
+  const runtime = runtimeFor({ overrides: { provider: createProvider({ deviceSignIn: true, fetch: fake.fetch }) } })
+  const releases = (await run(runtime, "releases", { owner: "example", repo: "work", limit: 1 }, "work")) as {
+    account: string
+    trust: string
+    data: { columns: { key: string }[]; rows: Record<string, unknown>[] }
+  }
+  assert.equal(releases.account, "work")
+  assert.equal(releases.trust, "untrusted")
+  assert.deepEqual(releases.data.columns.map((column) => column.key), ["tag", "name", "draft", "prerelease", "published_at", "author", "url"])
+  assert.deepEqual(releases.data.rows.map((row) => [row["tag"], row["draft"]]), [["v1.2.0", false]])
+
+  const workflows = (await run(runtime, "workflows", { owner: "example", repo: "work" }, "work")) as {
+    data: { rows: Record<string, unknown>[] }
+  }
+  assert.deepEqual(workflows.data.rows.map((row) => row["name"]), ["CI", "Release"])
+
+  const runs = (await run(runtime, "runs", { owner: "example", repo: "work" }, "work")) as {
+    data: { rows: Record<string, unknown>[] }
+  }
+  assert.deepEqual(runs.data.rows.map((row) => [row["id"], row["status"]]), [[8001, "completed"], [8002, "in_progress"]])
+
+  const repos = (await run(runtime, "repos", { limit: 2 }, "work")) as { data: { rows: Record<string, unknown>[] } }
+  assert.deepEqual(repos.data.rows.map((row) => row["full_name"]), ["example/work", "ana/personal"])
+
+  await assert.rejects(
+    () => run(runtime, "releases", { owner: "example", repo: "work", scope: { repositories: ["example/other"] } }, "work"),
+    (error: unknown) => error instanceof SourceError && error.code === "PERMISSION_DENIED",
+  )
+  for (const input of [{}, { owner: "example" }, { owner: "example", repo: "work", limit: 101 }, { owner: "example", repo: "work", scope: {} }]) {
+    await assert.rejects(
+      () => run(runtime, "runs", input, "work"),
+      (error: unknown) => error instanceof SourceError && error.code === "INPUT_INVALID",
+      JSON.stringify(input),
+    )
+  }
+  await assert.rejects(
+    () => run(runtime, "repos", { scope: { repositories: ["example/work"] } }, "work"),
+    (error: unknown) => error instanceof SourceError && error.code === "INPUT_INVALID",
+  )
+
+  const ceilingFake = createFakeGitHub()
+  const ceilingRuntime = runtimeFor({
+    options: { accounts: { work: {} }, repositories: ["example/work"] },
+    overrides: { provider: createProvider({ deviceSignIn: true, fetch: ceilingFake.fetch }) },
+  })
+  await assert.rejects(
+    () => run(ceilingRuntime, "repos", {}, "work"),
+    (error: unknown) => error instanceof SourceError && error.code === "PERMISSION_DENIED",
+  )
+  const allowed = (await run(ceilingRuntime, "releases", { owner: "example", repo: "work" }, "work")) as { data: { rows: unknown[] } }
+  assert.ok(allowed.data.rows.length > 0)
 })

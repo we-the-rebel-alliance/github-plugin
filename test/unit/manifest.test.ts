@@ -19,9 +19,9 @@ const REPOSITORIES_SCOPE = {
   describe: "Repositories to read, each written as owner/repo.",
 }
 
-test("the package is the github plugin at 0.0.12", () => {
+test("the package is the github plugin at 0.0.13", () => {
   assert.equal(packageName, "@we-the-rebel-alliance/github-plugin")
-  assert.equal(version, "0.0.12")
+  assert.equal(version, "0.0.13")
   assert.equal(manifest.plugin.name, "github")
   assert.equal(manifest.plugin.title, "GitHub")
   assert.equal(manifest.plugin.vendor.id, "github")
@@ -35,13 +35,13 @@ test("the manifest is the contract's, and the namespace line fits its budget", (
   assert.deepEqual(manifest.plugin.host.tested, [])
 })
 
-test("every callable is declared once: 131 methods, the inventory's classes", () => {
-  assert.equal(methods.length, 131)
+test("every callable is declared once: 147 methods, the inventory's classes", () => {
+  assert.equal(methods.length, 147)
   const classes = methods.reduce<Record<string, number>>((counts, [, item]) => {
     counts[item.class] = (counts[item.class] ?? 0) + 1
     return counts
   }, {})
-  assert.deepEqual(classes, { read: 79, write: 37, send: 7, delete: 2, admin: 6 })
+  assert.deepEqual(classes, { read: 89, write: 43, send: 7, delete: 2, admin: 6 })
   assert.equal(methods.filter(([name]) => name.startsWith("mcp:")).length, 98)
   assert.equal(new Set(methods.map(([name]) => name)).size, methods.length)
 })
@@ -76,13 +76,12 @@ test("a pass-through tool's operation is its own name, and the dangerous names c
   assert.equal(manifest.methods["mcp:custom_properties_write"]?.class, "admin")
   for (const [name, item] of methods) {
     if (!name.startsWith("mcp:") || item.class === "read") continue
-    const strict = ["send", "share", "delete", "admin", "export"].includes(item.class)
-    assert.equal(item.effect, strict ? "ask" : undefined, name)
+    assert.equal(item.effect, undefined, name)
   }
 })
 
 test("the activity source is declared once, with its service, operations and limits", () => {
-  assert.equal(manifest.sources.length, 4)
+  assert.equal(manifest.sources.length, 8)
   const source = manifest.sources[0]!
   assert.equal(source.id, "github.activity")
   assert.equal(source.kind, "events")
@@ -183,6 +182,41 @@ test("the notifications source is an inbox snapshot read by the notifications me
   assert.equal(manifest.methods["notifications"]?.class, "read")
 })
 
+test("the new repository table sources declare their params, scope and whole-account limits", () => {
+  for (const [id, method, operation, scope] of [
+    ["github.releases", "releases", "releases.list", true],
+    ["github.runs", "runs", "actions.runs.list", true],
+    ["github.workflows", "workflows", "actions.workflows.list", true],
+    ["github.repos", "repos", "repos.list", false],
+  ] as const) {
+    const source = manifest.sources.find((item) => item.id === id)
+    assert.ok(source !== undefined, id)
+    assert.equal(source.kind, "snapshot", id)
+    if (source.kind !== "snapshot") continue
+    assert.equal(source.output, "table", id)
+    assert.equal(source.method, method, id)
+    assert.equal(source.category, "code", id)
+    assert.equal(source.private, true, id)
+    assert.equal(source.cost?.class, "free", id)
+    assert.deepEqual(source.signals, ["bus"], id)
+    assert.equal(source.maxBytes, 262_144, id)
+    assert.deepEqual(source.operations, [operation], id)
+    assert.equal(source.params?.["limit"]?.maximum, 100, id)
+    assert.equal(source.params?.["limit"]?.default, 50, id)
+    assert.deepEqual(source.params?.["limit"]?.binding, { kind: "authority", capability: `${id}.limit` }, id)
+    if (scope) {
+      assert.equal(source.params?.["owner"]?.required, true, id)
+      assert.equal(source.params?.["repo"]?.required, true, id)
+      assert.deepEqual(source.params?.["owner"]?.binding, { kind: "authority", capability: `${id}.owner` }, id)
+      assert.deepEqual(source.params?.["repo"]?.binding, { kind: "authority", capability: `${id}.repo` }, id)
+      assert.ok(source.scope !== undefined, id)
+    } else {
+      assert.equal(source.params?.["owner"], undefined, id)
+      assert.equal(source.scope, undefined, id)
+    }
+  }
+})
+
 /** Every property an action's input schema declares, recursively, must carry a title. */
 function untitledProperties(schema: unknown, path: string): string[] {
   if (typeof schema !== "object" || schema === null) return []
@@ -217,6 +251,12 @@ test("the plugin's own writes are declared as actions, and pass-through tools ar
     "github.notification-read",
     "github.pr-automerge",
     "github.assign",
+    "github.branch-create",
+    "github.workflow-dispatch",
+    "github.release-create",
+    "github.pr-update",
+    "github.issue-close",
+    "github.pr-reviewer-request",
   ])
   const action = manifest.actions[0]!
   assert.equal(action.id, "github.api")
@@ -276,7 +316,21 @@ test("every typed action names its own preview and commit, with a titled input, 
     assert.ok(action.description.length > 0 && action.description.length <= 500, action.id)
     assert.ok(Array.isArray(action.effects) && action.effects.length > 0, action.id)
   }
-  for (const id of ["github.comment", "github.issue-create", "github.issue-update", "github.pr-review", "github.pr-create", "github.label-add", "github.assign"]) {
+  for (const id of [
+    "github.comment",
+    "github.issue-create",
+    "github.issue-update",
+    "github.pr-review",
+    "github.pr-create",
+    "github.label-add",
+    "github.assign",
+    "github.branch-create",
+    "github.workflow-dispatch",
+    "github.release-create",
+    "github.pr-update",
+    "github.issue-close",
+    "github.pr-reviewer-request",
+  ]) {
     assert.deepEqual(manifest.actions.find((held) => held.id === id)?.effects, ["notify"], id)
   }
   for (const id of ["github.revoke", "github.notification-read"]) {
@@ -286,7 +340,7 @@ test("every typed action names its own preview and commit, with a titled input, 
 
 test("every commit takes only { planId }, so it is declared accounts: none and refuses an account", () => {
   const commits = methods.filter(([, item]) => item.commits !== undefined)
-  assert.equal(commits.length, 12)
+  assert.equal(commits.length, 18)
   for (const [name, item] of commits) {
     assert.equal(item.accounts, "none", name)
     // The register's commit input is { planId } alone, so an account in it is a bad input, not an ignored field.

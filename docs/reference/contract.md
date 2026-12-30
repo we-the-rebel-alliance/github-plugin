@@ -26,18 +26,18 @@ typed action.
 
 ## Publishes
 
-A GitHub prerelease for each beta tag `vX.Y.Z-beta`, from `v0.0.0-beta`. The release is not an npm package. It carries:
+A GitHub release for each plain tag `vX.Y.Z`. The release is not an npm package. It carries:
 
 | File | Version |
 |---|---|
-| `we-the-rebel-alliance-github-plugin-<version>.tgz` | the plugin at package version X.Y.Z-beta (or X.Y.Z), with its `capabilities` manifest at version 2 |
+| `we-the-rebel-alliance-github-plugin-<version>.tgz` | the plugin at package version X.Y.Z, with its `capabilities` manifest at version 2 |
 | `conformance.json` | the plugin-contract v0 conformance report |
 | `SHA256SUMS` | the SHA-256 digest of each file above |
 
 A host installs the plugin from the tag:
 
 ```sh
-opencode plugin add github:we-the-rebel-alliance/github-plugin#v0.0.12
+opencode plugin add github:we-the-rebel-alliance/github-plugin#v0.0.13
 ```
 
 [Release](../development/release.md) has the cut.
@@ -46,7 +46,7 @@ opencode plugin add github:we-the-rebel-alliance/github-plugin#v0.0.12
 
 | What | Version | Pin |
 |---|---|---|
-| `@we-the-rebel-alliance/plugin-contract` | `v0.8.1` | commit `ac7885054679c116c4df5633dfd6a258063fd324` in `package-lock.json` |
+| `@we-the-rebel-alliance/plugin-contract` | `v0.8.3` | commit `cccf84a31421717b335bde9f7d06bf86e5a863ec` in `package-lock.json` |
 | `@opencode/plugin` | `2.6.7` | `sha512-oaUwbLi08Z20C5h7dMiwRS+VTRkE6iWk4ib2aPaUklMLzQ/BGIM3XF1di/RWt1JZXWQM9rzw1hQQkZv9LS9ILw==` in `package-lock.json` |
 | GitHub's hosted MCP server | `https://api.githubcopilot.com/mcp/` | the server GitHub hosts; the alias's credential selects the account |
 | GitHub's REST API | `2022-11-28` | the `X-GitHub-Api-Version` header |

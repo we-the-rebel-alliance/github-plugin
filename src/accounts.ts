@@ -575,7 +575,9 @@ export async function registerGithubAccounts(ctx: AccountsHostContext, request: 
         const removes: string[] = []
         const collector = {
           set(name: string, config: Record<string, unknown>) {
-            if (!localNames.has(name)) sets.push([name, config])
+            // A local alias's server callback answers an empty config; skip it even while the profile snapshot is still
+            // catching up to the account just added.
+            if (!localNames.has(name) && Object.keys(config).length > 0) sets.push([name, config])
           },
           remove(name: string) {
             removes.push(name)

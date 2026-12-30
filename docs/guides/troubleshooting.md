@@ -42,9 +42,9 @@ person, or read `status`.
 
 A direct `api` write is refused: call `plan_api`, get the person's confirmation, then commit the `planId` it answered.
 An agent tool or RPC commit whose reviewed output, input or classification no longer matches its plan is refused with
-`PLAN_INVALID`. Raw MCP mutations work by class: strict-class and quota-spending calls ask every time, ordinary writes
-follow the person's rules, and `read-only` denies every non-read call. Use the matching typed action or `plan_api` and
-`commit_api` for reviewed changes.
+`PLAN_INVALID`. Raw MCP mutations keep their classes: `all` allows them by default, `ask-changes` asks before every
+mutating call, `read-only` denies every non-read call, and the person's own OpenCode rules still apply. Use the matching
+typed action or `plan_api` and `commit_api` for reviewed changes.
 
 ## An uncertain write
 

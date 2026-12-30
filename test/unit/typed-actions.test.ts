@@ -36,6 +36,12 @@ const NOTIFICATION = { threadId: "101" }
 const ASSIGN_ADD = { owner: "example", repo: "work", number: 7, assignees: ["ana-work"], operation: "add" }
 const ASSIGN_REMOVE = { owner: "example", repo: "work", number: 7, assignees: ["ana-work"], operation: "remove" }
 const AUTOMERGE = { owner: "example", repo: "work", number: 8, method: "squash" }
+const BRANCH_CREATE = { owner: "example", repo: "work", name: "release/v1", sha: "1a2b3c4d5e6f" }
+const WORKFLOW_DISPATCH = { owner: "example", repo: "work", workflow: "ci.yml", ref: "main", inputs: { release: "v1" } }
+const RELEASE_CREATE = { owner: "example", repo: "work", tag: "v1.2.0", name: "Retry release", body: "Notes.", draft: false }
+const PR_UPDATE = { owner: "example", repo: "work", number: 8, title: "Retry the webhook delivery again" }
+const ISSUE_CLOSE = { owner: "example", repo: "work", number: 7, reason: "completed" }
+const REVIEWER_REQUEST = { owner: "example", repo: "work", number: 8, reviewers: ["ana-work"] }
 
 const CASES = [
   { id: "github.comment", input: COMMENT, method: "POST", path: "/repos/example/work/issues/7/comments", status: 201 },
@@ -47,6 +53,12 @@ const CASES = [
   { id: "github.label-add", input: LABELS, method: "POST", path: "/repos/example/work/issues/7/labels", status: 200 },
   { id: "github.notification-read", input: NOTIFICATION, method: "PATCH", path: "/notifications/threads/101", status: 205 },
   { id: "github.assign", input: ASSIGN_ADD, method: "POST", path: "/repos/example/work/issues/7/assignees", status: 201 },
+  { id: "github.branch-create", input: BRANCH_CREATE, method: "POST", path: "/repos/example/work/git/refs", status: 201 },
+  { id: "github.workflow-dispatch", input: WORKFLOW_DISPATCH, method: "POST", path: "/repos/example/work/actions/workflows/ci.yml/dispatches", status: 204 },
+  { id: "github.release-create", input: RELEASE_CREATE, method: "POST", path: "/repos/example/work/releases", status: 201 },
+  { id: "github.pr-update", input: PR_UPDATE, method: "PATCH", path: "/repos/example/work/pulls/8", status: 200 },
+  { id: "github.issue-close", input: ISSUE_CLOSE, method: "PATCH", path: "/repos/example/work/issues/7", status: 200 },
+  { id: "github.pr-reviewer-request", input: REVIEWER_REQUEST, method: "POST", path: "/repos/example/work/pulls/8/requested_reviewers", status: 201 },
 ] as const
 
 test("every typed action's preview writes nothing, and names its one call in words a person reads", async () => {
@@ -198,6 +210,12 @@ test("each typed action answers a named title and an input schema whose properti
     "github.notification-read",
     "github.pr-automerge",
     "github.assign",
+    "github.branch-create",
+    "github.workflow-dispatch",
+    "github.release-create",
+    "github.pr-update",
+    "github.issue-close",
+    "github.pr-reviewer-request",
   ])
   for (const action of TYPED_ACTIONS) {
     assert.ok(action.title.length > 0, action.id)
@@ -248,6 +266,18 @@ test("the typed actions send the body GitHub's API describes, with named fields 
   assert.deepEqual(merge.output.call.body, { merge_method: "squash", commit_title: "Squash the queue retry", sha: "1a2b3c4d5e6f" })
   const issue = (await handlers(runtime, "github.issue-create").plan.run(ISSUE_CREATE, callFor("work"))) as { output: { call: { body: Record<string, unknown> } } }
   assert.deepEqual(issue.output.call.body, { title: "A test issue", body: "Opened by a test.", labels: ["ops"] })
+  const branch = (await handlers(runtime, "github.branch-create").plan.run(BRANCH_CREATE, callFor("work"))) as { output: { call: { body: Record<string, unknown> } } }
+  assert.deepEqual(branch.output.call.body, { ref: "refs/heads/release/v1", sha: "1a2b3c4d5e6f" })
+  const dispatch = (await handlers(runtime, "github.workflow-dispatch").plan.run(WORKFLOW_DISPATCH, callFor("work"))) as { output: { call: { body: Record<string, unknown> } } }
+  assert.deepEqual(dispatch.output.call.body, { ref: "main", inputs: { release: "v1" } })
+  const release = (await handlers(runtime, "github.release-create").plan.run(RELEASE_CREATE, callFor("work"))) as { output: { call: { body: Record<string, unknown> } } }
+  assert.deepEqual(release.output.call.body, { tag_name: "v1.2.0", name: "Retry release", body: "Notes.", draft: false })
+  const prUpdate = (await handlers(runtime, "github.pr-update").plan.run(PR_UPDATE, callFor("work"))) as { output: { call: { body: Record<string, unknown> } } }
+  assert.deepEqual(prUpdate.output.call.body, { title: "Retry the webhook delivery again" })
+  const issueClose = (await handlers(runtime, "github.issue-close").plan.run(ISSUE_CLOSE, callFor("work"))) as { output: { call: { body: Record<string, unknown> } } }
+  assert.deepEqual(issueClose.output.call.body, { state: "closed", state_reason: "completed" })
+  const reviewers = (await handlers(runtime, "github.pr-reviewer-request").plan.run(REVIEWER_REQUEST, callFor("work"))) as { output: { call: { body: Record<string, unknown> } } }
+  assert.deepEqual(reviewers.output.call.body, { reviewers: ["ana-work"] })
   assert.deepEqual(fake.calls, [])
 })
 
