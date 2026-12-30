@@ -71,8 +71,8 @@ write classification before dispatch. Typed actions rebuild their one REST call 
 OpenCode rules and `effect: "deny"` still apply. The plugin
 verifies the host-signed action grant with the host's published Ed25519 public key (`metal.action-key`, or
 `opencode.action-key`), and records each `jti` in OpenCode's storage under `grant:jti:` so a grant commits once. A host
-that publishes no usable key, or whose storage cannot be read, gets no grant verifier: a commit without a permission
-ask stays refused, never allowed by a grant the host did not sign.
+that publishes no usable key, or whose storage cannot be read, gets no grant verifier: a call that supplies a grant is
+refused with `GRANT_INVALID`, and the plugin never accepts a grant the host did not sign.
 
 `register` keeps each preview and its result locally in `opencode/plugin-data/github/execution.sqlite` under
 `$XDG_DATA_HOME` (otherwise `~/.local/share`), readable only by that person's account. It holds the whole preview, with
@@ -84,7 +84,8 @@ the variables. Committing such a plan after a restart or in another window is re
 again."). The plugin goes by the name alone: a secret under another name, or in the text of a GraphQL query, is kept with
 the preview, so pass it in `variables`. The file also holds a digest of each call's input, and an answer from GitHub is
 kept as it is, with a token in it if the call creates one, such as a runner registration token. A plan without such a
-field can be committed for 15 minutes, including after a restart, and still asks as always. A preview's content is deleted when
+field can be committed for 15 minutes, including after a restart, and still asks under `ask-changes` like any other
+commit. A preview's content is deleted when
 its commit ends, or at the next preview or start after its 15 minutes if nobody commits it; its ids and times and the
 answer of a successful commit stay for at least seven days, and a commit with an unknown outcome stays on record without
 the content, so nothing is sent twice. An ambiguous commit failure (for example a dropped connection after dispatch) is

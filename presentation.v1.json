@@ -32,7 +32,7 @@
     },
     "scopeDescriptions": {
       "repo": "Allow broad access to public and private repositories, including reading and changing code.",
-      "read:org": "Read organization and team membership."
+      "read:org": "Read organisation and team membership."
     }
   }
 }

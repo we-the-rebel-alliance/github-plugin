@@ -101,9 +101,9 @@ Show only the scopes the current connection requests, then the scopes the provid
 - **Eighteen actions, plan then commit.** Each write has a title, a description, combined `effects` and an explicit
   `reversible: false`; it previews what it changes and who it reaches, then commits through the plugin-local single-use
   journal, with a host-signed grant when supplied verified. The actions cover `api` for any reviewed REST or GraphQL
-  write, and typed actions for a comment, an issue, a review, a merge, auto-merge, a pull request, a label, assignees, a
-  notification, a branch, a workflow dispatch, a release, pull request updates, closing an issue and requesting
-  reviewers. An ambiguous commit failure stays uncertain and is never retried automatically.
+  write, revoking one alias's sign-in, and typed actions for a comment, an issue, a review, a merge, auto-merge, a pull
+  request, a label, assignees, a notification, a branch, a workflow dispatch, a release, pull request updates, closing
+  an issue and requesting reviewers. An ambiguous commit failure stays uncertain and is never retried automatically.
 - **Untrusted by default.** Every page, snapshot, probe and action answer carries `trust: "untrusted"`, and GitHub's
   text never becomes an instruction or a status line.
 - **Plans and grant receipts only.** OpenCode holds the credentials; the plugin writes no sign-in token to disk and logs
@@ -117,10 +117,10 @@ Show only the scopes the current connection requests, then the scopes the provid
 OpenCode `2.6.7` as the supported beta target, and a GitHub account.
 
 ```sh
-opencode plugin add github:we-the-rebel-alliance/github-plugin#v0.0.13
+opencode plugin add github:we-the-rebel-alliance/github-plugin#v0.0.14
 ```
 
-`v0.0.13` is a release for OpenCode 2.6.7. Start a new session, open `/mcps`, choose `github` (or `github-<alias>`)
+`v0.0.14` is a release for OpenCode 2.6.7. Start a new session, open `/mcps`, choose `github` (or `github-<alias>`)
 and sign in, or run `opencode mcp auth github`. In an app that has no `/mcps`, open its list of MCP servers in the settings and sign in there.
 For a GitHub Enterprise or repository-restricted alias (which has no MCP server), run `/connect` and choose `GitHub` (or `GitHub (<alias>)`). Ask the agent to call the plugin's `status` tool. It reports each alias, its state and one next step.
 [Quick start](docs/getting-started/quickstart.md) reads a repository and a page of activity.
@@ -135,34 +135,6 @@ The site is at **https://we-the-rebel-alliance.github.io/github-plugin/**.
 | Guides | [Two GitHub accounts](docs/guides/two-accounts.md), [Troubleshooting](docs/guides/troubleshooting.md) |
 | Reference | [Contract](docs/reference/contract.md), [Capabilities](docs/capabilities.md), [Configuration](docs/configuration.md), [Accounts](docs/accounts.md), [Automations](docs/automations.md), [Security](docs/security.md) |
 | Development | [Architecture](docs/development/architecture.md), [Testing](docs/development/testing.md), [CI](docs/development/ci.md), [Release](docs/development/release.md) |
-
-## Development
-
-Node 24, and Python 3 for the docs site.
-
-```sh
-npm ci --ignore-scripts
-npm run check
-
-python3 -m venv .cache/docs-venv
-.cache/docs-venv/bin/pip install -r docs/requirements.txt
-.cache/docs-venv/bin/mkdocs build --strict
-```
-
-`npm run check` runs what CI runs: lint, typecheck, the bundle, the tests, the pack check, the brand guard,
-`plugin-kit check` and `plugin-kit docs --check`. `.cache` is outside the tree `plugin-kit check` scans, and Git ignores it.
-[CONTRIBUTING.md](CONTRIBUTING.md) has the layout and the rules.
-
-## Release
-
-A release is prepared in one pull request, `chore(release): prepare vX.Y.Z`, with the version and the changelog section.
-An annotated tag `v<version>` on a green commit of `master` starts the Release workflow. It checks the tag, runs the gate and
-publishes a GitHub release with the packed tarball, the conformance report and `SHA256SUMS`. A host installs it as
-`github:we-the-rebel-alliance/github-plugin#v0.0.13`. The steps are in [Release](docs/development/release.md).
-
-## Licence
-
-MIT. See [LICENSE](LICENSE).
 
 ## Capabilities
 
@@ -392,3 +364,31 @@ The contract's codes, generated from the contract.
 | `OPTIONS_INVALID` | the plugin's options do not match their schema |
 | `UNAVAILABLE` | the provider could not be reached |
 <!-- /generated:errors -->
+
+## Development
+
+Node 24, and Python 3 for the docs site.
+
+```sh
+npm ci --ignore-scripts
+npm run check
+
+python3 -m venv .cache/docs-venv
+.cache/docs-venv/bin/pip install -r docs/requirements.txt
+.cache/docs-venv/bin/mkdocs build --strict
+```
+
+`npm run check` runs what CI runs: lint, typecheck, the bundle, the tests, the pack check, the brand guard,
+`plugin-kit check` and `plugin-kit docs --check`. `.cache` is outside the tree `plugin-kit check` scans, and Git ignores it.
+[CONTRIBUTING.md](CONTRIBUTING.md) has the layout and the rules.
+
+## Release
+
+A release is prepared in one pull request, `chore(release): prepare vX.Y.Z`, with the version and the changelog section.
+An annotated tag `v<version>` on a green commit of `master` starts the Release workflow. It checks the tag, runs the gate and
+publishes a GitHub release with the packed tarball, the conformance report and `SHA256SUMS`. A host installs it as
+`github:we-the-rebel-alliance/github-plugin#v0.0.14`. The steps are in [Release](docs/development/release.md).
+
+## Licence
+
+MIT. See [LICENSE](LICENSE).

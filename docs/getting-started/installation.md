@@ -11,10 +11,10 @@
 Install from a release tag:
 
 ```sh
-opencode plugin add github:we-the-rebel-alliance/github-plugin#v0.0.13
+opencode plugin add github:we-the-rebel-alliance/github-plugin#v0.0.14
 ```
 
-`v0.0.13` is a release for OpenCode 2.6.7. A Git install does not update by itself: remove the
+`v0.0.14` is a release for OpenCode 2.6.7. A Git install does not update by itself: remove the
 exact tag you installed and add the next one. Start a new OpenCode session after the install.
 
 ## Sign in

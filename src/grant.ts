@@ -4,8 +4,8 @@
  * A host signs one `plugin-contract-act+jwt` for one action, one commit method and one plan id. It publishes the
  * public half in the engine under `metal.action-key`, or its newer `opencode.action-key`, and this module hands the
  * verifier that key and a durable single-use `jti` ledger over OpenCode's own storage. A host that publishes no usable
- * key, or whose storage cannot be read, gets no verifier: the plugin still starts, and a commit without a permission
- * ask stays refused. The verifier never trusts a grant the host did not sign.
+ * key, or whose storage cannot be read, gets no verifier: the plugin still starts, and a call that supplies a grant
+ * is refused with GRANT_INVALID. The verifier never trusts a grant the host did not sign.
  */
 import { createPublicKey, type KeyObject } from "node:crypto"
 import type { GrantKeys, GrantStore } from "@we-the-rebel-alliance/plugin-contract/grant"

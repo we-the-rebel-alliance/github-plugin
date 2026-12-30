@@ -34,7 +34,7 @@ function prose(text: string): string {
     .replace(/`[^`\n]*`/g, "")
 }
 
-const SECTIONS = ["What it does", "Contract", "Highlights", "30-second start", "Documentation", "Development", "Release", "Licence"]
+const SECTIONS = ["What it does", "Contract", "Highlights", "30-second start", "Documentation", "Capabilities", "Errors", "Development", "Release", "Licence"]
 const CONTRACT = ["For", "Not for", "Publishes", "Consumes", "Run by"] as const
 const CONTRACT_PAGE = "docs/reference/contract.md"
 
@@ -339,9 +339,9 @@ interface PinnedPackage {
   readonly devDependencies?: Readonly<Record<string, string>>
 }
 
-test("the package is 0.0.13, on OpenCode 2.6.7 and the contract v0.8.3", () => {
+test("the package is 0.0.14, on OpenCode 2.6.7 and the contract v0.8.3", () => {
   const pkg = JSON.parse(read("package.json")) as PinnedPackage
-  assert.equal(pkg.version, "0.0.13")
+  assert.equal(pkg.version, "0.0.14")
   const host = pkg.capabilities?.plugin?.host
   assert.equal(host?.opencode, HOST_RANGE)
   assert.deepEqual(host?.tested, [])
