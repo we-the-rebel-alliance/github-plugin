@@ -179,6 +179,106 @@ const PERSONAL: AccountData = {
 
 const DATA: Readonly<Record<string, AccountData>> = { "ana-work": WORK, "ana-personal": PERSONAL }
 
+/** Fixture releases for the snapshot source. */
+const RELEASES = [
+  {
+    id: 9001,
+    tag_name: "v1.2.0",
+    name: "Retry release",
+    draft: false,
+    prerelease: false,
+    published_at: "2026-11-21T12:00:00Z",
+    html_url: "https://github.com/example/work/releases/tag/v1.2.0",
+    author: { login: "ana-work" },
+  },
+  {
+    id: 9002,
+    tag_name: "v1.3.0-rc.1",
+    name: "Draft release",
+    draft: true,
+    prerelease: true,
+    published_at: null,
+    html_url: "https://github.com/example/work/releases/tag/v1.3.0-rc.1",
+    author: { login: "ana-work" },
+  },
+]
+
+/** Fixture Actions workflows for the snapshot sources. */
+const WORKFLOWS = [
+  {
+    id: 101,
+    name: "CI",
+    path: ".github/workflows/ci.yml",
+    state: "active",
+    created_at: "2026-11-01T08:00:00Z",
+    updated_at: "2026-11-20T08:00:00Z",
+    html_url: "https://github.com/example/work/blob/main/.github/workflows/ci.yml",
+  },
+  {
+    id: 102,
+    name: "Release",
+    path: ".github/workflows/release.yml",
+    state: "active",
+    created_at: "2026-11-02T08:00:00Z",
+    updated_at: "2026-11-22T08:00:00Z",
+    html_url: "https://github.com/example/work/blob/main/.github/workflows/release.yml",
+  },
+]
+
+/** Fixture workflow runs for the runs source. */
+const RUNS = [
+  {
+    id: 8001,
+    name: "CI",
+    display_title: "Retry the webhook delivery",
+    head_branch: "queue-retry",
+    status: "completed",
+    conclusion: "success",
+    event: "pull_request",
+    created_at: "2026-11-24T09:00:00Z",
+    updated_at: "2026-11-24T09:05:00Z",
+    html_url: "https://github.com/example/work/actions/runs/8001",
+  },
+  {
+    id: 8002,
+    name: "Release",
+    display_title: "Release v1.2.0",
+    head_branch: "main",
+    status: "in_progress",
+    conclusion: null,
+    event: "workflow_dispatch",
+    created_at: "2026-11-25T08:00:00Z",
+    updated_at: "2026-11-25T08:01:00Z",
+    html_url: "https://github.com/example/work/actions/runs/8002",
+  },
+]
+
+/** Fixture repositories for the signed-in user's repository list. */
+const USER_REPOS = [
+  {
+    full_name: "example/work",
+    owner: { login: "example" },
+    private: true,
+    archived: false,
+    fork: false,
+    language: "TypeScript",
+    stargazers_count: 7,
+    updated_at: "2026-11-24T10:00:00Z",
+    html_url: "https://github.com/example/work",
+  },
+  {
+    full_name: "ana/personal",
+    owner: { login: "ana" },
+    private: false,
+    archived: false,
+    fork: true,
+    language: "Markdown",
+    stargazers_count: 2,
+    updated_at: "2026-11-19T09:00:00Z",
+    html_url: "https://github.com/ana/personal",
+  },
+]
+
 /** A title longer than one table cell, so the 200-character cut is visible. */
 const LONG_TITLE = `A title that is too long for one table cell ${"and keeps going ".repeat(12)}`
 
@@ -358,6 +458,41 @@ export function createFakeGitHub(options: FakeOptions = {}): FakeGitHub {
       }
     }
     if (pathname === "/user") return json({ id: USER_IDS[login], login })
+    if (pathname === "/user/repos" && method === "GET") {
+      return json(pageOf(USER_REPOS, url).items)
+    }
+    if (pathname === "/repos/example/work/releases" && method === "GET") {
+      return json(pageOf(RELEASES, url).items)
+    }
+    if (pathname === "/repos/example/work/releases" && method === "POST") {
+      const body = JSON.parse(String(init.body ?? "{}")) as Record<string, unknown>
+      const tag = String(body["tag_name"] ?? "v0.0.0")
+      return json(
+        {
+          id: 9003,
+          tag_name: tag,
+          name: body["name"] ?? tag,
+          draft: body["draft"] === true,
+          prerelease: body["prerelease"] === true,
+          html_url: `https://github.com/example/work/releases/tag/${tag}`,
+        },
+        201,
+      )
+    }
+    if (pathname === "/repos/example/work/actions/workflows" && method === "GET") {
+      return json({ total_count: WORKFLOWS.length, workflows: pageOf(WORKFLOWS, url).items })
+    }
+    if (pathname === "/repos/example/work/actions/runs" && method === "GET") {
+      return json({ total_count: RUNS.length, workflow_runs: pageOf(RUNS, url).items })
+    }
+    const dispatchPath = /^\/repos\/example\/work\/actions\/workflows\/([^/]+)\/dispatches$/.exec(pathname)
+    if (dispatchPath !== null && method === "POST") {
+      return new Response(null, { status: 204 })
+    }
+    if (pathname === "/repos/example/work/git/refs" && method === "POST") {
+      const body = JSON.parse(String(init.body ?? "{}")) as Record<string, unknown>
+      return json({ ref: body["ref"], object: { sha: body["sha"], type: "commit" } }, 201)
+    }
     if (pathname === "/search/issues") {
       const query = url.searchParams.get("q") ?? ""
       const pullRequest = query.includes("is:pull-request")
@@ -428,22 +563,7 @@ export function createFakeGitHub(options: FakeOptions = {}): FakeGitHub {
         return json({ number, title: body["title"] ?? "Queue migration notes", state: body["state"] ?? "open", html_url: `https://github.com/example/work/issues/${number}` }, 200)
       }
     }
-    const pullGet = /^\/repos\/example\/work\/pulls\/([0-9]{1,10})$/.exec(pathname)
-    if (pullGet !== null && method === "GET") {
-      const number = Number.parseInt(pullGet[1]!, 10)
-      const nodeId = number === 999 ? "PR_fixture_no_automerge" : `PR_fixture_${number}`
-      return json(
-        {
-          number,
-          node_id: nodeId,
-          state: "open",
-          html_url: `https://github.com/example/work/pull/${number}`,
-          base: { repo: { full_name: "example/work" } },
-        },
-        200,
-      )
-    }
-    const pullPath = /^\/repos\/example\/work\/pulls\/([0-9]{1,10})\/(reviews|merge)$/.exec(pathname)
+    const pullPath = /^\/repos\/example\/work\/pulls\/([0-9]{1,10})\/(reviews|merge|requested_reviewers)$/.exec(pathname)
     if (pullPath !== null) {
       const number = Number.parseInt(pullPath[1]!, 10)
       const body = JSON.parse(String(init.body ?? "{}")) as Record<string, unknown>
@@ -453,6 +573,39 @@ export function createFakeGitHub(options: FakeOptions = {}): FakeGitHub {
       if (pullPath[2] === "merge" && method === "PUT") {
         return json({ sha: "4d5e6f7a8b9c", merged: true, message: "Pull Request successfully merged" }, 200)
       }
+      if (pullPath[2] === "requested_reviewers" && method === "POST") {
+        const reviewers = Array.isArray(body["reviewers"]) ? body["reviewers"].map((login) => ({ login })) : []
+        const teams = Array.isArray(body["team_reviewers"]) ? body["team_reviewers"].map((slug) => ({ slug })) : []
+        return json({ number, requested_reviewers: reviewers, requested_teams: teams }, 201)
+      }
+    }
+    const pullUpdate = /^\/repos\/example\/work\/pulls\/([0-9]{1,10})$/.exec(pathname)
+    if (pullUpdate !== null && (method === "GET" || method === "PATCH")) {
+      const number = Number.parseInt(pullUpdate[1]!, 10)
+      const body = JSON.parse(String(init.body ?? "{}")) as Record<string, unknown>
+      if (method === "GET") {
+        const nodeId = number === 999 ? "PR_fixture_no_automerge" : `PR_fixture_${number}`
+        return json(
+          {
+            number,
+            node_id: nodeId,
+            state: "open",
+            html_url: `https://github.com/example/work/pull/${number}`,
+            base: { repo: { full_name: "example/work" } },
+          },
+          200,
+        )
+      }
+      return json(
+        {
+          number,
+          title: body["title"] ?? "Retry the webhook delivery",
+          state: body["state"] ?? "open",
+          base: { ref: body["base"] ?? "main" },
+          html_url: `https://github.com/example/work/pull/${number}`,
+        },
+        200,
+      )
     }
     if (pathname === "/repos/example/work/pulls" && method === "POST") {
       const body = JSON.parse(String(init.body ?? "{}")) as Record<string, unknown>

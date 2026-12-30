@@ -10,8 +10,8 @@ pages; on github.com, `api.github.com` for REST and GraphQL, `uploads.github.com
 ## Credentials
 
 OpenCode owns sign-in and stores the credential. The plugin stores no sign-in token, writes none to disk, and logs none. The
-MCP transport sends the alias's credential to GitHub's MCP server; `api`, `events_list`, `issues`, `notifications` and
-`probe` send it as a Bearer token to the API host only. A redirect to a storage host (a release asset or an artifact) is
+MCP transport sends the alias's credential to GitHub's MCP server; `api`, `events_list`, `issues`, `releases`,
+`runs`, `workflows`, `repos`, `notifications` and `probe` send it as a Bearer token to the API host only. A redirect to a storage host (a release asset or an artifact) is
 followed without the Authorization header.
 
 A pasted token must look like a GitHub token (`github_pat_…` or `ghp_…`); the plugin never echoes it. Device flow uses
@@ -58,15 +58,17 @@ proof. Pass-through MCP tools stay the vendor server's own tools and are not par
 
 ## Writes
 
-`api` is a read path. It is class `admin` with `effect: "ask"`, so OpenCode asks before every call, a read included,
-under both `all` and `ask-changes`; under `read-only` it is off. A direct `api` write is refused with `PLAN_INVALID`
-before any provider request. A person's rule for a narrower resource still applies. A change emits `changed` only
+`api` is a read path. It is class `admin`: under `all` it is allowed by default, under `ask-changes` OpenCode asks
+before every call, and under `read-only` it is denied. `effect: "deny"` and the person's own OpenCode rules still
+apply. A direct `api` write is refused with `PLAN_INVALID` before any provider request. A change emits `changed` only
 after GitHub accepted it.
 
 Every write is a declared action with a preview and a commit. `github.api`'s write is previewed by `plan_api` and
 committed by `commit_api`; the preview names the exact target, account, allowed repositories, permissions and reaches;
 the commit revalidates the commit method, account, the reviewed output, the checked input and the
-write classification before dispatch. Typed actions rebuild their one REST call from the checked plan input. The plugin
+write classification before dispatch. Typed actions rebuild their one REST call from the checked plan input. Under
+`all` a commit is allowed by default, under `ask-changes` it asks, and under `read-only` it is denied; the person's
+OpenCode rules and `effect: "deny"` still apply. The plugin
 verifies the host-signed action grant with the host's published Ed25519 public key (`metal.action-key`, or
 `opencode.action-key`), and records each `jti` in OpenCode's storage under `grant:jti:` so a grant commits once. A host
 that publishes no usable key, or whose storage cannot be read, gets no grant verifier: a commit without a permission
@@ -87,13 +89,13 @@ its commit ends, or at the next preview or start after its 15 minutes if nobody 
 answer of a successful commit stay for at least seven days, and a commit with an unknown outcome stays on record without
 the content, so nothing is sent twice. An ambiguous commit failure (for example a dropped connection after dispatch) is
 reported as uncertain with `UNAVAILABLE`, is not retried automatically, and leaves the plan used. Raw pass-through
-`mcp:` mutations work by class: strict classes ask every time, and so do these tools even when a saved rule allows the
-plugin: `actions_run_trigger`, `assign_copilot_to_issue`, `assign_copilot_to_issue_with_intent`,
+`mcp:` mutations keep their classes for the access rules and the per-call classifier, including
+`actions_run_trigger`, `assign_copilot_to_issue`, `assign_copilot_to_issue_with_intent`,
 `create_pull_request_with_copilot`, `request_copilot_review`, `merge_pull_request`, `create_pull_request`,
 `issue_write`, `create_or_update_file`, `push_files`, `create_gist`, `create_repository` (unless `private: true`), and
-`label_write` or `projects_write` when `method` starts with `delete`. Other ordinary writes (such as `create_branch`,
-`fork_repository` and `add_comment_to_pending_review`) follow the person's rules, and `read-only` denies every non-read
-call while registering the hosted MCP server read-only. A `repositories` ceiling is checked before every provider call on every repository-scoped route, including
+`label_write` or `projects_write` when `method` starts with `delete`. They are allowed by default under `all` unless the
+person's OpenCode rules say otherwise, every mutating call asks under `ask-changes`, and `read-only` denies every
+non-read call while registering the hosted MCP server read-only. A `repositories` ceiling is checked before every provider call on every repository-scoped route, including
 raw `api` redirects, pagination links and uploads; GraphQL, whole-account feeds and pass-through MCP tools are refused
 for an alias when such a ceiling is set because they cannot be restricted to it. Malformed or off-API pagination links
 fail explicitly rather than returning a partial page as if it were complete.

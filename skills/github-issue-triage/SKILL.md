@@ -29,14 +29,15 @@ If no GitHub tool is listed, open `/mcps`, choose `github` (or `github-<alias>`)
 
 ## Changes only when asked
 
-Labeling, closing, reopening or commenting is a change. Raw MCP mutation tools work by class: strict-class and
-quota-spending calls ask every time, ordinary non-spending writes follow the person's rules, and `read-only` denies
-every non-read call. Previews write nothing; commit only the `planId` a preview answered with explicit confirmation.
-Under `access: "read-only"` commits and `api` are off; under `ask-changes` and `all` commits still ask because their
-methods are `effect: "ask"`. When the user asks:
+Labeling, closing, reopening or commenting is a change. Raw MCP mutation tools work by class: `all` allows them by
+default, `ask-changes` asks before every mutating call, and `read-only` denies every non-read call; `effect: "deny"` and
+the person's own OpenCode rules always apply. Previews write nothing; commit only the `planId` a preview answered with
+explicit confirmation. Under `access: "read-only"` commits and `api` are off; under `all` methods are allowed by default
+and `ask-changes` asks before every mutating method. When the user asks:
 
 - `plan_label_add` then `commit_label_add` adds labels; `plan_issue_update` then `commit_issue_update` changes the
-  title, body, state or labels with an exact preview.
+  title, body, state or labels with an exact preview; `plan_issue_close` then `commit_issue_close` closes an issue with
+  an optional reason.
 - `plan_comment` then `commit_comment` posts a comment, which reaches people: tell the user what it will say before you
   send it.
 - `plan_issue_create` then `commit_issue_create` opens an issue. For a change without a typed action, such as linking a

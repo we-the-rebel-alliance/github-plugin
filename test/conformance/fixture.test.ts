@@ -124,6 +124,10 @@ test("every recorded snapshot is what its handler answers today, and passes the 
     { id: "github.issues", method: "issues", pick: ["rows[].title"] },
     { id: "github.pulls", method: "issues", pick: ["rows[].number"] },
     { id: "github.notifications", method: "notifications", pick: ["items[].title"] },
+    { id: "github.releases", method: "releases", pick: ["rows[].tag"] },
+    { id: "github.runs", method: "runs", pick: ["rows[].id"] },
+    { id: "github.workflows", method: "workflows", pick: ["rows[].name"] },
+    { id: "github.repos", method: "repos", pick: ["rows[].full_name"] },
   ] as const
   for (const held of snapshots) {
     const source = findSource(manifest, held.id)

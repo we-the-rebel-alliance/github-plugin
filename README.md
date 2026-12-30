@@ -50,30 +50,30 @@ GitHub from OpenCode, and for teams whose agents read and change their repositor
 - Works in several GitHub accounts at once, one alias per account, each with its own credential and tool names.
 - Follows the issues, pull requests, commits and notifications you are involved in as a cursor-based feed an automation
   can read. The cursor is bound to the account, sign-in, manifest consent, grant revision and account revision.
-- Lists one repository's issues and pull requests as a `table` snapshot, so a dashboard reads structured rows instead of
-  polling the vendor's tool answers.
+- Lists one repository's issues and pull requests, releases, Actions workflows and workflow runs, and the signed-in
+  user's repositories as `table` snapshots, so a dashboard reads structured rows instead of polling the vendor's tool
+  answers.
 - Signs in through GitHub device flow or a fine-grained personal access token, and reads an Enterprise Server through
   `api`.
-- Keeps reads and changes apart: reads run at every access level; `api` and every action commit ask for explicit
-  confirmation, or are denied under `read-only`. Pass-through MCP tools work by class: send, delete, admin and export
-  calls ask every time, the quota-spending Actions and Copilot tools ask every time through the per-call classifier, and
-  ordinary writes follow the person's rules. The hosted server is registered read-only only when `access` is
-  `read-only`. A `repositories` ceiling applies to `api`, typed actions and snapshots, and removes pass-through MCP
-  tools for that alias.
+- Keeps reads and changes apart: reads run at every access level. `all`, the default, allows every method the
+  manifest does not deny; `ask-changes` asks before every mutating method, and `read-only` denies them. `effect: "deny"`
+  and the person's own OpenCode rules always apply. Pass-through MCP tools keep their classes for the access rules and
+  the per-call classifier. The hosted server is registered read-only only when `access` is `read-only`. A `repositories`
+  ceiling applies to `api`, typed actions and snapshots, and removes pass-through MCP tools for that alias.
 
 ## Contract
 
 - **For:** GitHub's repositories, code, issues, pull requests, Actions and security alerts in OpenCode, for people who work in GitHub from OpenCode and for teams whose agents read and change their repositories.
 - **Not for:** the plugin contract and its conformance kit, which `plugin-contract` holds; another service's tools, which that service's own `<name>-plugin` holds; or the OpenCode host and its credentials, which OpenCode owns.
-- **Publishes:** a GitHub prerelease for each beta tag `vX.Y.Z-beta` from `v0.0.0-beta`, not an npm package: the packed plugin tarball at X.Y.Z-beta or X.Y.Z as named with its `capabilities` manifest version 2, its plugin-contract v0 conformance report `conformance.json`, and `SHA256SUMS` with their SHA-256 digests.
-- **Consumes:** `@we-the-rebel-alliance/plugin-contract` `v0.8.1`, at commit `ac7885054679c116c4df5633dfd6a258063fd324`, and OpenCode's `@opencode/plugin` 2.6.7 at its `sha512` digest; GitHub's hosted MCP server, its REST API version `2022-11-28` and its GraphQL API.
+- **Publishes:** a GitHub release for each plain tag `vX.Y.Z`, not an npm package: the packed plugin tarball at `X.Y.Z` with its `capabilities` manifest version 2, its plugin-contract v0 conformance report `conformance.json`, and `SHA256SUMS` with their SHA-256 digests.
+- **Consumes:** `@we-the-rebel-alliance/plugin-contract` `v0.8.3`, at commit `cccf84a31421717b335bde9f7d06bf86e5a863ec`, and OpenCode's `@opencode/plugin` 2.6.7 at its `sha512` digest; GitHub's hosted MCP server, its REST API version `2022-11-28` and its GraphQL API.
 - **Run by:** the OpenCode hosts that install it, a person's OpenCode and a product host that pins a release tag. `deploy` does not run it.
 
 ### Connection display
 
 Hosts can load `./package.json` and `./presentation.v1.json` from the installed package without starting the plugin.
 Use `./icon.svg`, `./icon-128.png` or `./icon-256.png` for the plugin. Supply your own product name, logo and theme through
-[the presentation API](https://github.com/we-the-rebel-alliance/plugin-contract/blob/v0.8.1/docs/reference/presentation.md).
+[the presentation API](https://github.com/we-the-rebel-alliance/plugin-contract/blob/v0.8.3/docs/reference/presentation.md).
 The host chooses an available account method and verifies the selected account after approval.
 Show only the scopes the current connection requests, then the scopes the provider actually grants.
 
@@ -82,9 +82,9 @@ Show only the scopes the current connection requests, then the scopes the provid
 - **One account, one server.** Each github.com alias gets its own GitHub MCP server, named `github` or `github-<alias>`.
 - **Two accounts, no leaks.** One alias's token, cursor and tool rules never reach another alias's tools.
 - **The vendor's tools, passed through.** GitHub's hosted MCP server carries the 98 declared tools, and each keeps its
-  class for the access rules. Send, delete, admin and export calls ask every time; the quota-spending
-  `actions_run_trigger` and Copilot tools ask every time through the per-call classifier; ordinary writes follow the
-  person's rules, and `read-only` denies every non-read call and registers the server read-only.
+  class for the access rules and the per-call classifier. `all` allows them by default, `ask-changes` asks before every
+  mutating one, and `read-only` denies every non-read call and registers the server read-only. The person's own
+  OpenCode rules always apply.
 - **`api` reads, plan then commit for writes.** One REST or GraphQL read covers what the MCP tools lack, with
   pagination and downloads. A write uses `plan_api` then `commit_api`, which revalidates the reviewed input and its
   classification before dispatch.
@@ -95,12 +95,15 @@ Show only the scopes the current connection requests, then the scopes the provid
   requests alone.
 - **An inbox snapshot for dashboards.** `notifications` reads the newest GitHub notifications as one `inbox`, read
   through the `github.notifications` source, with unread threads marked.
-- **Twelve actions, plan then commit.** Each write has a title, a description, combined `effects` and an explicit
-  `reversible: false`; it previews what it changes and who it reaches, then commits: on stock OpenCode commits ask
-  through `ctx.permission.assert` and run through the plugin-local single-use journal, while a host-signed grant when
-  supplied must verify. The actions cover `api` for any reviewed REST or GraphQL write, and typed actions for a comment,
-  an issue, a review, a merge, auto-merge, a pull request, a label, assignees or a notification. An ambiguous commit failure stays uncertain
-  and is never retried automatically.
+- **More table snapshots for dashboards.** `releases`, `runs`, `workflows` and `repos` read one repository's releases,
+  Actions runs and workflow definitions, and the signed-in user's repositories as `table` snapshots behind
+  `github.releases`, `github.runs`, `github.workflows` and `github.repos`.
+- **Eighteen actions, plan then commit.** Each write has a title, a description, combined `effects` and an explicit
+  `reversible: false`; it previews what it changes and who it reaches, then commits through the plugin-local single-use
+  journal, with a host-signed grant when supplied verified. The actions cover `api` for any reviewed REST or GraphQL
+  write, and typed actions for a comment, an issue, a review, a merge, auto-merge, a pull request, a label, assignees, a
+  notification, a branch, a workflow dispatch, a release, pull request updates, closing an issue and requesting
+  reviewers. An ambiguous commit failure stays uncertain and is never retried automatically.
 - **Untrusted by default.** Every page, snapshot, probe and action answer carries `trust: "untrusted"`, and GitHub's
   text never becomes an instruction or a status line.
 - **Plans and grant receipts only.** OpenCode holds the credentials; the plugin writes no sign-in token to disk and logs
@@ -114,10 +117,10 @@ Show only the scopes the current connection requests, then the scopes the provid
 OpenCode `2.6.7` as the supported beta target, and a GitHub account.
 
 ```sh
-opencode plugin add github:we-the-rebel-alliance/github-plugin#v0.0.12
+opencode plugin add github:we-the-rebel-alliance/github-plugin#v0.0.13
 ```
 
-`v0.0.12` is a release for OpenCode 2.6.7. Start a new session, open `/mcps`, choose `github` (or `github-<alias>`)
+`v0.0.13` is a release for OpenCode 2.6.7. Start a new session, open `/mcps`, choose `github` (or `github-<alias>`)
 and sign in, or run `opencode mcp auth github`. In an app that has no `/mcps`, open its list of MCP servers in the settings and sign in there.
 For a GitHub Enterprise or repository-restricted alias (which has no MCP server), run `/connect` and choose `GitHub` (or `GitHub (<alias>)`). Ask the agent to call the plugin's `status` tool. It reports each alias, its state and one next step.
 [Quick start](docs/getting-started/quickstart.md) reads a repository and a page of activity.
@@ -155,7 +158,7 @@ python3 -m venv .cache/docs-venv
 A release is prepared in one pull request, `chore(release): prepare vX.Y.Z`, with the version and the changelog section.
 An annotated tag `v<version>` on a green commit of `master` starts the Release workflow. It checks the tag, runs the gate and
 publishes a GitHub release with the packed tarball, the conformance report and `SHA256SUMS`. A host installs it as
-`github:we-the-rebel-alliance/github-plugin#v0.0.12`. The steps are in [Release](docs/development/release.md).
+`github:we-the-rebel-alliance/github-plugin#v0.0.13`. The steps are in [Release](docs/development/release.md).
 
 ## Licence
 
@@ -181,6 +184,10 @@ The plugin's contract surface, generated from `package.json`.
 | `accounts_remove` | admin | none | `accounts.remove` |
 | `plan_revoke` | read | optional | none |
 | `commit_revoke` | write | none | none |
+| `releases` | read | optional | `releases.list` |
+| `runs` | read | optional | `actions.runs.list` |
+| `workflows` | read | optional | `actions.workflows.list` |
+| `repos` | read | optional | `repos.list` |
 | `mcp:actions_get` | read | optional | `actions_get` |
 | `mcp:actions_list` | read | optional | `actions_list` |
 | `mcp:check_dependency_vulnerabilities` | read | optional | `check_dependency_vulnerabilities` |
@@ -301,6 +308,18 @@ The plugin's contract surface, generated from `package.json`.
 | `commit_pr_automerge` | write | none | `actions.commit` |
 | `plan_assign` | read | optional | `actions.plan` |
 | `commit_assign` | write | none | `actions.commit` |
+| `plan_branch_create` | read | optional | `actions.plan` |
+| `commit_branch_create` | write | none | `actions.commit` |
+| `plan_workflow_dispatch` | read | optional | `actions.plan` |
+| `commit_workflow_dispatch` | write | none | `actions.commit` |
+| `plan_release_create` | read | optional | `actions.plan` |
+| `commit_release_create` | write | none | `actions.commit` |
+| `plan_pr_update` | read | optional | `actions.plan` |
+| `commit_pr_update` | write | none | `actions.commit` |
+| `plan_issue_close` | read | optional | `actions.plan` |
+| `commit_issue_close` | write | none | `actions.commit` |
+| `plan_pr_reviewer_request` | read | optional | `actions.plan` |
+| `commit_pr_reviewer_request` | write | none | `actions.commit` |
 
 ### Sources
 
@@ -310,6 +329,10 @@ The plugin's contract surface, generated from `package.json`.
 | `github.issues` | snapshot | `table` | `issues` | code | true | `issues.list`, `pull_requests.list` | free |
 | `github.pulls` | snapshot | `table` | `issues` | code | true | `issues.list`, `pull_requests.list` | free |
 | `github.notifications` | snapshot | `inbox` | `notifications` | code | true | `notifications.list` | free |
+| `github.releases` | snapshot | `table` | `releases` | code | true | `releases.list` | free |
+| `github.runs` | snapshot | `table` | `runs` | code | true | `actions.runs.list` | free |
+| `github.workflows` | snapshot | `table` | `workflows` | code | true | `actions.workflows.list` | free |
+| `github.repos` | snapshot | `table` | `repos` | code | true | `repos.list` | free |
 
 ### Actions
 
@@ -327,6 +350,12 @@ The plugin's contract surface, generated from `package.json`.
 | `github.notification-read` | local | `plan_notification_read` | `commit_notification_read` |
 | `github.pr-automerge` | notify, irreversible | `plan_pr_automerge` | `commit_pr_automerge` |
 | `github.assign` | notify | `plan_assign` | `commit_assign` |
+| `github.branch-create` | notify | `plan_branch_create` | `commit_branch_create` |
+| `github.workflow-dispatch` | notify | `plan_workflow_dispatch` | `commit_workflow_dispatch` |
+| `github.release-create` | notify | `plan_release_create` | `commit_release_create` |
+| `github.pr-update` | notify | `plan_pr_update` | `commit_pr_update` |
+| `github.issue-close` | notify | `plan_issue_close` | `commit_issue_close` |
+| `github.pr-reviewer-request` | notify | `plan_pr_reviewer_request` | `commit_pr_reviewer_request` |
 
 ### Bus events
 

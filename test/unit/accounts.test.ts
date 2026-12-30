@@ -1009,7 +1009,7 @@ test("added accounts inherit omitted repositories from the first account and wid
     },
   })
 
-  // Case 1: A pre-existing dynamic record with wider access or disallowed fields is rejected by v0.8.1 storage checks.
+  // Case 1: A pre-existing dynamic record with wider access or disallowed fields is rejected by v0.8.3 storage checks.
   const corrupt = fakeContext()
   corrupt.store.set("accounts.dynamic.v1", [
     {

@@ -341,7 +341,7 @@ async function setup(runtime = runtimeFor()) {
 
 const write = (title: string) => ({ method: "POST", path: "/repos/example/work/issues", body: { title } })
 
-test("an unhosted RPC change asks through ctx.permission.assert with required metadata and no saved answer", async () => {
+test("an unhosted RPC change runs under allow-by-default without a forced question", async () => {
   const key = generateKeyPairSync("ed25519")
   await withKey(key, async () => {
     const world = await setup()
@@ -358,10 +358,9 @@ test("an unhosted RPC change asks through ctx.permission.assert with required me
       })
       assert.equal(outcome.ok, true, outcome.ok ? "" : outcome.failure.message)
       const question = world.host.asks.find((ask) => ask.action === "github.commit_api")
-      assert.ok(question !== undefined, "the unhosted commit asked through ctx.permission.assert")
-      assert.equal(question.metadata?.required, true)
-      assert.equal(typeof question.metadata?.input, "object")
-      assert.equal(question.save, undefined, "a forced question offers no saved answer")
+      assert.ok(question !== undefined, "the unhosted commit reaches ctx.permission.assert")
+      assert.equal(question.metadata?.required, undefined, "allow-by-default does not force a fresh question")
+      assert.equal(question.save, undefined, "the RPC door saves no answer")
       assert.deepEqual(world.host.emitted.map((item) => item.type), ["changed"])
     } finally {
       await world.close()

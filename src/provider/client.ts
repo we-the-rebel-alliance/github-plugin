@@ -10,6 +10,7 @@ import { EVENTS_MAX_BYTES, listEvents, probeEvents, type Get, type PageRequest, 
 import { credentialIdentity } from "./identity.ts"
 import { issuesSnapshot, type GraphqlCall, type IssuesRequest, type IssuesSnapshot } from "./issues.ts"
 import { notificationsSnapshot, type NotificationsRequest, type NotificationsSnapshot } from "./notifications.ts"
+import { releasesSnapshot, reposSnapshot, runsSnapshot, workflowsSnapshot, type RepoListRequest, type ReposRequest, type TableSnapshot } from "./tables.ts"
 import { allowedRepositories } from "../repositories.ts"
 import type { EventsListResult, ProbeResult } from "@we-the-rebel-alliance/plugin-contract/events"
 
@@ -64,6 +65,10 @@ export interface Provider {
     readonly now: number
     readonly signal?: AbortSignal | undefined
   }): Promise<NotificationsSnapshot>
+  releases(input: { readonly credential: Credential; readonly request: RepoListRequest; readonly now: number; readonly signal?: AbortSignal | undefined }): Promise<TableSnapshot>
+  runs(input: { readonly credential: Credential; readonly request: RepoListRequest; readonly now: number; readonly signal?: AbortSignal | undefined }): Promise<TableSnapshot>
+  workflows(input: { readonly credential: Credential; readonly request: RepoListRequest; readonly now: number; readonly signal?: AbortSignal | undefined }): Promise<TableSnapshot>
+  repos(input: { readonly credential: Credential; readonly request: ReposRequest; readonly now: number; readonly signal?: AbortSignal | undefined }): Promise<TableSnapshot>
   page(input: { readonly credential: Credential; readonly request: PageRequest; readonly signal?: AbortSignal | undefined }): Promise<EventsListResult>
   probe(input: { readonly credential: Credential; readonly request: ProbeRequest }): Promise<ProbeResult>
 }
@@ -120,6 +125,19 @@ export function createProvider(options: ProviderOptions): Provider {
     }
   }
 
+  const tableRead = (credential: Credential, signal?: AbortSignal): Get => {
+    const deps = depsFor(credential, {
+      ...(signal === undefined ? {} : { signal }),
+      root: "/",
+      maxInlineBytes: 900_000,
+    })
+    return (path, query, maxBytes) =>
+      callRest({ method: "GET", path, query }, restTarget({ method: "GET", path, query }, deps.endpoints), {
+        ...deps,
+        ...(maxBytes === undefined ? {} : { maxReadBytes: maxBytes, maxInlineBytes: maxBytes }),
+      })
+  }
+
   return {
     async api(input) {
       const endpoints: Endpoints = endpointsFor(input.credential.host)
@@ -159,6 +177,22 @@ export function createProvider(options: ProviderOptions): Provider {
           ...(maxBytes === undefined ? {} : { maxReadBytes: maxBytes, maxInlineBytes: maxBytes }),
         })
       return notificationsSnapshot(read, input.request, input.web, input.now, deps.service)
+    },
+
+    async releases(input) {
+      return releasesSnapshot(tableRead(input.credential, input.signal), input.request, input.now, serviceOf(input.credential))
+    },
+
+    async runs(input) {
+      return runsSnapshot(tableRead(input.credential, input.signal), input.request, input.now, serviceOf(input.credential))
+    },
+
+    async workflows(input) {
+      return workflowsSnapshot(tableRead(input.credential, input.signal), input.request, input.now, serviceOf(input.credential))
+    },
+
+    async repos(input) {
+      return reposSnapshot(tableRead(input.credential, input.signal), input.request, input.now, serviceOf(input.credential))
     },
 
     async page(input) {

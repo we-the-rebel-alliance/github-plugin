@@ -41,6 +41,12 @@ const ACTION_INPUTS = {
   "github.notification-read": { threadId: "101" },
   "github.pr-automerge": { owner: "example", repo: "work", number: 8, method: "squash" },
   "github.assign": { owner: "example", repo: "work", number: 7, assignees: ["ana-work"], operation: "add" },
+  "github.branch-create": { owner: "example", repo: "work", name: "release/v1", sha: "1a2b3c4d5e6f" },
+  "github.workflow-dispatch": { owner: "example", repo: "work", workflow: "ci.yml", ref: "main", inputs: { release: "v1" } },
+  "github.release-create": { owner: "example", repo: "work", tag: "v1.2.0", name: "Retry release", body: "Notes.", draft: false },
+  "github.pr-update": { owner: "example", repo: "work", number: 8, title: "Retry the webhook delivery again" },
+  "github.issue-close": { owner: "example", repo: "work", number: 7, reason: "completed" },
+  "github.pr-reviewer-request": { owner: "example", repo: "work", number: 8, reviewers: ["ana-work"] },
 }
 
 /** The plan input T1 replays for each action, and the read input it refuses for the api method itself. */
@@ -78,6 +84,10 @@ const probe = await run(runtime, "probe", { source: sourceName }, "work")
 const issues = await run(runtime, "issues", { source: "github", owner: "example", repo: "work", state: "all", kind: "both", limit: 50 }, "work")
 const pulls = await run(runtime, "issues", { kind: "pull_requests", owner: "example", repo: "work", state: "all", limit: 50 }, "work")
 const inbox = await run(runtime, "notifications", { source: "github", limit: 20 }, "work")
+const releases = await run(runtime, "releases", { source: "github", owner: "example", repo: "work", limit: 50 }, "work")
+const runs = await run(runtime, "runs", { source: "github", owner: "example", repo: "work", limit: 50 }, "work")
+const workflows = await run(runtime, "workflows", { source: "github", owner: "example", repo: "work", limit: 50 }, "work")
+const repos = await run(runtime, "repos", { source: "github", limit: 50 }, "work")
 const sent = []
 const status = await run(runtime, "status", {}, "work", sent)
 // One change, so the fixture names every event the manifest declares: changed after the write, status and account from
@@ -209,6 +219,34 @@ const fixture = {
       snapshot: {
         input: { source: "github", account: "work", limit: 20 },
         answer: inbox,
+      },
+      probe: { input: { source: "github", account: "work" }, answer: probe },
+    },
+    "github.releases": {
+      snapshot: {
+        input: { source: "github", account: "work", owner: "example", repo: "work", limit: 50 },
+        answer: releases,
+      },
+      probe: { input: { source: "github", account: "work" }, answer: probe },
+    },
+    "github.runs": {
+      snapshot: {
+        input: { source: "github", account: "work", owner: "example", repo: "work", limit: 50 },
+        answer: runs,
+      },
+      probe: { input: { source: "github", account: "work" }, answer: probe },
+    },
+    "github.workflows": {
+      snapshot: {
+        input: { source: "github", account: "work", owner: "example", repo: "work", limit: 50 },
+        answer: workflows,
+      },
+      probe: { input: { source: "github", account: "work" }, answer: probe },
+    },
+    "github.repos": {
+      snapshot: {
+        input: { source: "github", account: "work", limit: 50 },
+        answer: repos,
       },
       probe: { input: { source: "github", account: "work" }, answer: probe },
     },

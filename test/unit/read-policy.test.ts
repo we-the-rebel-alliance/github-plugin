@@ -78,6 +78,22 @@ test("every source compiles with explicit scope semantics and param bindings", (
       limit: "github.pulls.limit",
     },
     "github.notifications": { limit: "github.notifications.limit" },
+    "github.releases": {
+      owner: "github.releases.owner",
+      repo: "github.releases.repo",
+      limit: "github.releases.limit",
+    },
+    "github.runs": {
+      owner: "github.runs.owner",
+      repo: "github.runs.repo",
+      limit: "github.runs.limit",
+    },
+    "github.workflows": {
+      owner: "github.workflows.owner",
+      repo: "github.workflows.repo",
+      limit: "github.workflows.limit",
+    },
+    "github.repos": { limit: "github.repos.limit" },
   } as const
   for (const [id, bindings] of Object.entries(expected)) {
     const { declared, source } = actualSource(id)
@@ -99,7 +115,7 @@ test("every source compiles with explicit scope semantics and param bindings", (
     dynamic: false,
     describe: "Repositories the person selected, each written owner/repo; a read must name one of them.",
   }
-  for (const id of ["github.issues", "github.pulls"]) {
+  for (const id of ["github.issues", "github.pulls", "github.releases", "github.runs", "github.workflows"]) {
     const { declared, source } = actualSource(id)
     if (declared.kind !== "snapshot") throw new Error(`${id} is not a snapshot`)
     assert.deepEqual(declared.scope, { keys: [repositories], describe: "Repositories to read, each written as owner/repo." })
@@ -113,6 +129,10 @@ test("every source compiles with explicit scope semantics and param bindings", (
   assert.equal(notifications.declared.scope, undefined)
   assert.equal(notifications.source.scope, undefined)
   assert.deepEqual(notifications.source.params?.["limit"]?.binding, { kind: "authority", capability: "github.notifications.limit" })
+  const repos = actualSource("github.repos")
+  assert.equal(repos.declared.scope, undefined)
+  assert.equal(repos.source.scope, undefined)
+  assert.deepEqual(repos.source.params?.["limit"]?.binding, { kind: "authority", capability: "github.repos.limit" })
 })
 
 test("selection preserves exact selected repositories and refuses missing, changed or narrower grants", () => {
@@ -163,10 +183,12 @@ test("selection preserves exact selected repositories and refuses missing, chang
     refuse(resolveSelection(scope, { kind: "restricted", values: { repositories: ["example/work"] } }, { kind: "restricted", values: {} }), "SCHEMA_VIOLATION")
     refuse(resolveSelection(scope, undefined, undefined), "SCHEMA_VIOLATION", /grant selection must be declared/)
   }
-  const notifications = actualSource("github.notifications").source
-  const whole = resolveSelection(notifications.scope, { kind: "whole" }, undefined)
-  assert.equal(whole.ok, true)
-  refuse(resolveSelection(notifications.scope, { kind: "restricted", values: { limit: [20] } }, undefined), "PERMISSION_DENIED")
+  for (const id of ["github.notifications", "github.repos"]) {
+    const wholeSource = actualSource(id).source
+    const whole = resolveSelection(wholeSource.scope, { kind: "whole" }, undefined)
+    assert.equal(whole.ok, true, id)
+    refuse(resolveSelection(wholeSource.scope, { kind: "restricted", values: { limit: [20] } }, undefined), "PERMISSION_DENIED")
+  }
   const activity = actualSource("github.activity").source
   const activityWhole = resolveSelection(activity.scope, { kind: "whole" }, undefined)
   assert.equal(activityWhole.ok, true)
@@ -398,6 +420,28 @@ test("the handler input schemas declare the same bounds and defaults as the mani
   const issuesHandler = handlers["issues"]
   const notificationsHandler = handlers["notifications"]
   assert.ok(issuesHandler !== undefined && notificationsHandler !== undefined)
+  for (const [id, method] of [
+    ["github.releases", "releases"],
+    ["github.runs", "runs"],
+    ["github.workflows", "workflows"],
+    ["github.repos", "repos"],
+  ] as const) {
+    const handler = handlers[method]
+    assert.ok(handler !== undefined, method)
+    const declared = actualSource(id).declared
+    if (declared.kind !== "snapshot") throw new Error(`${id} is not a snapshot`)
+    const properties = ((handler.input as { properties?: Record<string, Record<string, unknown>> }).properties ?? {})
+    for (const name of Object.keys(declared.params ?? {})) {
+      const param = declared.params?.[name] as Readonly<Record<string, unknown>> | undefined
+      const held = properties[name]
+      assert.ok(param !== undefined && held !== undefined, `${id}.${name}`)
+      assert.equal(held["type"], param["type"], `${id}.${name}`)
+      assert.equal(held["minimum"], param["minimum"], `${id}.${name}`)
+      assert.equal(held["maximum"], param["maximum"], `${id}.${name}`)
+      assert.equal(held["default"], param["default"], `${id}.${name}`)
+    }
+    assert.equal(properties["scope"] !== undefined, declared.scope !== undefined, `${id}.scope`)
+  }
   const issuesProperties = ((issuesHandler.input as { properties?: Record<string, Record<string, unknown>> }).properties ?? {})
   const issues = actualSource("github.issues").declared
   if (issues.kind !== "snapshot") throw new Error("github.issues is not a snapshot")

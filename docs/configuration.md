@@ -48,15 +48,14 @@ A device sign-in with fewer toolsets and untrusted-content lockdown:
 
 ## `access`
 
-The plugin's ceiling. Previews (`plan_*`) are reads and run at every level, but they cannot commit under `read-only`.
-`all` allows methods except `api` and every `commit_*`, which are declared `effect: "ask"` and ask for explicit
-confirmation on every call; `ask-changes` asks before any method that is not a read; `read-only` denies every non-read
-method, `api` and every `commit_*` included. Pass-through MCP servers are registered read-only only under `read-only`
-access, and raw MCP mutations work by class: strict classes ask every time, the quota-spending Actions and Copilot
-tools ask every time through the per-call classifier, ordinary writes follow the person's rules, and `read-only` denies
-every non-read call. It generates one rule per method, or one per
-alias for the pass-through MCP tools. A person's own rule for one tool still wins, and an agent that lacks the
-generated rules is named in `status`, never patched.
+The plugin's access option, allow-by-default under `all`. Previews (`plan_*`) are reads and run at every level, but they
+cannot commit under `read-only`. `all` allows every method the manifest does not deny, including `api`, every
+`commit_*` and every mutating pass-through MCP tool; `ask-changes` asks before every mutating method; `read-only` denies
+every mutating method, `api` and every `commit_*` included. `effect: "deny"` and the person's own OpenCode rules
+(`ask` or `deny`) always apply. Pass-through MCP servers are registered read-only only under `read-only` access, and
+their mutating classes and the per-call classifier still shape access and the hosted server's read-only header. It
+generates one rule per method, or one per alias for the pass-through MCP tools. A person's own rule for one tool still
+wins, and an agent that lacks the generated rules is named in `status`, never patched.
 
 ## `accounts`
 

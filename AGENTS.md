@@ -40,8 +40,10 @@ src/repositories.ts  the shared owner/repo grammar and repository ceiling checks
 src/typed-actions.ts  the typed actions: one checked input and one REST call each, and no I/O in a builder
 src/grant.ts       the host's published action key and the durable grant:jti: ledger
 src/skills.ts      reads skills/<name>/SKILL.md, parses the YAML frontmatter and registers each at setup
-src/handlers/      one file per method: status, probe, events_list, issues, notifications, api
-src/provider/      GitHub's endpoints, REST and GraphQL client, activity feed, issues table, notifications inbox, device flow
+src/handlers/      one file per method: status, probe, events_list, issues, releases, runs, workflows, repos,
+                   notifications, api
+src/provider/      GitHub's endpoints, REST and GraphQL client, activity feed, issues and table snapshots,
+                   notifications inbox, device flow
 test/              unit, conformance and host suites; the fake GitHub is test/support/
 skills/            github, github-pr-review, github-issue-triage and github-code-research
 fixtures/          the recorded conformance answers the kit replays

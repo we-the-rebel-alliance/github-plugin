@@ -165,7 +165,7 @@
                 "hash": "sha256:437b82f5fc2abfc213d53bd8dbab9e882335591db365845dbe7b86b4f6646fbf"
               }
             ],
-            "cursor": "eyJ2IjoyLCJzIjoiZ2l0aHViIiwiYiI6ImU1ZjRhN2I0ZTU3NzlhNWIiLCJrIjo0LCJhIjoiYW5hLXdvcmsiLCJuIjoiNDI0MjAwMSIsImUiOiJnaXRodWIuY29tIiwiZiI6Imh0dHBzOi8vZ2l0aHViLmNvbSIsIm8iOiI0ZWU3M2M5MzIyM2Y2OWRhIiwieCI6Ijk2M2VjMjM0NWQ0M2Q1NGYiLCJ5IjoiMTQwYmVkYmY5YzNmNmQ1NiIsInoiOiJmYmQyYTVmMjgwOWYwNzg0IiwicCI6W1sidG9zcDQwIiwiTVB2d0RyeFBBYnkiXSxbInRvdXBjMCIsIjEyV2s1Q0c5UERsIl0sWyJ0bnNxbzAiLCIiXSxbInRvd2JvMCIsIm5ydGRfb1N5c0R6Il0sWyJ0cDF2Zm8iLCIiXV0sImwiOlsiY3V5bzAiLFtdXX0",
+            "cursor": "eyJ2IjoyLCJzIjoiZ2l0aHViIiwiYiI6ImU1ZjRhN2I0ZTU3NzlhNWIiLCJrIjo0LCJhIjoiYW5hLXdvcmsiLCJuIjoiNDI0MjAwMSIsImUiOiJnaXRodWIuY29tIiwiZiI6Imh0dHBzOi8vZ2l0aHViLmNvbSIsIm8iOiI0ZWU3M2M5MzIyM2Y2OWRhIiwieCI6IjY0NmIxYzRlMzE1ZDczN2IiLCJ5IjoiMTQwYmVkYmY5YzNmNmQ1NiIsInoiOiJmYmQyYTVmMjgwOWYwNzg0IiwicCI6W1sidG9zcDQwIiwiTVB2d0RyeFBBYnkiXSxbInRvdXBjMCIsIjEyV2s1Q0c5UERsIl0sWyJ0bnNxbzAiLCIiXSxbInRvd2JvMCIsIm5ydGRfb1N5c0R6Il0sWyJ0cDF2Zm8iLCIiXV0sImwiOlsiY3V5bzAiLFtdXX0",
             "more": false,
             "trust": "untrusted",
             "plugin": "@we-the-rebel-alliance/github-plugin",
@@ -264,7 +264,7 @@
                 "hash": "sha256:2d2294a35fb58278ac5929b93784aaa063cef26688cd167be44b41db8302e1fe"
               }
             ],
-            "cursor": "eyJ2IjoyLCJzIjoiZ2l0aHViIiwiYiI6IjZiNjQ1OGFkZGJkMTIwZjEiLCJrIjo0LCJhIjoiYW5hLXBlcnNvbmFsIiwibiI6IjQyNDIwMDIiLCJlIjoiZ2l0aHViLmNvbSIsImYiOiJodHRwczovL2dpdGh1Yi5jb20iLCJvIjoiYTUwNTc5Y2U3NjA4NmNiMCIsIngiOiI5NjNlYzIzNDVkNDNkNTRmIiwieSI6IjE0MGJlZGJmOWMzZjZkNTYiLCJ6IjoiZjRlNWQ0NzEyOTY3ZGFjMSIsInAiOltbInRvcXJvMCIsIm5WejdVc3l6VzU3Il0sWyJ0bnNxbzAiLCIiXSxbInRuc3FvMCIsIiJdLFsidG9vdTgwIiwidmhaVDJCbU45MWgiXSxbInRwMXZmbyIsIiJdXSwibCI6WyJjdXlvMCIsW11dfQ",
+            "cursor": "eyJ2IjoyLCJzIjoiZ2l0aHViIiwiYiI6IjZiNjQ1OGFkZGJkMTIwZjEiLCJrIjo0LCJhIjoiYW5hLXBlcnNvbmFsIiwibiI6IjQyNDIwMDIiLCJlIjoiZ2l0aHViLmNvbSIsImYiOiJodHRwczovL2dpdGh1Yi5jb20iLCJvIjoiYTUwNTc5Y2U3NjA4NmNiMCIsIngiOiI2NDZiMWM0ZTMxNWQ3MzdiIiwieSI6IjE0MGJlZGJmOWMzZjZkNTYiLCJ6IjoiZjRlNWQ0NzEyOTY3ZGFjMSIsInAiOltbInRvcXJvMCIsIm5WejdVc3l6VzU3Il0sWyJ0bnNxbzAiLCIiXSxbInRuc3FvMCIsIiJdLFsidG9vdTgwIiwidmhaVDJCbU45MWgiXSxbInRwMXZmbyIsIiJdXSwibCI6WyJjdXlvMCIsW11dfQ",
             "more": false,
             "trust": "untrusted",
             "plugin": "@we-the-rebel-alliance/github-plugin",
@@ -287,7 +287,7 @@
               "label": "ana-work"
             },
             "events": [],
-            "cursor": "eyJ2IjoyLCJzIjoiZ2l0aHViIiwiYiI6ImU1ZjRhN2I0ZTU3NzlhNWIiLCJrIjo0LCJhIjoiYW5hLXdvcmsiLCJuIjoiNDI0MjAwMSIsImUiOiJnaXRodWIuY29tIiwiZiI6Imh0dHBzOi8vZ2l0aHViLmNvbSIsIm8iOiI0ZWU3M2M5MzIyM2Y2OWRhIiwieCI6Ijk2M2VjMjM0NWQ0M2Q1NGYiLCJ5IjoiMTQwYmVkYmY5YzNmNmQ1NiIsInoiOiJmYmQyYTVmMjgwOWYwNzg0IiwicCI6W1sidG96YzAwIiwiIl0sWyJ0b3pjMDAiLCIiXSxbInRvemMwMCIsIiJdLFsidG96YzAwIiwiIl0sWyJ0cDF2Zm8iLCIiXV0sImwiOlsiY3V5bzAiLFtdXX0",
+            "cursor": "eyJ2IjoyLCJzIjoiZ2l0aHViIiwiYiI6ImU1ZjRhN2I0ZTU3NzlhNWIiLCJrIjo0LCJhIjoiYW5hLXdvcmsiLCJuIjoiNDI0MjAwMSIsImUiOiJnaXRodWIuY29tIiwiZiI6Imh0dHBzOi8vZ2l0aHViLmNvbSIsIm8iOiI0ZWU3M2M5MzIyM2Y2OWRhIiwieCI6IjY0NmIxYzRlMzE1ZDczN2IiLCJ5IjoiMTQwYmVkYmY5YzNmNmQ1NiIsInoiOiJmYmQyYTVmMjgwOWYwNzg0IiwicCI6W1sidG96YzAwIiwiIl0sWyJ0b3pjMDAiLCIiXSxbInRvemMwMCIsIiJdLFsidG96YzAwIiwiIl0sWyJ0cDF2Zm8iLCIiXV0sImwiOlsiY3V5bzAiLFtdXX0",
             "more": false,
             "trust": "untrusted",
             "plugin": "@we-the-rebel-alliance/github-plugin",
@@ -299,7 +299,7 @@
           "input": {
             "source": "github",
             "account": "personal",
-            "cursor": "eyJ2IjoyLCJzIjoiZ2l0aHViIiwiYiI6ImU1ZjRhN2I0ZTU3NzlhNWIiLCJrIjo0LCJhIjoiYW5hLXdvcmsiLCJuIjoiNDI0MjAwMSIsImUiOiJnaXRodWIuY29tIiwiZiI6Imh0dHBzOi8vZ2l0aHViLmNvbSIsIm8iOiI0ZWU3M2M5MzIyM2Y2OWRhIiwieCI6Ijk2M2VjMjM0NWQ0M2Q1NGYiLCJ5IjoiMTQwYmVkYmY5YzNmNmQ1NiIsInoiOiJmYmQyYTVmMjgwOWYwNzg0IiwicCI6W1sidG9zcDQwIiwiTVB2d0RyeFBBYnkiXSxbInRvdXBjMCIsIjEyV2s1Q0c5UERsIl0sWyJ0bnNxbzAiLCIiXSxbInRvd2JvMCIsIm5ydGRfb1N5c0R6Il0sWyJ0cDF2Zm8iLCIiXV0sImwiOlsiY3V5bzAiLFtdXX0"
+            "cursor": "eyJ2IjoyLCJzIjoiZ2l0aHViIiwiYiI6ImU1ZjRhN2I0ZTU3NzlhNWIiLCJrIjo0LCJhIjoiYW5hLXdvcmsiLCJuIjoiNDI0MjAwMSIsImUiOiJnaXRodWIuY29tIiwiZiI6Imh0dHBzOi8vZ2l0aHViLmNvbSIsIm8iOiI0ZWU3M2M5MzIyM2Y2OWRhIiwieCI6IjY0NmIxYzRlMzE1ZDczN2IiLCJ5IjoiMTQwYmVkYmY5YzNmNmQ1NiIsInoiOiJmYmQyYTVmMjgwOWYwNzg0IiwicCI6W1sidG9zcDQwIiwiTVB2d0RyeFBBYnkiXSxbInRvdXBjMCIsIjEyV2s1Q0c5UERsIl0sWyJ0bnNxbzAiLCIiXSxbInRvd2JvMCIsIm5ydGRfb1N5c0R6Il0sWyJ0cDF2Zm8iLCIiXV0sImwiOlsiY3V5bzAiLFtdXX0"
           },
           "expect": "CURSOR_INVALID",
           "refuses": "CURSOR_INVALID: The cursor was not issued by this plugin's events_list for this account, its consent and grant revisions, and its signed-in user. Next step: Call events_list without a cursor, with since, to start again."
@@ -574,6 +574,366 @@
           "trust": "untrusted"
         }
       }
+    },
+    "github.releases": {
+      "snapshot": {
+        "input": {
+          "source": "github",
+          "account": "work",
+          "owner": "example",
+          "repo": "work",
+          "limit": 50
+        },
+        "answer": {
+          "account": "work",
+          "data": {
+            "columns": [
+              {
+                "key": "tag",
+                "label": "Tag"
+              },
+              {
+                "key": "name",
+                "label": "Name"
+              },
+              {
+                "key": "draft",
+                "label": "Draft"
+              },
+              {
+                "key": "prerelease",
+                "label": "Prerelease"
+              },
+              {
+                "key": "published_at",
+                "label": "Published"
+              },
+              {
+                "key": "author",
+                "label": "Author"
+              },
+              {
+                "key": "url",
+                "label": "URL"
+              }
+            ],
+            "rows": [
+              {
+                "tag": "v1.2.0",
+                "name": "Retry release",
+                "draft": false,
+                "prerelease": false,
+                "published_at": "2026-11-21T12:00:00Z",
+                "author": "ana-work",
+                "url": "https://github.com/example/work/releases/tag/v1.2.0"
+              },
+              {
+                "tag": "v1.3.0-rc.1",
+                "name": "Draft release",
+                "draft": true,
+                "prerelease": true,
+                "published_at": null,
+                "author": "ana-work",
+                "url": "https://github.com/example/work/releases/tag/v1.3.0-rc.1"
+              }
+            ]
+          },
+          "asOf": "2026-11-25T09:00:00.000Z",
+          "trust": "untrusted"
+        }
+      },
+      "probe": {
+        "input": {
+          "source": "github",
+          "account": "work"
+        },
+        "answer": {
+          "source": "github",
+          "account": "work",
+          "owner": {
+            "id": "github:4242001",
+            "label": "ana-work"
+          },
+          "trust": "untrusted"
+        }
+      }
+    },
+    "github.runs": {
+      "snapshot": {
+        "input": {
+          "source": "github",
+          "account": "work",
+          "owner": "example",
+          "repo": "work",
+          "limit": 50
+        },
+        "answer": {
+          "account": "work",
+          "data": {
+            "columns": [
+              {
+                "key": "id",
+                "label": "Run"
+              },
+              {
+                "key": "name",
+                "label": "Name"
+              },
+              {
+                "key": "workflow",
+                "label": "Workflow"
+              },
+              {
+                "key": "branch",
+                "label": "Branch"
+              },
+              {
+                "key": "status",
+                "label": "Status"
+              },
+              {
+                "key": "conclusion",
+                "label": "Conclusion"
+              },
+              {
+                "key": "event",
+                "label": "Event"
+              },
+              {
+                "key": "created_at",
+                "label": "Created"
+              },
+              {
+                "key": "updated_at",
+                "label": "Updated"
+              },
+              {
+                "key": "url",
+                "label": "URL"
+              }
+            ],
+            "rows": [
+              {
+                "id": 8001,
+                "name": "Retry the webhook delivery",
+                "workflow": "CI",
+                "branch": "queue-retry",
+                "status": "completed",
+                "conclusion": "success",
+                "event": "pull_request",
+                "created_at": "2026-11-24T09:00:00Z",
+                "updated_at": "2026-11-24T09:05:00Z",
+                "url": "https://github.com/example/work/actions/runs/8001"
+              },
+              {
+                "id": 8002,
+                "name": "Release v1.2.0",
+                "workflow": "Release",
+                "branch": "main",
+                "status": "in_progress",
+                "conclusion": null,
+                "event": "workflow_dispatch",
+                "created_at": "2026-11-25T08:00:00Z",
+                "updated_at": "2026-11-25T08:01:00Z",
+                "url": "https://github.com/example/work/actions/runs/8002"
+              }
+            ]
+          },
+          "asOf": "2026-11-25T09:00:00.000Z",
+          "trust": "untrusted"
+        }
+      },
+      "probe": {
+        "input": {
+          "source": "github",
+          "account": "work"
+        },
+        "answer": {
+          "source": "github",
+          "account": "work",
+          "owner": {
+            "id": "github:4242001",
+            "label": "ana-work"
+          },
+          "trust": "untrusted"
+        }
+      }
+    },
+    "github.workflows": {
+      "snapshot": {
+        "input": {
+          "source": "github",
+          "account": "work",
+          "owner": "example",
+          "repo": "work",
+          "limit": 50
+        },
+        "answer": {
+          "account": "work",
+          "data": {
+            "columns": [
+              {
+                "key": "id",
+                "label": "Workflow"
+              },
+              {
+                "key": "name",
+                "label": "Name"
+              },
+              {
+                "key": "path",
+                "label": "Path"
+              },
+              {
+                "key": "state",
+                "label": "State"
+              },
+              {
+                "key": "created_at",
+                "label": "Created"
+              },
+              {
+                "key": "updated_at",
+                "label": "Updated"
+              },
+              {
+                "key": "url",
+                "label": "URL"
+              }
+            ],
+            "rows": [
+              {
+                "id": 101,
+                "name": "CI",
+                "path": ".github/workflows/ci.yml",
+                "state": "active",
+                "created_at": "2026-11-01T08:00:00Z",
+                "updated_at": "2026-11-20T08:00:00Z",
+                "url": "https://github.com/example/work/blob/main/.github/workflows/ci.yml"
+              },
+              {
+                "id": 102,
+                "name": "Release",
+                "path": ".github/workflows/release.yml",
+                "state": "active",
+                "created_at": "2026-11-02T08:00:00Z",
+                "updated_at": "2026-11-22T08:00:00Z",
+                "url": "https://github.com/example/work/blob/main/.github/workflows/release.yml"
+              }
+            ]
+          },
+          "asOf": "2026-11-25T09:00:00.000Z",
+          "trust": "untrusted"
+        }
+      },
+      "probe": {
+        "input": {
+          "source": "github",
+          "account": "work"
+        },
+        "answer": {
+          "source": "github",
+          "account": "work",
+          "owner": {
+            "id": "github:4242001",
+            "label": "ana-work"
+          },
+          "trust": "untrusted"
+        }
+      }
+    },
+    "github.repos": {
+      "snapshot": {
+        "input": {
+          "source": "github",
+          "account": "work",
+          "limit": 50
+        },
+        "answer": {
+          "account": "work",
+          "data": {
+            "columns": [
+              {
+                "key": "full_name",
+                "label": "Repository"
+              },
+              {
+                "key": "owner",
+                "label": "Owner"
+              },
+              {
+                "key": "private",
+                "label": "Private"
+              },
+              {
+                "key": "archived",
+                "label": "Archived"
+              },
+              {
+                "key": "fork",
+                "label": "Fork"
+              },
+              {
+                "key": "language",
+                "label": "Language"
+              },
+              {
+                "key": "stars",
+                "label": "Stars"
+              },
+              {
+                "key": "updated_at",
+                "label": "Updated"
+              },
+              {
+                "key": "url",
+                "label": "URL"
+              }
+            ],
+            "rows": [
+              {
+                "full_name": "example/work",
+                "owner": "example",
+                "private": true,
+                "archived": false,
+                "fork": false,
+                "language": "TypeScript",
+                "stars": 7,
+                "updated_at": "2026-11-24T10:00:00Z",
+                "url": "https://github.com/example/work"
+              },
+              {
+                "full_name": "ana/personal",
+                "owner": "ana",
+                "private": false,
+                "archived": false,
+                "fork": true,
+                "language": "Markdown",
+                "stars": 2,
+                "updated_at": "2026-11-19T09:00:00Z",
+                "url": "https://github.com/ana/personal"
+              }
+            ]
+          },
+          "asOf": "2026-11-25T09:00:00.000Z",
+          "trust": "untrusted"
+        }
+      },
+      "probe": {
+        "input": {
+          "source": "github",
+          "account": "work"
+        },
+        "answer": {
+          "source": "github",
+          "account": "work",
+          "owner": {
+            "id": "github:4242001",
+            "label": "ana-work"
+          },
+          "trust": "untrusted"
+        }
+      }
     }
   },
   "events": {
@@ -584,7 +944,7 @@
     ],
     "status": {
       "name": "github",
-      "version": "0.0.12",
+      "version": "0.0.13",
       "host": {
         "version": "2.6.7",
         "range": "2.6.7",
@@ -1164,14 +1524,313 @@
           }
         }
       }
+    },
+    {
+      "id": "github.branch-create",
+      "preview": {
+        "answer": {
+          "output": {
+            "action": "github.branch-create",
+            "account": "work",
+            "userId": "4242001",
+            "input": {
+              "owner": "example",
+              "repo": "work",
+              "name": "release/v1",
+              "sha": "1a2b3c4d5e6f"
+            },
+            "call": {
+              "method": "POST",
+              "path": "/repos/example/work/git/refs",
+              "body": {
+                "ref": "refs/heads/release/v1",
+                "sha": "1a2b3c4d5e6f"
+              }
+            }
+          },
+          "changes": [
+            "Create branch release/v1 at 1a2b3c4d5e6f in example/work.",
+            "The repository's watchers see the new branch."
+          ],
+          "trust": "untrusted"
+        }
+      },
+      "commit": {
+        "answer": {
+          "trust": "untrusted",
+          "output": {
+            "ok": true,
+            "status": 201,
+            "data": {
+              "ref": "refs/heads/release/v1",
+              "object": {
+                "sha": "1a2b3c4d5e6f",
+                "type": "commit"
+              }
+            },
+            "truncated": false
+          }
+        }
+      }
+    },
+    {
+      "id": "github.workflow-dispatch",
+      "preview": {
+        "answer": {
+          "output": {
+            "action": "github.workflow-dispatch",
+            "account": "work",
+            "userId": "4242001",
+            "input": {
+              "owner": "example",
+              "repo": "work",
+              "workflow": "ci.yml",
+              "ref": "main",
+              "inputs": {
+                "release": "v1"
+              }
+            },
+            "call": {
+              "method": "POST",
+              "path": "/repos/example/work/actions/workflows/ci.yml/dispatches",
+              "body": {
+                "ref": "main",
+                "inputs": {
+                  "release": "v1"
+                }
+              }
+            }
+          },
+          "changes": [
+            "Dispatch workflow ci.yml on main in example/work.",
+            "The workflow's runs may use Actions minutes and see the repository's contents."
+          ],
+          "trust": "untrusted"
+        }
+      },
+      "commit": {
+        "answer": {
+          "trust": "untrusted",
+          "output": {
+            "ok": true,
+            "status": 204,
+            "truncated": false
+          }
+        }
+      }
+    },
+    {
+      "id": "github.release-create",
+      "preview": {
+        "answer": {
+          "output": {
+            "action": "github.release-create",
+            "account": "work",
+            "userId": "4242001",
+            "input": {
+              "owner": "example",
+              "repo": "work",
+              "tag": "v1.2.0",
+              "name": "Retry release",
+              "body": "Notes.",
+              "draft": false
+            },
+            "call": {
+              "method": "POST",
+              "path": "/repos/example/work/releases",
+              "body": {
+                "tag_name": "v1.2.0",
+                "name": "Retry release",
+                "body": "Notes.",
+                "draft": false
+              }
+            }
+          },
+          "changes": [
+            "Create a release for tag v1.2.0 in example/work.",
+            "The repository's watchers see the release titled Retry release."
+          ],
+          "trust": "untrusted"
+        }
+      },
+      "commit": {
+        "answer": {
+          "trust": "untrusted",
+          "output": {
+            "ok": true,
+            "status": 201,
+            "data": {
+              "id": 9003,
+              "tag_name": "v1.2.0",
+              "name": "Retry release",
+              "draft": false,
+              "prerelease": false,
+              "html_url": "https://github.com/example/work/releases/tag/v1.2.0"
+            },
+            "truncated": false,
+            "url": "https://github.com/example/work/releases/tag/v1.2.0"
+          }
+        }
+      }
+    },
+    {
+      "id": "github.pr-update",
+      "preview": {
+        "answer": {
+          "output": {
+            "action": "github.pr-update",
+            "account": "work",
+            "userId": "4242001",
+            "input": {
+              "owner": "example",
+              "repo": "work",
+              "number": 8,
+              "title": "Retry the webhook delivery again"
+            },
+            "call": {
+              "method": "PATCH",
+              "path": "/repos/example/work/pulls/8",
+              "body": {
+                "title": "Retry the webhook delivery again"
+              }
+            }
+          },
+          "changes": [
+            "Change the title on example/work#8.",
+            "Everyone who can read example/work#8 sees the change."
+          ],
+          "trust": "untrusted"
+        }
+      },
+      "commit": {
+        "answer": {
+          "trust": "untrusted",
+          "output": {
+            "ok": true,
+            "status": 200,
+            "data": {
+              "number": 8,
+              "title": "Retry the webhook delivery again",
+              "state": "open",
+              "base": {
+                "ref": "main"
+              },
+              "html_url": "https://github.com/example/work/pull/8"
+            },
+            "truncated": false,
+            "url": "https://github.com/example/work/pull/8"
+          }
+        }
+      }
+    },
+    {
+      "id": "github.issue-close",
+      "preview": {
+        "answer": {
+          "output": {
+            "action": "github.issue-close",
+            "account": "work",
+            "userId": "4242001",
+            "input": {
+              "owner": "example",
+              "repo": "work",
+              "number": 7,
+              "reason": "completed"
+            },
+            "call": {
+              "method": "PATCH",
+              "path": "/repos/example/work/issues/7",
+              "body": {
+                "state": "closed",
+                "state_reason": "completed"
+              }
+            }
+          },
+          "changes": [
+            "Close example/work#7 as completed.",
+            "Everyone who can read example/work#7 sees it closed."
+          ],
+          "trust": "untrusted"
+        }
+      },
+      "commit": {
+        "answer": {
+          "trust": "untrusted",
+          "output": {
+            "ok": true,
+            "status": 200,
+            "data": {
+              "number": 7,
+              "title": "Queue migration notes",
+              "state": "closed",
+              "html_url": "https://github.com/example/work/issues/7"
+            },
+            "truncated": false,
+            "url": "https://github.com/example/work/issues/7"
+          }
+        }
+      }
+    },
+    {
+      "id": "github.pr-reviewer-request",
+      "preview": {
+        "answer": {
+          "output": {
+            "action": "github.pr-reviewer-request",
+            "account": "work",
+            "userId": "4242001",
+            "input": {
+              "owner": "example",
+              "repo": "work",
+              "number": 8,
+              "reviewers": [
+                "ana-work"
+              ]
+            },
+            "call": {
+              "method": "POST",
+              "path": "/repos/example/work/pulls/8/requested_reviewers",
+              "body": {
+                "reviewers": [
+                  "ana-work"
+                ]
+              }
+            }
+          },
+          "changes": [
+            "Request review from ana-work on example/work#8.",
+            "The requested reviewers are notified about example/work#8."
+          ],
+          "trust": "untrusted"
+        }
+      },
+      "commit": {
+        "answer": {
+          "trust": "untrusted",
+          "output": {
+            "ok": true,
+            "status": 201,
+            "data": {
+              "number": 8,
+              "requested_reviewers": [
+                {
+                  "login": "ana-work"
+                }
+              ],
+              "requested_teams": []
+            },
+            "truncated": false
+          }
+        }
+      }
     }
   ],
   "grants": {
-    "publicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAIQe/C961b6XmGvDwUBnWFxdr3KGOq1UKMbNL55h6PPI=\n-----END PUBLIC KEY-----\n",
+    "publicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAb5md+ZXeqWAapOz0TlBHSP3+NvI9gFLOk5+rwgH7azE=\n-----END PUBLIC KEY-----\n",
     "cases": [
       {
         "name": "valid",
-        "token": "eyJhbGciOiJFZDI1NTE5Iiwia2lkIjoiaG9zdF8yMDI2XzEyIiwidHlwIjoicGx1Z2luLWNvbnRyYWN0LWFjdCtqd3QifQ.eyJhdWQiOiJAd2UtdGhlLXJlYmVsLWFsbGlhbmNlL2dpdGh1Yi1wbHVnaW4iLCJjb25zdW1lciI6ImNvbnN1bWVyOmdpdGh1YiIsImNhcGFiaWxpdHkiOiJjb21taXRfYXBpIiwiYWNjb3VudCI6IndvcmsiLCJzY29wZSI6e30sImFjdCI6ImdpdGh1Yi5hcGkiLCJkaWdlc3QiOiJzaGEyNTY6MjQ3ODhkNTA5Y2M3YmNiZDI3YWQ5Mzc3ZDQxOGYzZTY1YTBhZGUxZDBmYWRmYzM3NmQ2OTYwNzcxN2Q0MDI5YiIsIm1hbmlmZXN0Ijoic2hhMjU2OmFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWEiLCJpYXQiOjE3OTk5OTk5OTUsImV4cCI6MTgwMDAwMDA1NSwianRpIjoiZ2l0aHViX3ZhbGlkXzEiLCJjZm0iOnRydWV9.Ts6Xx1myDCIOapsUNxPpoh8ZWWSGmC_J6bBf8QgtS_whyDLEo_pe24n6JJwRi4PVm3bq4aw5Yd5_yZvhd9mbBw",
+        "token": "eyJhbGciOiJFZDI1NTE5Iiwia2lkIjoiaG9zdF8yMDI2XzEyIiwidHlwIjoicGx1Z2luLWNvbnRyYWN0LWFjdCtqd3QifQ.eyJhdWQiOiJAd2UtdGhlLXJlYmVsLWFsbGlhbmNlL2dpdGh1Yi1wbHVnaW4iLCJjb25zdW1lciI6ImNvbnN1bWVyOmdpdGh1YiIsImNhcGFiaWxpdHkiOiJjb21taXRfYXBpIiwiYWNjb3VudCI6IndvcmsiLCJzY29wZSI6e30sImFjdCI6ImdpdGh1Yi5hcGkiLCJkaWdlc3QiOiJzaGEyNTY6MjQ3ODhkNTA5Y2M3YmNiZDI3YWQ5Mzc3ZDQxOGYzZTY1YTBhZGUxZDBmYWRmYzM3NmQ2OTYwNzcxN2Q0MDI5YiIsIm1hbmlmZXN0Ijoic2hhMjU2OmFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWEiLCJpYXQiOjE3OTk5OTk5OTUsImV4cCI6MTgwMDAwMDA1NSwianRpIjoiZ2l0aHViX3ZhbGlkXzEiLCJjZm0iOnRydWV9.W_UMBQrraE2a4enJPD3-SqVq8WmqQdQD9DluyNUByec4nqihXIlmHi8QtVVCkbNJyIg-xoWm5Hj2sXF6WRkaBg",
         "input": {
           "method": "POST",
           "path": "/repos/example/work/issues",
@@ -1201,7 +1860,7 @@
       },
       {
         "name": "wrong audience",
-        "token": "eyJhbGciOiJFZDI1NTE5Iiwia2lkIjoiaG9zdF8yMDI2XzEyIiwidHlwIjoicGx1Z2luLWNvbnRyYWN0LWFjdCtqd3QifQ.eyJhdWQiOiJAd2UtdGhlLXJlYmVsLWFsbGlhbmNlL290aGVyLXBsdWdpbiIsImNvbnN1bWVyIjoiY29uc3VtZXI6Z2l0aHViIiwiY2FwYWJpbGl0eSI6ImNvbW1pdF9hcGkiLCJhY2NvdW50Ijoid29yayIsInNjb3BlIjp7fSwiYWN0IjoiZ2l0aHViLmFwaSIsImRpZ2VzdCI6InNoYTI1NjoyNDc4OGQ1MDljYzdiY2JkMjdhZDkzNzdkNDE4ZjNlNjVhMGFkZTFkMGZhZGZjMzc2ZDY5NjA3NzE3ZDQwMjliIiwibWFuaWZlc3QiOiJzaGEyNTY6YWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYSIsImlhdCI6MTc5OTk5OTk5NSwiZXhwIjoxODAwMDAwMDU1LCJqdGkiOiJnaXRodWJfd3JvbmdfYXVkXzEiLCJjZm0iOnRydWV9.8Dy3Fyg0bmykJ4ghGX7-3VegclbeWehPnt1C0cjQ2oexERl10WTFe4ZKiOY0Gsi6kFwPZaMlsvyZeeMe81JKDQ",
+        "token": "eyJhbGciOiJFZDI1NTE5Iiwia2lkIjoiaG9zdF8yMDI2XzEyIiwidHlwIjoicGx1Z2luLWNvbnRyYWN0LWFjdCtqd3QifQ.eyJhdWQiOiJAd2UtdGhlLXJlYmVsLWFsbGlhbmNlL290aGVyLXBsdWdpbiIsImNvbnN1bWVyIjoiY29uc3VtZXI6Z2l0aHViIiwiY2FwYWJpbGl0eSI6ImNvbW1pdF9hcGkiLCJhY2NvdW50Ijoid29yayIsInNjb3BlIjp7fSwiYWN0IjoiZ2l0aHViLmFwaSIsImRpZ2VzdCI6InNoYTI1NjoyNDc4OGQ1MDljYzdiY2JkMjdhZDkzNzdkNDE4ZjNlNjVhMGFkZTFkMGZhZGZjMzc2ZDY5NjA3NzE3ZDQwMjliIiwibWFuaWZlc3QiOiJzaGEyNTY6YWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYSIsImlhdCI6MTc5OTk5OTk5NSwiZXhwIjoxODAwMDAwMDU1LCJqdGkiOiJnaXRodWJfd3JvbmdfYXVkXzEiLCJjZm0iOnRydWV9.Bv8aPj2kOXqX8LP_B9XibSoihUuvf5TdpbprAKddapRWDB-iY3w_fZ4EJ35xazAfvQnvxfeKmXckzq-NXxa3Bg",
         "input": {
           "method": "POST",
           "path": "/repos/example/work/issues",
@@ -1232,7 +1891,7 @@
       },
       {
         "name": "replayed",
-        "token": "eyJhbGciOiJFZDI1NTE5Iiwia2lkIjoiaG9zdF8yMDI2XzEyIiwidHlwIjoicGx1Z2luLWNvbnRyYWN0LWFjdCtqd3QifQ.eyJhdWQiOiJAd2UtdGhlLXJlYmVsLWFsbGlhbmNlL2dpdGh1Yi1wbHVnaW4iLCJjb25zdW1lciI6ImNvbnN1bWVyOmdpdGh1YiIsImNhcGFiaWxpdHkiOiJjb21taXRfYXBpIiwiYWNjb3VudCI6IndvcmsiLCJzY29wZSI6e30sImFjdCI6ImdpdGh1Yi5hcGkiLCJkaWdlc3QiOiJzaGEyNTY6MjQ3ODhkNTA5Y2M3YmNiZDI3YWQ5Mzc3ZDQxOGYzZTY1YTBhZGUxZDBmYWRmYzM3NmQ2OTYwNzcxN2Q0MDI5YiIsIm1hbmlmZXN0Ijoic2hhMjU2OmFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWEiLCJpYXQiOjE3OTk5OTk5OTUsImV4cCI6MTgwMDAwMDA1NSwianRpIjoiZ2l0aHViX3ZhbGlkXzEiLCJjZm0iOnRydWV9.Ts6Xx1myDCIOapsUNxPpoh8ZWWSGmC_J6bBf8QgtS_whyDLEo_pe24n6JJwRi4PVm3bq4aw5Yd5_yZvhd9mbBw",
+        "token": "eyJhbGciOiJFZDI1NTE5Iiwia2lkIjoiaG9zdF8yMDI2XzEyIiwidHlwIjoicGx1Z2luLWNvbnRyYWN0LWFjdCtqd3QifQ.eyJhdWQiOiJAd2UtdGhlLXJlYmVsLWFsbGlhbmNlL2dpdGh1Yi1wbHVnaW4iLCJjb25zdW1lciI6ImNvbnN1bWVyOmdpdGh1YiIsImNhcGFiaWxpdHkiOiJjb21taXRfYXBpIiwiYWNjb3VudCI6IndvcmsiLCJzY29wZSI6e30sImFjdCI6ImdpdGh1Yi5hcGkiLCJkaWdlc3QiOiJzaGEyNTY6MjQ3ODhkNTA5Y2M3YmNiZDI3YWQ5Mzc3ZDQxOGYzZTY1YTBhZGUxZDBmYWRmYzM3NmQ2OTYwNzcxN2Q0MDI5YiIsIm1hbmlmZXN0Ijoic2hhMjU2OmFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWEiLCJpYXQiOjE3OTk5OTk5OTUsImV4cCI6MTgwMDAwMDA1NSwianRpIjoiZ2l0aHViX3ZhbGlkXzEiLCJjZm0iOnRydWV9.W_UMBQrraE2a4enJPD3-SqVq8WmqQdQD9DluyNUByec4nqihXIlmHi8QtVVCkbNJyIg-xoWm5Hj2sXF6WRkaBg",
         "input": {
           "method": "POST",
           "path": "/repos/example/work/issues",
@@ -1265,7 +1924,7 @@
       },
       {
         "name": "expired",
-        "token": "eyJhbGciOiJFZDI1NTE5Iiwia2lkIjoiaG9zdF8yMDI2XzEyIiwidHlwIjoicGx1Z2luLWNvbnRyYWN0LWFjdCtqd3QifQ.eyJhdWQiOiJAd2UtdGhlLXJlYmVsLWFsbGlhbmNlL2dpdGh1Yi1wbHVnaW4iLCJjb25zdW1lciI6ImNvbnN1bWVyOmdpdGh1YiIsImNhcGFiaWxpdHkiOiJjb21taXRfYXBpIiwiYWNjb3VudCI6IndvcmsiLCJzY29wZSI6e30sImFjdCI6ImdpdGh1Yi5hcGkiLCJkaWdlc3QiOiJzaGEyNTY6MjQ3ODhkNTA5Y2M3YmNiZDI3YWQ5Mzc3ZDQxOGYzZTY1YTBhZGUxZDBmYWRmYzM3NmQ2OTYwNzcxN2Q0MDI5YiIsIm1hbmlmZXN0Ijoic2hhMjU2OmFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWEiLCJpYXQiOjE3OTk5OTkwMDAsImV4cCI6MTc5OTk5OTA2MCwianRpIjoiZ2l0aHViX2V4cGlyZWRfMSIsImNmbSI6dHJ1ZX0.YpzCdjhg2FKp-7qxu_CvdSsV8p31fGaHkEJzZe0AwGeejUj5JLYJaO9Q5pKlnvdbGPXRY-W0Ngy0qjUvtTiLDg",
+        "token": "eyJhbGciOiJFZDI1NTE5Iiwia2lkIjoiaG9zdF8yMDI2XzEyIiwidHlwIjoicGx1Z2luLWNvbnRyYWN0LWFjdCtqd3QifQ.eyJhdWQiOiJAd2UtdGhlLXJlYmVsLWFsbGlhbmNlL2dpdGh1Yi1wbHVnaW4iLCJjb25zdW1lciI6ImNvbnN1bWVyOmdpdGh1YiIsImNhcGFiaWxpdHkiOiJjb21taXRfYXBpIiwiYWNjb3VudCI6IndvcmsiLCJzY29wZSI6e30sImFjdCI6ImdpdGh1Yi5hcGkiLCJkaWdlc3QiOiJzaGEyNTY6MjQ3ODhkNTA5Y2M3YmNiZDI3YWQ5Mzc3ZDQxOGYzZTY1YTBhZGUxZDBmYWRmYzM3NmQ2OTYwNzcxN2Q0MDI5YiIsIm1hbmlmZXN0Ijoic2hhMjU2OmFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWEiLCJpYXQiOjE3OTk5OTkwMDAsImV4cCI6MTc5OTk5OTA2MCwianRpIjoiZ2l0aHViX2V4cGlyZWRfMSIsImNmbSI6dHJ1ZX0.LZh6_L7FE1toJoc7-TY2kLGzUYn01uvHG4-yPYPOUz4tFg6cyVGztPCz__eR3MD2veVOzCEILVf1fQaIyOHZCg",
         "input": {
           "method": "POST",
           "path": "/repos/example/work/issues",
@@ -1296,7 +1955,7 @@
       },
       {
         "name": "digest mismatch",
-        "token": "eyJhbGciOiJFZDI1NTE5Iiwia2lkIjoiaG9zdF8yMDI2XzEyIiwidHlwIjoicGx1Z2luLWNvbnRyYWN0LWFjdCtqd3QifQ.eyJhdWQiOiJAd2UtdGhlLXJlYmVsLWFsbGlhbmNlL2dpdGh1Yi1wbHVnaW4iLCJjb25zdW1lciI6ImNvbnN1bWVyOmdpdGh1YiIsImNhcGFiaWxpdHkiOiJjb21taXRfYXBpIiwiYWNjb3VudCI6IndvcmsiLCJzY29wZSI6e30sImFjdCI6ImdpdGh1Yi5hcGkiLCJkaWdlc3QiOiJzaGEyNTY6YjYyMzI1ZDJiMWE0OTY2MjBjODBkN2YyYjZlODMyYTBjYWNjYmJkNjI1N2M3OGZiZGNmNDZiZDk3YWZkMzk5OSIsIm1hbmlmZXN0Ijoic2hhMjU2OmFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWEiLCJpYXQiOjE3OTk5OTk5OTUsImV4cCI6MTgwMDAwMDA1NSwianRpIjoiZ2l0aHViX2RpZ2VzdF8xIiwiY2ZtIjp0cnVlfQ.2CWHdUTelCgxXz7x4TuodigWwwM5VKqIrXk75wE7k0ns_5xPTXz78phOFyOSh6NcNt3VjsHA2KVThF4Eh3NJAA",
+        "token": "eyJhbGciOiJFZDI1NTE5Iiwia2lkIjoiaG9zdF8yMDI2XzEyIiwidHlwIjoicGx1Z2luLWNvbnRyYWN0LWFjdCtqd3QifQ.eyJhdWQiOiJAd2UtdGhlLXJlYmVsLWFsbGlhbmNlL2dpdGh1Yi1wbHVnaW4iLCJjb25zdW1lciI6ImNvbnN1bWVyOmdpdGh1YiIsImNhcGFiaWxpdHkiOiJjb21taXRfYXBpIiwiYWNjb3VudCI6IndvcmsiLCJzY29wZSI6e30sImFjdCI6ImdpdGh1Yi5hcGkiLCJkaWdlc3QiOiJzaGEyNTY6YjYyMzI1ZDJiMWE0OTY2MjBjODBkN2YyYjZlODMyYTBjYWNjYmJkNjI1N2M3OGZiZGNmNDZiZDk3YWZkMzk5OSIsIm1hbmlmZXN0Ijoic2hhMjU2OmFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWEiLCJpYXQiOjE3OTk5OTk5OTUsImV4cCI6MTgwMDAwMDA1NSwianRpIjoiZ2l0aHViX2RpZ2VzdF8xIiwiY2ZtIjp0cnVlfQ.CYnq2C6CTeNyTgU51rvxBHWZm0sDhb0jkHUijqCioCfcZ0NAnY7RFF250L3x2Lryuhjmrq0XCBokQiAZg5nvDA",
         "input": {
           "method": "POST",
           "path": "/repos/example/work/issues",
@@ -1407,6 +2066,49 @@
           "ana-work"
         ],
         "operation": "add"
+      },
+      "plan_branch_create": {
+        "owner": "example",
+        "repo": "work",
+        "name": "release/v1",
+        "sha": "1a2b3c4d5e6f"
+      },
+      "plan_workflow_dispatch": {
+        "owner": "example",
+        "repo": "work",
+        "workflow": "ci.yml",
+        "ref": "main",
+        "inputs": {
+          "release": "v1"
+        }
+      },
+      "plan_release_create": {
+        "owner": "example",
+        "repo": "work",
+        "tag": "v1.2.0",
+        "name": "Retry release",
+        "body": "Notes.",
+        "draft": false
+      },
+      "plan_pr_update": {
+        "owner": "example",
+        "repo": "work",
+        "number": 8,
+        "title": "Retry the webhook delivery again"
+      },
+      "plan_issue_close": {
+        "owner": "example",
+        "repo": "work",
+        "number": 7,
+        "reason": "completed"
+      },
+      "plan_pr_reviewer_request": {
+        "owner": "example",
+        "repo": "work",
+        "number": 8,
+        "reviewers": [
+          "ana-work"
+        ]
       }
     }
   }

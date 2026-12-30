@@ -11,10 +11,10 @@
 Install from a release tag:
 
 ```sh
-opencode plugin add github:we-the-rebel-alliance/github-plugin#v0.0.12
+opencode plugin add github:we-the-rebel-alliance/github-plugin#v0.0.13
 ```
 
-`v0.0.12` is a release for OpenCode 2.6.7. A Git install does not update by itself: remove the
+`v0.0.13` is a release for OpenCode 2.6.7. A Git install does not update by itself: remove the
 exact tag you installed and add the next one. Start a new OpenCode session after the install.
 
 ## Sign in
@@ -33,13 +33,12 @@ integration of its own with the same two sign-in methods, and `api` and the type
 
 ## Access
 
-`access` is `all` (the default), `ask-changes` or `read-only`. A `read` method runs under every level; any other class
-asks under `ask-changes` and is off under `read-only`. `api` is one `admin` method and asks on every call, a read
-included, under both `all` and `ask-changes`; `read-only` turns it off. Every action commit asks under `all` and
-`ask-changes` because its method is declared `effect: "ask"`, and is off under `read-only`. Pass-through MCP servers
-send `X-MCP-Readonly: true` only under `read-only` access; raw MCP mutations work by class, with strict classes and the
-quota-spending Actions and Copilot tools asking every time and ordinary writes following the person's rules. A direct
-`api` write is refused; writes use `plan_api` then `commit_api`.
+`access` is `all` (the default), `ask-changes` or `read-only`. A `read` method runs under every level. Under `all`
+every method the manifest does not deny is allowed by default, with `effect: "deny"` and the person's own OpenCode
+rules still applied. Under `ask-changes` every mutating method asks, and under `read-only` every mutating method is
+denied. Pass-through MCP servers send `X-MCP-Readonly: true` only under `read-only` access and keep their mutating
+classes for the access rules and the per-call classifier. A direct `api` write is refused; writes use `plan_api` then
+`commit_api`.
 
 ## First check
 

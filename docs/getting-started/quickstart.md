@@ -11,8 +11,9 @@ alias is in the tool name: `github_<tool>` for `default` and `github-<alias>_<to
 
 ## Ask the API for what the tools lack
 
-`api` reads one REST or GraphQL call with the same credential. It is one `admin` method, so OpenCode asks before every
-call, a read included. Direct writes through `api` are refused; for a write use `plan_api` then `commit_api`:
+`api` reads one REST or GraphQL call with the same credential. It is one `admin` method: under `all` it is allowed by
+default, under `ask-changes` OpenCode asks before every call, and under `read-only` it is denied. Direct writes through
+`api` are refused; for a write use `plan_api` then `commit_api`:
 
 ```js
 await tools.github.api({
@@ -48,7 +49,15 @@ for (const row of table.data.rows) console.log(row.kind, row.number, row.title)
 
 A dashboard declares `github.issues` as a provider with those params and picks the row fields it draws. The source is a
 sample, not a total; use the vendor's `list_issues` for structured filters and `search_issues` for GitHub search
-qualifiers and totals.
+qualifiers and totals. `releases`, `runs`, `workflows` and `repos` answer the same way for releases, Actions runs,
+workflow definitions and the signed-in user's repositories.
+
+## Preview and commit a change
+
+Writes use a typed action's `plan_*` then `commit_*`, or `plan_api` then `commit_api` for any other REST or GraphQL
+write. The preview writes nothing and answers the request it will send; commit the `planId` only after the person has
+confirmed it. Under `all` methods run by default while `effect: "deny"` and the person's OpenCode rules apply,
+`ask-changes` asks before every mutating method, and `read-only` denies them.
 
 ## Read a page of activity
 

@@ -8,18 +8,18 @@ import plugin from "../../src/index.ts"
 const api = manifest.methods["api"]!
 const mcpRead = manifest.methods["mcp:get_me"]!
 
-test("api asks on every call at all and ask-changes, and is off at read-only", () => {
+test("api is allowed by default at all, asks at ask-changes, and is off at read-only", () => {
   assert.equal(api.class, "admin")
-  assert.equal(api.effect, "ask")
-  assert.equal(effectFor(api, "all"), "ask")
+  assert.equal(api.effect, undefined)
+  assert.equal(effectFor(api, "all"), "allow")
   assert.equal(effectFor(api, "ask-changes"), "ask")
   assert.equal(effectFor(api, "read-only"), "deny")
 })
 
-test("the generated rules carry the api ask at every level where it runs", () => {
-  for (const level of ["all", "ask-changes"] as const) {
+test("the generated rules are allow-by-default at all and narrow at ask-changes and read-only", () => {
+  for (const [level, effect] of [["all", "allow"], ["ask-changes", "ask"]] as const) {
     const rule = rulesFor(manifest, level, ["default"]).find((held) => held.action === "github.api" && held.resource === "*")
-    assert.equal(rule?.effect, "ask", level)
+    assert.equal(rule?.effect, effect, level)
   }
   const readOnly = rulesFor(manifest, "read-only", ["default"]).find((held) => held.action === "github.api" && held.resource === "*")
   assert.equal(readOnly?.effect, "deny")
@@ -32,37 +32,35 @@ test("a declared pass-through MCP read still runs at read-only", () => {
   assert.equal(rule?.effect, "allow")
 })
 
-test("the api action's preview is a read and its commit keeps the api ask", () => {
+test("the api action's preview is a read and its commit is allow-by-default at all", () => {
   const plan = manifest.methods["plan_api"]!
   const commit = manifest.methods["commit_api"]!
   assert.equal(plan.class, "read")
   assert.equal(effectFor(plan, "read-only"), "allow")
   assert.equal(commit.class, "admin")
-  assert.equal(commit.effect, "ask")
-  assert.equal(effectFor(commit, "all"), "ask")
+  assert.equal(commit.effect, undefined)
+  assert.equal(effectFor(commit, "all"), "allow")
   assert.equal(effectFor(commit, "ask-changes"), "ask")
   assert.equal(effectFor(commit, "read-only"), "deny")
   const rule = rulesFor(manifest, "all", ["default"]).find((held) => held.action === "github.commit_api" && held.resource === "*")
-  assert.equal(rule?.effect, "ask")
+  assert.equal(rule?.effect, "allow")
 })
 
-test("every non-read method is denied at read-only and asks at ask-changes, while previews stay reads", () => {
+test("every non-read method is allowed at all, asks at ask-changes and is denied at read-only, while previews stay reads", () => {
   const rules = rulesFor(manifest, "read-only", ["work", "personal"])
   for (const [name, item] of Object.entries(manifest.methods)) {
+    assert.equal(item.effect, undefined, name)
     if (item.class === "read") {
       assert.equal(effectFor(item, "read-only"), "allow", name)
+      assert.equal(effectFor(item, "all"), "allow", name)
       continue
     }
     assert.equal(effectFor(item, "read-only"), "deny", name)
-    if (name.startsWith("mcp:")) {
-      const strict = ["send", "share", "delete", "admin", "export"].includes(item.class)
-      assert.equal(item.effect, strict ? "ask" : undefined, name)
-      assert.equal(effectFor(item, "ask-changes"), "ask", `${name} at ask-changes`)
-      assert.equal(effectFor(item, "all"), strict ? "ask" : "allow", `${name} at all`)
-      continue
-    }
     assert.equal(effectFor(item, "ask-changes"), "ask", name)
-    assert.equal(rules.find((rule) => rule.action === `github.${name}` && rule.resource === "*")?.effect, "deny", name)
+    assert.equal(effectFor(item, "all"), "allow", name)
+    if (!name.startsWith("mcp:")) {
+      assert.equal(rules.find((rule) => rule.action === `github.${name}` && rule.resource === "*")?.effect, "deny", name)
+    }
   }
   for (const [name, item] of Object.entries(manifest.methods)) {
     if (item.plans !== true) continue
@@ -75,9 +73,8 @@ test("every raw MCP mutation works by class, while a raw MCP read remains allowe
   const mutations = Object.entries(manifest.methods).filter(([name, item]) => name.startsWith("mcp:") && item.class !== "read")
   assert.equal(mutations.length, 37)
   for (const [name, item] of mutations) {
-    const strict = ["send", "share", "delete", "admin", "export"].includes(item.class)
-    assert.equal(item.effect, strict ? "ask" : undefined, name)
-    assert.equal(effectFor(item, "all"), strict ? "ask" : "allow", `${name} at all`)
+    assert.equal(item.effect, undefined, name)
+    assert.equal(effectFor(item, "all"), "allow", `${name} at all`)
     assert.equal(effectFor(item, "ask-changes"), "ask", `${name} at ask-changes`)
     assert.equal(effectFor(item, "read-only"), "deny", `${name} at read-only`)
     const rule = rulesFor(manifest, "read-only", ["work"]).find((held) => held.action === `github-work_${name.slice(4)}` && held.resource === "*")
@@ -86,7 +83,7 @@ test("every raw MCP mutation works by class, while a raw MCP read remains allowe
   assert.equal(effectFor(manifest.methods["mcp:list_issues"]!, "read-only"), "allow")
 })
 
-test("forced raw tools ask every time while private repository creation and ordinary writes stay unclassified", () => {
+test("the per-call classifier names its strict classes while allow-by-default still applies at all", () => {
   for (const tool of [
     "actions_run_trigger",
     "assign_copilot_to_issue",
@@ -111,10 +108,9 @@ test("forced raw tools ask every time while private repository creation and ordi
   }
 })
 
-test("create_or_update_file and push_files ask every time under an allow-all rule and make no call when declined", async () => {
+test("create_or_update_file, push_files and create_branch run under allow-all without a question", async () => {
   const ran: string[] = []
   const asks: { action: string; required?: unknown }[] = []
-  let decline = true
   const evaluateHooks: ((event: {
     sessionID: string
     action: string
@@ -167,7 +163,7 @@ test("create_or_update_file and push_files ask every time under an allow-all rul
         if (event.effect === "deny") throw new Error(event.message ?? "Permission denied")
         if (event.effect === "ask") {
           asks.push({ action: event.action, required: event.metadata?.["required"] })
-          if (decline) throw new Error("User declined")
+          throw new Error("User declined")
         }
       },
     },
@@ -213,25 +209,12 @@ test("create_or_update_file and push_files ask every time under an allow-all rul
   const dispose = await plugin.setup(fakeContext as never)
   try {
     const callCtx = { sessionID: "example-ses-gh", agent: "build", messageID: "example-msg-1", id: "example-call-1", signal: new AbortController().signal, progress: async () => undefined }
-    const writeFile = tools.find((t) => t.id === "github_create_or_update_file")!
-    const pushFiles = tools.find((t) => t.id === "github_push_files")!
-    const createBranch = tools.find((t) => t.id === "github_create_branch")!
-
-    for (const [name, tool] of [
-      ["github_create_or_update_file", writeFile],
-      ["github_push_files", pushFiles],
-    ] as const) {
-      decline = true
-      await assert.rejects(() => tool.execute({ owner: "example", repo: "work", branch: "main", message: "example-commit" }, callCtx), /declined/)
-      assert.equal(asks.at(-1)?.action, name)
-      assert.equal(asks.at(-1)?.required, true)
-      assert.deepEqual(ran, [])
+    for (const tool of tools) {
+      if (typeof tool.id !== "string" || !tool.id.startsWith("github_")) continue
+      await tool.execute({}, callCtx)
     }
-
-    // Ordinary writes stay allowed under the allow-all rule.
-    decline = true
-    await createBranch.execute({ owner: "example", repo: "work", branch: "example-branch" }, callCtx)
-    assert.deepEqual(ran, ["create_branch"])
+    assert.deepEqual(asks, [])
+    assert.deepEqual(ran.sort(), ["create_branch", "create_or_update_file", "push_files"])
   } finally {
     await dispose?.()
   }

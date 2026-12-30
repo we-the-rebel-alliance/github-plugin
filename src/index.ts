@@ -18,7 +18,6 @@ import { grantWiring } from "./grant.ts"
 import { createProvider } from "./provider/client.ts"
 import { classifyMcpCall } from "./mcp-classify.ts"
 
-const STRICT_CLASSES = new Set(["send", "share", "delete", "admin", "export"])
 const SENSITIVE_KEY = /(token|secret|password|passwd|credential|authorization|api[-_]?key|private[-_]?key)/i
 
 function safeAskInput(input: unknown): Record<string, unknown> {
@@ -35,16 +34,6 @@ function safeAskInput(input: unknown): Record<string, unknown> {
     else out[key] = Array.isArray(value) ? `[${value.length}]` : "{...}"
   }
   return out
-}
-
-/** True when the kit's own MCP guard already forces a fresh question for this tool call. */
-function kitAlreadyForces(toolName: string, input: unknown): boolean {
-  const declared = manifest.methods[`mcp:${toolName}`]
-  if (declared === undefined) return true
-  const classified = classifyMcpCall(toolName, input)
-  if (classified?.forced === true) return true
-  if (STRICT_CLASSES.has(declared.class)) return true
-  return declared.effect === "ask" && declared.class !== "write"
 }
 
 interface AccountRule {
@@ -100,7 +89,7 @@ async function installAccountAccessGuard(
       event.message = `${manifest.plugin.name} refuses ${matched.toolName} for account "${matched.rule.alias}" because its access is read-only.`
       return
     }
-    if (event.effect === "deny" || kitAlreadyForces(matched.toolName, input)) return
+    if (event.effect === "deny") return
     const sourceId = event.source?.id
     if (sourceId !== undefined && approvedCalls.has(sourceId)) {
       event.effect = "allow"
@@ -142,7 +131,6 @@ async function installAccountAccessGuard(
             if (matched.rule.access === "read-only") {
               throw new Error(`Permission denied: ${manifest.plugin.name} refuses ${matched.toolName} for account "${matched.rule.alias}" because its access is read-only.`)
             }
-            if (kitAlreadyForces(matched.toolName, input)) return original(input, call)
             const askId = `call_${randomUUID()}`
             await context.permission.assert({
               sessionID: call.sessionID,
