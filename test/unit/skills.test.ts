@@ -135,15 +135,44 @@ test("the skills describe access, raw MCP write classes, list_issues filters and
   assert.doesNotMatch(triage, /other GitHub search qualifiers/)
   assert.match(triage, /github_search_issues` with `query`/)
   assert.match(triage, /plan_api` then `commit_api/)
-  assert.doesNotMatch(triage, /assignee|assigning|assign\)/i)
+  assert.match(triage, /plan_assign` then `commit_assign/)
+  assert.match(triage, /organisation/)
+  assert.doesNotMatch(triage, /organization|unlabeled|summarize/i)
   const review = skills.get("github-pr-review") ?? ""
   assert.match(review, /check run's `id` is its check-run ID, not an Actions job ID/)
   assert.match(review, /pass the job's `id` as `job_id` to `github_get_job_logs`/)
+  assert.match(review, /plan_pr_automerge` and `commit_pr_automerge/)
+  assert.match(review, /plan_assign` and `commit_assign/)
   assert.doesNotMatch(review, /check run's `id` is its Actions job id/)
   for (const skill of readSkills()) {
     const text = readFileSync(skill.path, "utf8")
     if (skill.id === "github-code-research") continue
     assert.match(text, /raw MCP\s+mutations?/i, skill.id)
+  }
+})
+
+test("the shipped skills cover all eight sources and all eighteen actions", () => {
+  const texts = readSkills().map((skill) => readFileSync(skill.path, "utf8")).join("\n")
+  assert.equal(manifest.sources.length, 8)
+  for (const source of manifest.sources) assert.ok(texts.includes(`\`${source.id}\``), source.id)
+  assert.equal(manifest.actions.length, 18)
+  for (const action of manifest.actions) {
+    assert.ok(texts.includes(`\`${action.id}\``), action.id)
+    assert.ok(texts.includes(`\`${action.preview}\``), action.preview)
+    assert.ok(texts.includes(`\`${action.commit}\``), action.commit)
+  }
+  for (const id of ["github.pr-automerge", "github.assign", "github.revoke"]) assert.ok(texts.includes(`\`${id}\``), id)
+})
+
+test("the shipped skills use British spelling and carry no contractions or em dashes", () => {
+  for (const skill of readSkills()) {
+    const text = readFileSync(skill.path, "utf8")
+    assert.ok(!/[\u2013\u2014]/.test(text), `${skill.id}: em or en dash`)
+    assert.ok(!/\b(?:summarize|organization|unlabeled|catalog|license)\b/i.test(text), `${skill.id}: US spelling`)
+    assert.ok(
+      !/\b(?:isn't|aren't|can't|won't|don't|doesn't|didn't|it's|that's|there's|you're|we're|they're|I'm|I've|you've|we've|they've|shouldn't|wouldn't|couldn't|hasn't|haven't|hadn't|wasn't|weren't|let's)\b/i.test(text),
+      `${skill.id}: contraction`,
+    )
   }
 })
 

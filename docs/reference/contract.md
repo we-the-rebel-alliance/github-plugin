@@ -37,7 +37,7 @@ A GitHub release for each plain tag `vX.Y.Z`. The release is not an npm package.
 A host installs the plugin from the tag:
 
 ```sh
-opencode plugin add github:we-the-rebel-alliance/github-plugin#v0.0.13
+opencode plugin add github:we-the-rebel-alliance/github-plugin#v0.0.14
 ```
 
 [Release](../development/release.md) has the cut.

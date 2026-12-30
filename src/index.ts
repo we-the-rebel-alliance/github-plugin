@@ -208,7 +208,7 @@ export default Plugin.define({
     let accountGuard: Awaited<ReturnType<typeof installAccountAccessGuard>> | undefined
     try {
       // A host-signed grant is verified with the host's published key and a durable single-use ledger; a host that
-      // publishes neither leaves every commit behind a permission ask, never behind a grant it did not sign.
+      // publishes neither refuses every supplied grant, never accepting a grant it did not sign.
       const grant = grantWiring(context, packageName)
       registration = await register(context, manifest, handlersFor(runtime), {
         ...(grant === undefined ? {} : { grant }),

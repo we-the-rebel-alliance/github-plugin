@@ -1,6 +1,6 @@
 # Release
 
-Releases are tags, not npm packages. A consumer pins the tag: `github:we-the-rebel-alliance/github-plugin#v0.0.13`.
+Releases are tags, not npm packages. A consumer pins the tag: `github:we-the-rebel-alliance/github-plugin#v0.0.14`.
 
 ## Prepare
 
@@ -36,7 +36,7 @@ the Release. A tag that names another version, or is not on `master`, fails befo
 ## Install a release
 
 ```sh
-opencode plugin add github:we-the-rebel-alliance/github-plugin#v0.0.13
+opencode plugin add github:we-the-rebel-alliance/github-plugin#v0.0.14
 ```
 
 A Git install does not update by itself: remove the exact tag you installed and add the next one.

@@ -108,8 +108,8 @@ source the action names in `appliesTo`.
 
 `src/grant.ts` reads the host's Ed25519 public key from `metal.action-key`, or `opencode.action-key`, and records each
 grant's `jti` in OpenCode storage under `grant:jti:`. A host with no usable key, or no storage, gets no verifier: a
-commit without a permission ask is refused. A store that throws refuses the grant; nothing is allowed by a grant the
-host did not sign. A network failure during a write is reported as an uncertain `UNAVAILABLE` outcome, is never retried
+call that supplies a grant is refused with `GRANT_INVALID`. A store that throws refuses the grant; nothing is allowed
+by a grant the host did not sign. A network failure during a write is reported as an uncertain `UNAVAILABLE` outcome, is never retried
 automatically, and leaves the plan consumed so a replay is `PLAN_USED`; the plugin makes no exactly-once claim.
 
 ## Contract modules

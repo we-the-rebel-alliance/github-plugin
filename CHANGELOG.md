@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.0.14] - 2026-12-30
+
+- Documents all eight sources and all eighteen actions in the shipped skills, adding `github.pr-automerge`, `github.assign` and `github.revoke`, and refreshes the skill frontmatter descriptions.
+- Removes stale permission wording from the README, docs and skills so they describe allow-by-default under `options.access: "all"`: `ask-changes` asks before mutating calls, `read-only` denies them, and explicit user rules always apply.
+- Reorders the README to the canonical ten sections and updates the install pin to `#v0.0.14`.
+
 ## [0.0.13] - 2026-12-30
 
 - Updates `@we-the-rebel-alliance/plugin-contract` to `v0.8.3` (`cccf84a31421717b335bde9f7d06bf86e5a863ec`) and rebuilds the bundle. Permissions are allow-by-default under `access: "all"`; `ask-changes` prompts for mutating methods, `read-only` denies them, and `effect: "deny"` plus the person's OpenCode rules always apply. The old manifest-level `effect: "ask"` declarations are removed.
