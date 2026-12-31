@@ -121,7 +121,7 @@ test("the notifications provider names GitHub Enterprise's own web host for a pa
   const provider = createProvider({ deviceSignIn: true, fetch: fake.fetch })
   const enterprise = { ...work, host: "github.example.com", issuer: "https://github.example.com" }
   const snapshot = await provider.notifications({ credential: enterprise, request: {}, web: "https://github.example.com", now: NOW })
-  assert.equal(snapshot.data.items[1]?.url, "https://github.example.com/example/work/issues/7")
+  assert.equal(snapshot.data.items[1]?.url, "https://github.example.com/example/work")
 })
 
 /** The fake accounts, with a mark and a clear a test can read back. */
@@ -200,6 +200,84 @@ test("a GitHub Enterprise subject's own /api/v3 path becomes the entry's page", 
   assert.equal(snapshot.data.items[0]?.url, "https://github.example.com/example/work/pull/8")
 })
 
+test("a subject's commit or discussion path becomes its own page, while an unknown path or commit id falls back", async () => {
+  const provider = createProvider({
+    deviceSignIn: true,
+    fetch: async () =>
+      new Response(
+        JSON.stringify([
+          { id: "101", updated_at: "2026-11-23T08:00:00Z", subject: { type: "Commit", title: "Fix the queue", url: "https://api.github.com/repos/example/work/commits/abcdef123456" }, repository: { full_name: "example/work", html_url: "https://github.com/example/work" } },
+          { id: "102", updated_at: "2026-11-22T08:00:00Z", subject: { type: "Discussion", title: "Queue design", url: "https://api.github.com/repos/example/work/discussions/12" }, repository: { full_name: "example/work", html_url: "https://github.com/example/work" } },
+          { id: "103", updated_at: "2026-11-21T08:00:00Z", subject: { type: "Commit", title: "Bad id", url: "https://api.github.com/repos/example/work/commits/not-a-sha" }, repository: { full_name: "example/work", html_url: "https://github.com/example/work" } },
+          { id: "104", updated_at: "2026-11-20T08:00:00Z", subject: { type: "Release", title: "v1", url: "https://api.github.com/repos/example/work/releases/1" }, repository: { full_name: "example/work", html_url: "https://github.com/example/work" } },
+        ]),
+        { status: 200, headers: { "content-type": "application/json" } },
+      ),
+  })
+  const snapshot = await provider.notifications({ credential: work, request: {}, web: "https://github.com", now: NOW })
+  assert.deepEqual(snapshot.data.items.map((item) => item.url), [
+    "https://github.com/example/work/commit/abcdef123456",
+    "https://github.com/example/work/discussions/12",
+    "https://github.com/example/work",
+    "https://github.com/example/work",
+  ])
+})
+
+test("a subject link binds the configured host, repository and type, and latest_comment_url anchors the comment", async () => {
+  const provider = createProvider({
+    deviceSignIn: true,
+    fetch: async () =>
+      new Response(
+        JSON.stringify([
+          { id: "201", updated_at: "2026-11-23T08:00:00Z", subject: { type: "Issue", title: "Issue comment", url: "https://api.github.com/repos/example/work/issues/7", latest_comment_url: "https://api.github.com/repos/example/work/issues/comments/201" }, repository: { full_name: "example/work", html_url: "https://github.com/example/work" } },
+          { id: "202", updated_at: "2026-11-22T08:00:00Z", subject: { type: "PullRequest", title: "Review comment", url: "https://api.github.com/repos/example/other/pulls/8", latest_comment_url: "https://api.github.com/repos/example/other/pulls/comments/202" }, repository: { full_name: "example/other", html_url: "https://github.com/example/other" } },
+          { id: "203", updated_at: "2026-11-21T08:00:00Z", subject: { type: "PullRequest", title: "Conversation comment", url: "https://api.github.com/repos/example/other/pulls/8", latest_comment_url: "https://api.github.com/repos/example/other/issues/comments/203" }, repository: { full_name: "example/other", html_url: "https://github.com/example/other" } },
+          { id: "204", updated_at: "2026-11-20T08:00:00Z", subject: { type: "Commit", title: "Commit comment", url: "https://api.github.com/repos/example/work/commits/abcdef123456", latest_comment_url: "https://api.github.com/repos/example/work/comments/204" }, repository: { full_name: "example/work", html_url: "https://github.com/example/work" } },
+          { id: "205", updated_at: "2026-11-19T08:00:00Z", subject: { type: "Discussion", title: "Cross repository", url: "https://api.github.com/repos/example/other/discussions/5" }, repository: { full_name: "example/work", html_url: "https://github.com/example/work" } },
+          { id: "206", updated_at: "2026-11-18T08:00:00Z", subject: { type: "PullRequest", title: "PR with issue path", url: "https://api.github.com/repos/example/work/issues/8" }, repository: { full_name: "example/work", html_url: "https://github.com/example/work" } },
+          { id: "207", updated_at: "2026-11-17T08:00:00Z", subject: { type: "Issue", title: "Issue with pull path", url: "https://api.github.com/repos/example/work/pulls/7" }, repository: { full_name: "example/work", html_url: "https://github.com/example/work" } },
+          { id: "208", updated_at: "2026-11-16T08:00:00Z", subject: { type: "Issue", title: "Other host", url: "https://github.example.com/api/v3/repos/example/work/issues/7" }, repository: { full_name: "example/work", html_url: "https://github.com/example/work" } },
+          { id: "209", updated_at: "2026-11-15T08:00:00Z", subject: { type: "Issue", title: "Cross repo comment", url: "https://api.github.com/repos/example/work/issues/7", latest_comment_url: "https://api.github.com/repos/example/other/issues/comments/209" }, repository: { full_name: "example/work", html_url: "https://github.com/example/work" } },
+        ]),
+        { status: 200, headers: { "content-type": "application/json" } },
+      ),
+  })
+  const snapshot = await provider.notifications({ credential: work, request: {}, web: "https://github.com", now: NOW })
+  assert.deepEqual(snapshot.data.items.map((item) => item.url), [
+    "https://github.com/example/work/issues/7#issuecomment-201",
+    "https://github.com/example/other/pull/8#discussion_r202",
+    "https://github.com/example/other/pull/8#issuecomment-203",
+    "https://github.com/example/work/commit/abcdef123456#commitcomment-204",
+    "https://github.com/example/work",
+    "https://github.com/example/work",
+    "https://github.com/example/work",
+    "https://github.com/example/work",
+    "https://github.com/example/work/issues/7",
+  ])
+})
+
+test("an Enterprise subject binds the configured API host and falls back to its own repository host", async () => {
+  const provider = createProvider({
+    deviceSignIn: true,
+    fetch: async () =>
+      new Response(
+        JSON.stringify([
+          { id: "301", updated_at: "2026-11-23T08:00:00Z", subject: { type: "Issue", title: "GitHub.com subject", url: "https://api.github.com/repos/example/work/issues/7" }, repository: { full_name: "example/work", html_url: "https://github.com/example/work" } },
+          { id: "302", updated_at: "2026-11-22T08:00:00Z", subject: { type: "Issue", title: "Enterprise subject", url: "https://github.example.com/api/v3/repos/example/work/issues/7", latest_comment_url: "https://github.example.com/api/v3/repos/example/work/issues/comments/302" }, repository: { full_name: "example/work", html_url: "https://github.com/example/work" } },
+          { id: "303", updated_at: "2026-11-21T08:00:00Z", subject: { type: "PullRequest", title: "Enterprise review comment", url: "https://github.example.com/api/v3/repos/example/work/pulls/8", latest_comment_url: "https://github.example.com/api/v3/repos/example/work/pulls/comments/303" }, repository: { full_name: "example/work", html_url: "https://github.com/example/work" } },
+        ]),
+        { status: 200, headers: { "content-type": "application/json" } },
+      ),
+  })
+  const enterprise = { ...work, host: "github.example.com", issuer: "https://github.example.com" }
+  const snapshot = await provider.notifications({ credential: enterprise, request: {}, web: "https://github.example.com", now: NOW })
+  assert.deepEqual(snapshot.data.items.map((item) => item.url), [
+    "https://github.example.com/example/work",
+    "https://github.example.com/example/work/issues/7#issuecomment-302",
+    "https://github.example.com/example/work/pull/8#discussion_r303",
+  ])
+})
+
 test("an item whose time is a bare date is skipped, so the inbox answer never fails its output", async () => {
   const provider = createProvider({
     deviceSignIn: true,
@@ -221,14 +299,16 @@ test("an item whose time is a bare date is skipped, so the inbox answer never fa
 })
 
 test("an item dropped for the budget makes the unread total unknown, never short", async () => {
-  // Thirty long but valid threads: their items overflow the budget, so the provider drops the oldest.
-  const long = `https://github.com/example/work/${"a".repeat(2000)}`
+  // Thirty long but valid threads: their repository links overflow the budget, so the provider drops the oldest.
+  const repo = "a".repeat(1980)
+  const fullName = `example/${repo}`
+  const long = `https://github.com/${fullName}`
   const threads = Array.from({ length: 30 }, (_, index) => ({
     id: String(1000 + index),
     updated_at: `2026-11-${String(23 - (index % 20)).padStart(2, "0")}T08:00:00Z`,
     unread: true,
     subject: { type: "Issue", title: `Thread ${index}` },
-    repository: { full_name: "example/work", html_url: `${long}${index}` },
+    repository: { full_name: fullName, html_url: long },
     reason: "subscribed",
   }))
   const provider = createProvider({

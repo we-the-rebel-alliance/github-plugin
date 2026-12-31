@@ -90,7 +90,7 @@ scripts/           bundle.mjs, check-brand.mjs, check-pack.mjs and record-fixtur
 - `test/unit/options.test.ts`, `test/unit/manifest.test.ts`, `test/unit/repository-style.test.ts`, `test/unit/contract-pin.test.ts`, `test/unit/lockfile.test.ts`, `test/unit/notice.test.ts`
 - `test/unit/accounts.test.ts`, `test/unit/broker.test.ts`, `test/unit/permissions.test.ts`, `test/unit/repairs.test.ts`, `test/unit/grant.test.ts`, `test/unit/account-telemetry.test.ts`, `test/unit/skills.test.ts`
 - `test/unit/provider.test.ts`, `test/unit/handlers.test.ts`, `test/unit/notifications.test.ts`, `test/unit/typed-actions.test.ts`, `test/unit/v2.test.ts`, `test/unit/read-policy.test.ts`, `test/conformance/fixture.test.ts`
-- `test/host/host.test.ts` the host gate, `test/host/mcp.test.ts` the MCP servers, `test/host/rpc.test.ts` the RPC door and `test/host/skills.test.ts` the registered skills, each on the stock 2.6.7 binary.
+- `test/host/host.test.ts` the host gate, `test/host/mcp.test.ts` the MCP servers, `test/host/rpc.test.ts` the RPC door, `test/host/links.test.ts` exact returned links through the packed host, and `test/host/skills.test.ts` the registered skills, each on the stock 2.6.7 binary.
 
 ## Docs
 

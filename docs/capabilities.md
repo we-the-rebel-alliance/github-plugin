@@ -205,10 +205,14 @@ with its state and owner, the agents whose rules miss the generated ones, and on
 user id. It reads no content.
 
 `events_list` is the activity source's read: issue and pull request changes the user is involved in, commits they
-authored, and notifications the sign-in may read, merged oldest first with a cursor. The cursor is bound to the plugin,
-source, alias, verified numeric user id, current login, exact host, issuer, manifest consent, host-asserted grant
-revision and account revision, so a changed one is `CURSOR_INVALID`. An alias with a `repositories` ceiling refuses
-this whole-account feed because it cannot be restricted to the ceiling.
+authored, and notifications the sign-in may read, merged oldest first with a cursor. Each issue, pull request and commit
+links to its exact item on the configured web host; a commit link names its commit id, never a moving branch. A
+notification link is bound to the configured host, the notification's repository and its subject type, and a matching
+`latest_comment_url` adds the exact issue, review or commit comment anchor; a mismatched or unsupported subject falls
+back to the repository page on the configured host. The cursor is bound to the plugin, source, alias, verified numeric
+user id, current login, exact host, issuer, manifest consent, host-asserted grant revision and account revision, so a
+changed one is `CURSOR_INVALID`. An alias with a `repositories` ceiling refuses this whole-account feed because it
+cannot be restricted to the ceiling.
 
 `issues` lists one repository's issues and pull requests, newest update first, as a `table` snapshot: each row carries
 `kind`, `number`, `title`, `state`, `labels`, `closed_at`, `updated_at` and `url`, plus `author`, `assignees`, `comments`,
@@ -233,7 +237,11 @@ read.
 `notifications` reads the signed-in user's newest GitHub notifications, read and unread, newest first, as an `inbox`
 snapshot: each item carries `id`, `title`, `from` (the repository), `at`, `url` and a `preview` of the subject's type and
 reason, and an unread thread is marked `important`. It takes an optional `limit` of 1 to 30, default 20. An item's `url`
-is an `https` address of at most 2048 characters, or it is left out: a page is never cut to fit. A thread whose `at` is
+is bound to the configured host, the notification's repository and its subject type for issues, pull requests, commits
+and discussions; a matching `latest_comment_url` adds the issue, review or commit comment anchor, and a mismatched or
+unsupported subject falls back to the repository page on the configured host when GitHub supplied a valid HTTPS
+repository page. It is an `https` address of at most 2048 characters, or it is left out: a page is never cut to fit. A
+thread whose `at` is
 not a datetime with an offset, or that carries what looks like a secret in its id, title, repository or page, becomes no
 item at all. `unread` counts the inbox only when the read saw all of it and every thread in it became an item, and is null
 otherwise, so a dropped thread never shortens the count. The answer is the snapshot envelope

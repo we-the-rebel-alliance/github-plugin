@@ -11,6 +11,7 @@ import { outputValidator } from "@we-the-rebel-alliance/plugin-contract/outputs"
 import { secretKinds, SourceError } from "@we-the-rebel-alliance/plugin-contract/events"
 import type { Get } from "./events.ts"
 import { signInStep } from "./identity.ts"
+import { notificationWebUrl } from "./links.ts"
 
 /** The method's input after the contract checked it; every field the source's params supply. */
 export interface NotificationsRequest {
@@ -96,20 +97,11 @@ function inboxAt(): RegExp {
   return pattern
 }
 
-/** The web path for one subject's API path, where GitHub builds that path the same way every time. */
-function pagePath(apiPath: unknown): string | undefined {
-  if (typeof apiPath !== "string") return undefined
-  const match = /^https:\/\/[^/]+(?:\/api\/v3)?\/repos\/([^/]+)\/([^/]+)\/(issues|pulls)\/([0-9]{1,12})$/.exec(apiPath)
-  if (match === null) return undefined
-  const [, owner, repo, kind, number] = match
-  return `/${owner}/${repo}/${kind === "pulls" ? "pull" : "issues"}/${number}`
-}
-
 /**
  * One thread as an inbox item, or undefined when GitHub's answer names no id or no time with an offset, or when the
  * thread carries a secret in one of the fields the item would show.
  */
-function item(raw: unknown, web: string): InboxItem | undefined {
+function item(raw: unknown, web: string, api: string): InboxItem | undefined {
   const thread = record(raw)
   if (thread === undefined) return undefined
   const subject = record(thread["subject"])
@@ -122,8 +114,8 @@ function item(raw: unknown, web: string): InboxItem | undefined {
   const title = cut(subject?.["title"], 120) ?? type ?? "A GitHub notification"
   const from = cut(repository?.["full_name"], 60)
   const reason = cut(thread["reason"], 40)
-  const path = pagePath(subject?.["url"])
-  const url = path !== undefined ? webUrl(`${web}${path}`) : webUrl(repository?.["html_url"])
+  const page = notificationWebUrl(web, api, repository, subject)
+  const url = page !== undefined ? webUrl(page) : undefined
   const preview = [type, reason === undefined ? undefined : reason.replaceAll("_", " ")].filter((part): part is string => part !== undefined).join(", ")
   const shown = cut(preview, 200)
   // A thread that holds a secret in what its item would show is refused whole, as the activity feed refuses an event.
@@ -142,7 +134,7 @@ function item(raw: unknown, web: string): InboxItem | undefined {
 }
 
 /** The inbox from GitHub's answer; throws a contract SourceError on a failed read. */
-export async function notificationsSnapshot(get: Get, request: NotificationsRequest, web: string, now: number, service = "github"): Promise<NotificationsSnapshot> {
+export async function notificationsSnapshot(get: Get, request: NotificationsRequest, web: string, now: number, service = "github", api = ""): Promise<NotificationsSnapshot> {
   const limit = Math.max(1, Math.min(MAX_ITEMS, request.limit ?? DEFAULT_ITEMS))
   const output = await get("/notifications", { all: true, per_page: limit, page: 1 }, 900_000)
   if (output.status === 401) {
@@ -172,7 +164,7 @@ export async function notificationsSnapshot(get: Get, request: NotificationsRequ
   // A full or cut list is a sample whose total only GitHub knows; so is a list one of whose threads became no item.
   let whole = !output.truncated && raws.length < limit
   for (const raw of raws.slice(0, limit)) {
-    const built = item(raw, web)
+    const built = item(raw, web, api)
     if (built === undefined) whole = false
     else items.push(built)
   }
