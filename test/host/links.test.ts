@@ -284,7 +284,7 @@ async function serversOf(world: HostWorld): Promise<McpListOutput["data"]> {
   const host = world.host
   const project = world.project
   const session = await host.sessions.create({ location: { directory: project }, agent: "build" })
-  await host.sessions.prompt({ sessionID: session.id, text: "activate the github plugin", delivery: "queue" }).catch(() => undefined)
+  await host.sessions.prompt({ sessionID: session.id, text: "activate the github plugin", delivery: "queue", resume: false })
   const deadline = Date.now() + 30_000
   for (;;) {
     const servers: McpListOutput["data"] = (await host.mcp.list({ location: { directory: project } })).data

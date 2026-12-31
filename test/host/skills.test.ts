@@ -56,7 +56,7 @@ test("the real OpenCode 2.6.7 host keeps skills unregistered while no account is
 
     try {
       const session = await host.sessions.create({ location: { directory: project }, agent: "build", permissions: [] })
-      await host.sessions.prompt({ sessionID: session.id, text: "activate the skill registration", delivery: "queue" }).catch(() => undefined)
+      await host.sessions.prompt({ sessionID: session.id, text: "activate the skill registration", delivery: "queue", resume: false })
       await waitForActivation({
         isActive: async () => {
           const list = await host.plugin.list({ location: { directory: project } }).catch(() => undefined)

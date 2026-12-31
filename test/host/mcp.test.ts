@@ -67,7 +67,7 @@ async function isolatedHost(input: { content: string; plugins: readonly Plugin.P
 /** Activate the plugin and wait until the host lists exactly `expected`, or fail with what it listed. */
 async function serversOf(host: Awaited<ReturnType<typeof isolatedHost>>["host"], project: string, expected: readonly string[]) {
   const session = await host.sessions.create({ location: { directory: project } })
-  await host.sessions.prompt({ sessionID: session.id, text: "activate the github plugin", delivery: "queue" }).catch(() => undefined)
+  await host.sessions.prompt({ sessionID: session.id, text: "activate the github plugin", delivery: "queue", resume: false })
   const deadline = Date.now() + 30_000
   let data: McpListOutput["data"] = []
   for (;;) {

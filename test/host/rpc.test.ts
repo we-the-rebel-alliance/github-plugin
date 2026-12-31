@@ -58,7 +58,7 @@ async function hostWithFakeGitHub() {
 /** Activate the plugin, wait for its one MCP server, and sign its integration in with the fake's work token. */
 async function signedIn(host: Awaited<ReturnType<typeof hostWithFakeGitHub>>["host"], project: string): Promise<{ sessionID: string; server: string }> {
   const session = await host.sessions.create({ location: { directory: project }, agent: "build" })
-  await host.sessions.prompt({ sessionID: session.id, text: "activate the github plugin", delivery: "queue" }).catch(() => undefined)
+  await host.sessions.prompt({ sessionID: session.id, text: "activate the github plugin", delivery: "queue", resume: false })
   const deadline = Date.now() + 30_000
   let servers: McpListOutput["data"] = []
   for (;;) {
