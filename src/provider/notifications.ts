@@ -11,6 +11,7 @@ import { outputValidator } from "@we-the-rebel-alliance/plugin-contract/outputs"
 import { secretKinds, SourceError } from "@we-the-rebel-alliance/plugin-contract/events"
 import type { Get } from "./events.ts"
 import { signInStep } from "./identity.ts"
+import { subjectWebUrl } from "./links.ts"
 
 /** The method's input after the contract checked it; every field the source's params supply. */
 export interface NotificationsRequest {
@@ -96,15 +97,6 @@ function inboxAt(): RegExp {
   return pattern
 }
 
-/** The web path for one subject's API path, where GitHub builds that path the same way every time. */
-function pagePath(apiPath: unknown): string | undefined {
-  if (typeof apiPath !== "string") return undefined
-  const match = /^https:\/\/[^/]+(?:\/api\/v3)?\/repos\/([^/]+)\/([^/]+)\/(issues|pulls)\/([0-9]{1,12})$/.exec(apiPath)
-  if (match === null) return undefined
-  const [, owner, repo, kind, number] = match
-  return `/${owner}/${repo}/${kind === "pulls" ? "pull" : "issues"}/${number}`
-}
-
 /**
  * One thread as an inbox item, or undefined when GitHub's answer names no id or no time with an offset, or when the
  * thread carries a secret in one of the fields the item would show.
@@ -122,8 +114,8 @@ function item(raw: unknown, web: string): InboxItem | undefined {
   const title = cut(subject?.["title"], 120) ?? type ?? "A GitHub notification"
   const from = cut(repository?.["full_name"], 60)
   const reason = cut(thread["reason"], 40)
-  const path = pagePath(subject?.["url"])
-  const url = path !== undefined ? webUrl(`${web}${path}`) : webUrl(repository?.["html_url"])
+  const page = subjectWebUrl(web, subject?.["url"])
+  const url = page !== undefined ? webUrl(page) : webUrl(repository?.["html_url"])
   const preview = [type, reason === undefined ? undefined : reason.replaceAll("_", " ")].filter((part): part is string => part !== undefined).join(", ")
   const shown = cut(preview, 200)
   // A thread that holds a secret in what its item would show is refused whole, as the activity feed refuses an event.

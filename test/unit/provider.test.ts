@@ -14,6 +14,16 @@ import { createProvider } from "../../src/provider/client.ts"
 import type { ApiOutput } from "../../src/provider/api.ts"
 import { issuesSnapshot } from "../../src/provider/issues.ts"
 import { ACCOUNTS, createFakeGitHub, EXTRA_WORK_ISSUES, NOW, type FakeOptions } from "../support/github-fake.ts"
+import {
+  createLinkFixture,
+  LINK_NOW,
+  LINK_SHA_AFTER,
+  LINK_SHA_BEFORE,
+  LINK_SHA_OTHER,
+  LINK_WORK_ACCESS,
+  LINK_WORK_ID,
+  LINK_WORK_LOGIN,
+} from "../support/link-fixture.ts"
 
 const work = ACCOUNTS["work"]!
 const personal = ACCOUNTS["personal"]!
@@ -118,6 +128,50 @@ test("a stream that fails leaves a partial page with failed[] and a cursor that 
   assert.equal(second.failed, undefined)
   assert.ok(second.events.some((event) => event.external_id === "example/work@1a2b3c4d5e6f"))
   assert.deepEqual(second.events.map((event) => event.external_id), ["example/work@1a2b3c4d5e6f"])
+})
+
+test("events links issues, pull requests, commits and notification subjects to the exact object and configured host", async () => {
+  const fixture = createLinkFixture()
+  const provider = createProvider({ deviceSignIn: true, fetch: fixture.fetch })
+  const credential = {
+    get token() {
+      return LINK_WORK_ACCESS
+    },
+    id: LINK_WORK_ID,
+    login: LINK_WORK_LOGIN,
+    issuer: "https://github.com",
+    revision: "link-fixture-work",
+  }
+  const page = await provider.page({
+    credential,
+    request: { alias: "work", login: credential.login, request: request({ since: "2026-12-01T00:00:00.000Z", limit: 500 }), now: LINK_NOW, service: "GitHub" },
+  })
+  const byKey = (kind: string, owner: string, repo: string, field: "number" | "sha", value: number | string) =>
+    page.events.find((event) => event.kind === kind && event.ids?.["owner"] === owner && event.ids?.["repo"] === repo && event.ids?.[field] === value)
+  assert.equal(byKey("issue", "example", "work", "number", 7)?.url, "https://github.com/example/work/issues/7")
+  assert.equal(byKey("issue", "example", "other", "number", 7)?.url, "https://github.com/example/other/issues/7")
+  assert.equal(byKey("pr", "example", "work", "number", 8)?.url, "https://github.com/example/work/pull/8")
+  assert.equal(byKey("pr", "example", "other", "number", 8)?.url, "https://github.com/example/other/pull/8")
+  // The search response names the moving branch; the event link uses the commit id itself.
+  assert.equal(byKey("commit", "example", "work", "sha", LINK_SHA_BEFORE)?.url, `https://github.com/example/work/commit/${LINK_SHA_BEFORE}`)
+  assert.equal(byKey("commit", "example", "other", "sha", LINK_SHA_OTHER)?.url, `https://github.com/example/other/commit/${LINK_SHA_OTHER}`)
+  assert.equal(byKey("commit", "example", "work", "sha", LINK_SHA_AFTER), undefined)
+  const notification = (id: string) => page.events.find((event) => event.external_id.startsWith(`notification:${id}@`))
+  assert.equal(notification("9003")?.url, `https://github.com/example/work/commit/${LINK_SHA_BEFORE}`)
+  assert.equal(notification("9004")?.url, "https://github.com/example/work/discussions/5")
+  assert.equal(notification("9005")?.url, "https://github.com/example/work/discussions/100")
+  assert.equal(notification("9001"), undefined, "an issue notification belongs to the issue stream")
+
+  const enterprise = await provider.page({
+    credential: { ...credential, host: "github.example.com", issuer: "https://github.example.com" },
+    request: { alias: "work", login: credential.login, request: request({ since: "2026-12-01T00:00:00.000Z", limit: 500 }), now: LINK_NOW, service: "GitHub" },
+  })
+  const enterpriseNotification = enterprise.events.find((event) => event.external_id.startsWith("notification:9004@"))
+  assert.equal(enterpriseNotification?.url, "https://github.example.com/example/work/discussions/5")
+  assert.equal(
+    enterprise.events.find((event) => event.kind === "commit" && event.ids?.["repo"] === "work")?.url,
+    `https://github.example.com/example/work/commit/${LINK_SHA_BEFORE}`,
+  )
 })
 
 test("since plus limit: 1, paged to the end with the cursor, returns each matching event exactly once", async () => {

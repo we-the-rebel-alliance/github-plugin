@@ -200,6 +200,29 @@ test("a GitHub Enterprise subject's own /api/v3 path becomes the entry's page", 
   assert.equal(snapshot.data.items[0]?.url, "https://github.example.com/example/work/pull/8")
 })
 
+test("a subject's commit or discussion path becomes its own page, while an unknown path or commit id falls back", async () => {
+  const provider = createProvider({
+    deviceSignIn: true,
+    fetch: async () =>
+      new Response(
+        JSON.stringify([
+          { id: "101", updated_at: "2026-11-23T08:00:00Z", subject: { type: "Commit", title: "Fix the queue", url: "https://api.github.com/repos/example/work/commits/abcdef123456" }, repository: { full_name: "example/work", html_url: "https://github.com/example/work" } },
+          { id: "102", updated_at: "2026-11-22T08:00:00Z", subject: { type: "Discussion", title: "Queue design", url: "https://api.github.com/repos/example/work/discussions/12" }, repository: { full_name: "example/work", html_url: "https://github.com/example/work" } },
+          { id: "103", updated_at: "2026-11-21T08:00:00Z", subject: { type: "Commit", title: "Bad id", url: "https://api.github.com/repos/example/work/commits/not-a-sha" }, repository: { full_name: "example/work", html_url: "https://github.com/example/work" } },
+          { id: "104", updated_at: "2026-11-20T08:00:00Z", subject: { type: "Release", title: "v1", url: "https://api.github.com/repos/example/work/releases/1" }, repository: { full_name: "example/work", html_url: "https://github.com/example/work" } },
+        ]),
+        { status: 200, headers: { "content-type": "application/json" } },
+      ),
+  })
+  const snapshot = await provider.notifications({ credential: work, request: {}, web: "https://github.com", now: NOW })
+  assert.deepEqual(snapshot.data.items.map((item) => item.url), [
+    "https://github.com/example/work/commit/abcdef123456",
+    "https://github.com/example/work/discussions/12",
+    "https://github.com/example/work",
+    "https://github.com/example/work",
+  ])
+})
+
 test("an item whose time is a bare date is skipped, so the inbox answer never fails its output", async () => {
   const provider = createProvider({
     deviceSignIn: true,

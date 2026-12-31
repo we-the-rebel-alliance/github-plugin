@@ -31348,6 +31348,28 @@ function oauthCredential(methodID, access, rest) {
 
 // src/provider/events.ts
 import { createHash as createHash7 } from "node:crypto";
+
+// src/provider/links.ts
+var NAME = "[A-Za-z0-9._-]+";
+var COMMIT = /^[0-9a-f]{7,64}$/;
+var NUMBER2 = /^[0-9]{1,12}$/;
+var SUBJECT = new RegExp(`^https://[^/]+(?:/api/v3)?/repos/(${NAME})/(${NAME})/(issues|pulls|commits|discussions)/([A-Za-z0-9._-]+)$`);
+function subjectPath(apiPath) {
+  const match = typeof apiPath === "string" ? SUBJECT.exec(apiPath) : null;
+  if (match === null) return void 0;
+  const [, owner, repo, kind, id] = match;
+  if (owner === void 0 || repo === void 0 || kind === void 0 || id === void 0) return void 0;
+  if (kind === "commits") return COMMIT.test(id) ? `/${owner}/${repo}/commit/${id}` : void 0;
+  if (!NUMBER2.test(id)) return void 0;
+  const segment2 = kind === "pulls" ? "pull" : kind === "issues" ? "issues" : "discussions";
+  return `/${owner}/${repo}/${segment2}/${id}`;
+}
+function subjectWebUrl(web, apiPath) {
+  const path = subjectPath(apiPath);
+  return path === void 0 ? void 0 : `${web}${path}`;
+}
+
+// src/provider/events.ts
 var SOURCE2 = "github";
 var PACKAGE = "@we-the-rebel-alliance/github-plugin";
 var PLUGIN = "github";
@@ -31412,12 +31434,13 @@ var splitRepo = (repo) => {
   if (slash <= 0 || slash !== repo.lastIndexOf("/") || slash === repo.length - 1) return void 0;
   return { owner: repo.slice(0, slash), name: repo.slice(slash + 1) };
 };
-function issueItem(raw, account) {
+var COMMIT_SHA = /^[0-9a-f]{7,64}$/;
+function issueItem(raw, account, web) {
   if (!record3(raw)) return void 0;
   const at = time3(raw["updated_at"]);
   const repo = splitRepo(text4(raw["repository_url"])?.replace(/^.*\/repos\//, ""));
   const number3 = raw["number"];
-  if (at === void 0 || repo === void 0 || typeof number3 !== "number" || !Number.isSafeInteger(number3) || !text4(raw["html_url"])) return void 0;
+  if (at === void 0 || repo === void 0 || typeof number3 !== "number" || !Number.isSafeInteger(number3)) return void 0;
   const pr = record3(raw["pull_request"]);
   const merged = pr && text4(raw["pull_request"]["merged_at"]) !== void 0;
   const assignees = Array.isArray(raw["assignees"]) ? raw["assignees"] : [];
@@ -31433,20 +31456,20 @@ function issueItem(raw, account) {
     actors: [...actor("author", raw["user"]), ...assignees.flatMap((user) => actor("assignee", user))],
     title: `${id}: ${text4(raw["title"]) ?? ""}`,
     text: typeof raw["body"] === "string" ? raw["body"] : "",
-    url: text4(raw["html_url"]),
+    url: `${web}/${repo.owner}/${repo.name}/${pr ? "pull" : "issues"}/${number3}`,
     labels: [pr ? "pr" : "issue", merged ? "merged" : text4(raw["state"]) ?? "open", ...labels],
     ids: { owner: repo.owner, repo: repo.name, number: number3 }
   });
   return { s: pr ? "p" : "i", t: at, i: orderKey(id), id, event };
 }
-function commitItem(raw, account) {
+function commitItem(raw, account, web) {
   if (!record3(raw) || !record3(raw["commit"])) return void 0;
   const commit2 = raw["commit"];
   const sha = text4(raw["sha"]);
   const full = record3(raw["repository"]) ? text4(raw["repository"]["full_name"]) : void 0;
   const repo = splitRepo(full);
   const at = time3(record3(commit2["committer"]) ? commit2["committer"]["date"] : void 0) ?? time3(record3(commit2["author"]) ? commit2["author"]["date"] : void 0);
-  if (!sha || repo === void 0 || full === void 0 || at === void 0 || !text4(raw["html_url"])) return void 0;
+  if (!sha || !COMMIT_SHA.test(sha) || repo === void 0 || full === void 0 || at === void 0) return void 0;
   const message2 = typeof commit2["message"] === "string" ? commit2["message"] : "";
   const author = record3(commit2["author"]) ? commit2["author"] : {};
   const email3 = text4(author["email"]);
@@ -31466,13 +31489,13 @@ function commitItem(raw, account) {
       actors: actors.length > 0 ? actors : email3 && /^[^\s@]+@[^\s@]+$/.test(email3) ? [{ role: "author", id: `mailto:${email3}`, ...text4(author["name"]) ? { name: text4(author["name"]) } : {} }] : [],
       title: `${full}: ${message2.split(/\r?\n/, 1)[0] ?? ""}`,
       text: message2,
-      url: text4(raw["html_url"]),
+      url: `${web}/${repo.owner}/${repo.name}/commit/${sha}`,
       labels: ["commit"],
       ids: { owner: repo.owner, repo: repo.name, sha }
     })
   };
 }
-function notificationItem(raw, account) {
+function notificationItem(raw, account, web) {
   if (!record3(raw) || !record3(raw["subject"])) return void 0;
   const subject = raw["subject"];
   const type = text4(subject["type"]);
@@ -31483,6 +31506,7 @@ function notificationItem(raw, account) {
   const split = splitRepo(repo);
   if (!id || at === void 0 || !type || COVERED.has(type)) return void 0;
   const reason = text4(raw["reason"]) ?? "subscribed";
+  const subjectUrl = subjectWebUrl(web, subject["url"]);
   return {
     s: "n",
     t: at,
@@ -31498,7 +31522,7 @@ function notificationItem(raw, account) {
       actors: [],
       title: `${repo ? `${repo}: ` : ""}${text4(subject["title"]) ?? type}`,
       text: `${type}, ${reason.replaceAll("_", " ")}.`,
-      url: text4(repository2["html_url"]) ?? null,
+      url: subjectUrl ?? text4(repository2["html_url"]) ?? null,
       labels: [type.replace(/([a-z])([A-Z])/g, "$1-$2").toLowerCase(), reason],
       ids: { threadId: id, ...split === void 0 ? {} : { owner: split.owner, repo: split.name } }
     })
@@ -31750,7 +31774,7 @@ async function searchSecond(get, spec, from, rawSecond, budget, first = false) {
 }
 var seenKey = (item3) => createHash7("sha256").update(`${item3.i}@${item3.t}`).digest("hex").slice(0, 8);
 var PERMANENT_NOTIFICATION_STATUSES = /* @__PURE__ */ new Set([404, 422]);
-async function notifications(get, state, account, cut3) {
+async function notifications(get, state, account, cut3, web) {
   const { position } = state;
   const base2 = startOf(position);
   const before = isoSeconds(Math.floor(cut3 / 1e3) * 1e3 + 1e3);
@@ -31801,39 +31825,39 @@ async function notifications(get, state, account, cut3) {
       raws2.push(...read.items);
       if (read.items.length < PER_PAGE) break;
     }
-    return { items: pick3(raws2, next, account), complete: true, last: Number.POSITIVE_INFINITY, readable: true, state: next, truncated: false };
+    return { items: pick3(raws2, next, account, web), complete: true, last: Number.POSITIVE_INFINITY, readable: true, state: next, truncated: false };
   }
   let present = NOTIFICATION_CAP + 1;
   let absent = 0;
   for (let n = 2 * NOTIFICATION_CAP; absent === 0; n *= 2) {
     const found = n > NOTIFICATION_COUNT_MAX ? void 0 : await has(since, n);
-    if (found === void 0) return truncatedRead(ask, state, since, account);
+    if (found === void 0) return truncatedRead(ask, state, since, account, web);
     if (found) present = n;
     else absent = n;
   }
   while (absent - present > 1) {
     const middle = Math.floor((present + absent) / 2);
     const found = await has(since, middle);
-    if (found === void 0) return truncatedRead(ask, state, since, account);
+    if (found === void 0) return truncatedRead(ask, state, since, account, web);
     if (found) present = middle;
     else absent = middle;
   }
   const raws = [];
   for (let page = Math.ceil((present - NOTIFICATION_CAP + 1) / PER_PAGE); page <= Math.ceil(present / PER_PAGE); page++) {
     const read = await ask(since, page, PER_PAGE);
-    if (read === void 0) return truncatedRead(ask, state, since, account);
+    if (read === void 0) return truncatedRead(ask, state, since, account, web);
     raws.push(...read.items);
   }
   const times = raws.flatMap((raw) => record3(raw) ? time3(raw["updated_at"]) ?? [] : []);
   const last = times.length > 0 ? Math.max(...times) : Number.NaN;
-  const items = pick3(raws, next, account);
-  if (!Number.isFinite(last) || !items.some((item3) => item3.t < last)) return truncatedRead(ask, state, since, account);
+  const items = pick3(raws, next, account, web);
+  if (!Number.isFinite(last) || !items.some((item3) => item3.t < last)) return truncatedRead(ask, state, since, account, web);
   return { items, complete: false, last, readable: true, state: next, truncated: false };
 }
-function pick3(raws, state, account) {
+function pick3(raws, state, account, web) {
   const items = /* @__PURE__ */ new Map();
   for (const raw of raws) {
-    const item3 = notificationItem(raw, account);
+    const item3 = notificationItem(raw, account, web);
     if (!item3) continue;
     const after = compare(item3, state.position) > 0;
     const late = !after && item3.t >= state.floor && !state.seen.has(seenKey(item3));
@@ -31841,7 +31865,7 @@ function pick3(raws, state, account) {
   }
   return [...items.values()].sort(compare);
 }
-async function truncatedRead(ask, state, since, account) {
+async function truncatedRead(ask, state, since, account, web) {
   const raws = [];
   for (let page = 1; page <= NOTIFICATION_CAP / PER_PAGE; page++) {
     const read = await ask(since, page, PER_PAGE);
@@ -31853,7 +31877,7 @@ async function truncatedRead(ask, state, since, account) {
   if (times.length === 0) return { items: [], complete: false, last: state.position.t, readable: true, state, truncated: false };
   const oldest = Math.min(...times);
   const next = { position: { t: oldest, i: AFTER_SECOND }, floor: oldest + 1e3, seen: /* @__PURE__ */ new Map() };
-  return { items: pick3(raws, next, account), complete: true, last: Number.POSITIVE_INFINITY, readable: true, state: next, truncated: true };
+  return { items: pick3(raws, next, account, web), complete: true, last: Number.POSITIVE_INFINITY, readable: true, state: next, truncated: true };
 }
 var digest = (owner) => createHash7("sha256").update(owner.id).digest("hex").slice(0, 16);
 var bindingOf = (alias) => ({ plugin: PLUGIN, source: SOURCE2, account: alias });
@@ -31981,6 +32005,7 @@ async function listEvents(get, input) {
   }
   const userId = input.userId;
   const hostKey = host2 ?? "github.com";
+  const web = endpointsFor(host2).web;
   const expectedIssuer = new URL(`https://${hostKey}`).origin;
   const issuer = input.issuer ?? expectedIssuer;
   if (issuer !== expectedIssuer) fail3("UNAVAILABLE", `The GitHub issuer ${issuer} does not match host ${hostKey}`, signInStep(service));
@@ -32016,10 +32041,10 @@ async function listEvents(get, input) {
   });
   const searches = {
     // An item belongs to the stream that read it, so that stream's position moves past it.
-    i: { path: "/search/issues", sort: "updated", query: (range) => `is:issue involves:${login} updated:${range}`, make: (raw) => streamOf(issueItem(raw, alias), "i") },
-    p: { path: "/search/issues", sort: "updated", query: (range) => `is:pull-request involves:${login} updated:${range}`, make: (raw) => streamOf(issueItem(raw, alias), "p") },
-    r: { path: "/search/issues", sort: "updated", query: (range) => `is:pull-request review-requested:${login} -involves:${login} updated:${range}`, make: (raw) => streamOf(issueItem(raw, alias), "r") },
-    c: { path: "/search/commits", sort: "committer-date", query: (range) => `author:${login} committer-date:${range}`, make: (raw) => commitItem(raw, alias) }
+    i: { path: "/search/issues", sort: "updated", query: (range) => `is:issue involves:${login} updated:${range}`, make: (raw) => streamOf(issueItem(raw, alias, web), "i") },
+    p: { path: "/search/issues", sort: "updated", query: (range) => `is:pull-request involves:${login} updated:${range}`, make: (raw) => streamOf(issueItem(raw, alias, web), "p") },
+    r: { path: "/search/issues", sort: "updated", query: (range) => `is:pull-request review-requested:${login} -involves:${login} updated:${range}`, make: (raw) => streamOf(issueItem(raw, alias, web), "r") },
+    c: { path: "/search/commits", sort: "committer-date", query: (range) => `author:${login} committer-date:${range}`, make: (raw) => commitItem(raw, alias, web) }
   };
   const searchGet = requiresSignIn(get, service);
   const budget = { left: SEARCH_BUDGET };
@@ -32071,7 +32096,7 @@ async function listEvents(get, input) {
   const notifiedFrom = outside ? { position: restarted, floor: restarted.t + 1e3, seen: /* @__PURE__ */ new Map() } : state.notified;
   let notified;
   try {
-    notified = startOf(notifiedFrom.position) > end ? { items: [], complete: true, last: Number.POSITIVE_INFINITY, readable: false, state: state.notified, truncated: false } : await notifications(get, notifiedFrom, alias, end);
+    notified = startOf(notifiedFrom.position) > end ? { items: [], complete: true, last: Number.POSITIVE_INFINITY, readable: false, state: state.notified, truncated: false } : await notifications(get, notifiedFrom, alias, end, web);
   } catch (error2) {
     failStream("n", error2);
     notified = { items: [], complete: false, last: Number.POSITIVE_INFINITY, readable: false, state: state.notified, truncated: false, failed: true };
@@ -34260,7 +34285,7 @@ var OWNER2 = /^[A-Za-z0-9][A-Za-z0-9-]{0,38}$/;
 var REPO2 = /^[A-Za-z0-9._-]{1,100}$/;
 var NUMBER_MAX = 2147483647;
 var THREAD = /^[0-9]{1,20}$/;
-var COMMIT = /^[0-9a-f]{7,40}$/;
+var COMMIT2 = /^[0-9a-f]{7,40}$/;
 var FULL_COMMIT = /^[0-9a-f]{40}$/;
 var HEAD_REF = /^(?:[A-Za-z0-9][A-Za-z0-9-]{0,38}:)?[A-Za-z0-9._/@+-]{1,200}$/;
 var BASE_REF = /^[A-Za-z0-9._/@+-]{1,200}$/;
@@ -34847,7 +34872,7 @@ var prMerge = {
     const method = choice(input, "method", MERGE_METHODS, "merge");
     const title = line(input, "title", 256, false);
     const message2 = block(input, "message", TEXT_MAX, false);
-    const sha = input["sha"] === void 0 ? void 0 : segment("sha", input["sha"], COMMIT, "a lower-case hex commit id of 7 to 40 characters");
+    const sha = input["sha"] === void 0 ? void 0 : segment("sha", input["sha"], COMMIT2, "a lower-case hex commit id of 7 to 40 characters");
     return {
       checked: {
         owner: target.owner,
@@ -34995,7 +35020,7 @@ var branchCreate = {
     const target = repository(input);
     branch("name", input["name"], false);
     const name = input["name"];
-    const sha = segment("sha", input["sha"], COMMIT, "a lower-case hex commit id of 7 to 40 characters");
+    const sha = segment("sha", input["sha"], COMMIT2, "a lower-case hex commit id of 7 to 40 characters");
     return {
       checked: { owner: target.owner, repo: target.repo, name, sha },
       call: { method: "POST", path: `${target.path}/git/refs`, body: { ref: `refs/heads/${name}`, sha } },
@@ -36892,13 +36917,6 @@ function inboxAt() {
   if (pattern === void 0) throw new Error("the contract's inbox output names no pattern for an item's at");
   return pattern;
 }
-function pagePath(apiPath) {
-  if (typeof apiPath !== "string") return void 0;
-  const match = /^https:\/\/[^/]+(?:\/api\/v3)?\/repos\/([^/]+)\/([^/]+)\/(issues|pulls)\/([0-9]{1,12})$/.exec(apiPath);
-  if (match === null) return void 0;
-  const [, owner, repo, kind, number3] = match;
-  return `/${owner}/${repo}/${kind === "pulls" ? "pull" : "issues"}/${number3}`;
-}
 function item2(raw, web) {
   const thread3 = record4(raw);
   if (thread3 === void 0) return void 0;
@@ -36912,8 +36930,8 @@ function item2(raw, web) {
   const title = cut2(subject?.["title"], 120) ?? type ?? "A GitHub notification";
   const from = cut2(repository2?.["full_name"], 60);
   const reason = cut2(thread3["reason"], 40);
-  const path = pagePath(subject?.["url"]);
-  const url2 = path !== void 0 ? webUrl(`${web}${path}`) : webUrl(repository2?.["html_url"]);
+  const page = subjectWebUrl(web, subject?.["url"]);
+  const url2 = page !== void 0 ? webUrl(page) : webUrl(repository2?.["html_url"]);
   const preview = [type, reason === void 0 ? void 0 : reason.replaceAll("_", " ")].filter((part) => part !== void 0).join(", ");
   const shown = cut2(preview, 200);
   for (const value of [id, title, from, url2, shown]) {

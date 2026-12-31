@@ -22,7 +22,9 @@ import {
   type SourceEvent,
 } from "@we-the-rebel-alliance/plugin-contract/events"
 import type { ApiOutput } from "./api.ts"
+import { endpointsFor } from "./endpoints.ts"
 import { LOGIN, NUMERIC_ID, signInStep, verifiedUserOf } from "./identity.ts"
+import { subjectWebUrl } from "./links.ts"
 
 export const SOURCE = "github"
 /** The page's plugin name, as a consumer sees it. The handler also states it in the page. */
@@ -168,13 +170,16 @@ const splitRepo = (repo: string | undefined): { readonly owner: string; readonly
   return { owner: repo.slice(0, slash), name: repo.slice(slash + 1) }
 }
 
+/** A lower-case hex commit id, as GitHub's commit pages accept it. */
+const COMMIT_SHA = /^[0-9a-f]{7,64}$/
+
 /** An issue or a pull request from /search/issues, as the event of its last change, in the issue or pull request stream. */
-function issueItem(raw: unknown, account: string): Item | undefined {
+function issueItem(raw: unknown, account: string, web: string): Item | undefined {
   if (!record(raw)) return undefined
   const at = time(raw["updated_at"])
   const repo = splitRepo(text(raw["repository_url"])?.replace(/^.*\/repos\//, ""))
   const number = raw["number"]
-  if (at === undefined || repo === undefined || typeof number !== "number" || !Number.isSafeInteger(number) || !text(raw["html_url"])) return undefined
+  if (at === undefined || repo === undefined || typeof number !== "number" || !Number.isSafeInteger(number)) return undefined
   const pr = record(raw["pull_request"])
   const merged = pr && text((raw["pull_request"] as Data)["merged_at"]) !== undefined
   const assignees = Array.isArray(raw["assignees"]) ? raw["assignees"] : []
@@ -190,22 +195,22 @@ function issueItem(raw: unknown, account: string): Item | undefined {
     actors: [...actor("author", raw["user"]), ...assignees.flatMap((user) => actor("assignee", user))],
     title: `${id}: ${text(raw["title"]) ?? ""}`,
     text: typeof raw["body"] === "string" ? raw["body"] : "",
-    url: text(raw["html_url"])!,
+    url: `${web}/${repo.owner}/${repo.name}/${pr ? "pull" : "issues"}/${number}`,
     labels: [pr ? "pr" : "issue", merged ? "merged" : (text(raw["state"]) ?? "open"), ...labels],
     ids: { owner: repo.owner, repo: repo.name, number },
   })
   return { s: pr ? "p" : "i", t: at, i: orderKey(id), id, event }
 }
 
-/** A commit from /search/commits, at its committer date. */
-function commitItem(raw: unknown, account: string): Item | undefined {
+/** A commit from /search/commits, at its committer date, linked to its immutable commit id. */
+function commitItem(raw: unknown, account: string, web: string): Item | undefined {
   if (!record(raw) || !record(raw["commit"])) return undefined
   const commit = raw["commit"]
   const sha = text(raw["sha"])
   const full = record(raw["repository"]) ? text(raw["repository"]["full_name"]) : undefined
   const repo = splitRepo(full)
   const at = time(record(commit["committer"]) ? commit["committer"]["date"] : undefined) ?? time(record(commit["author"]) ? commit["author"]["date"] : undefined)
-  if (!sha || repo === undefined || full === undefined || at === undefined || !text(raw["html_url"])) return undefined
+  if (!sha || !COMMIT_SHA.test(sha) || repo === undefined || full === undefined || at === undefined) return undefined
   const message = typeof commit["message"] === "string" ? commit["message"] : ""
   const author = record(commit["author"]) ? commit["author"] : {}
   const email = text(author["email"])
@@ -225,7 +230,7 @@ function commitItem(raw: unknown, account: string): Item | undefined {
       actors: actors.length > 0 ? actors : email && /^[^\s@]+@[^\s@]+$/.test(email) ? [{ role: "author", id: `mailto:${email}`, ...(text(author["name"]) ? { name: text(author["name"])! } : {}) }] : [],
       title: `${full}: ${message.split(/\r?\n/, 1)[0] ?? ""}`,
       text: message,
-      url: text(raw["html_url"])!,
+      url: `${web}/${repo.owner}/${repo.name}/commit/${sha}`,
       labels: ["commit"],
       ids: { owner: repo.owner, repo: repo.name, sha },
     }),
@@ -233,7 +238,7 @@ function commitItem(raw: unknown, account: string): Item | undefined {
 }
 
 /** A notification thread, at its last update; undefined for one about an issue or a pull request. */
-function notificationItem(raw: unknown, account: string): Item | undefined {
+function notificationItem(raw: unknown, account: string, web: string): Item | undefined {
   if (!record(raw) || !record(raw["subject"])) return undefined
   const subject = raw["subject"]
   const type = text(subject["type"])
@@ -244,6 +249,7 @@ function notificationItem(raw: unknown, account: string): Item | undefined {
   const split = splitRepo(repo)
   if (!id || at === undefined || !type || COVERED.has(type)) return undefined
   const reason = text(raw["reason"]) ?? "subscribed"
+  const subjectUrl = subjectWebUrl(web, subject["url"])
   return {
     s: "n",
     t: at,
@@ -259,7 +265,7 @@ function notificationItem(raw: unknown, account: string): Item | undefined {
       actors: [],
       title: `${repo ? `${repo}: ` : ""}${text(subject["title"]) ?? type}`,
       text: `${type}, ${reason.replaceAll("_", " ")}.`,
-      url: text(repository["html_url"]) ?? null,
+      url: subjectUrl ?? text(repository["html_url"]) ?? null,
       labels: [type.replace(/([a-z])([A-Z])/g, "$1-$2").toLowerCase(), reason],
       ids: { threadId: id, ...(split === undefined ? {} : { owner: split.owner, repo: split.name }) },
     }),
@@ -642,7 +648,7 @@ interface NotificationsRead extends Read {
 const PERMANENT_NOTIFICATION_STATUSES = new Set([404, 422])
 
 /** Notifications under the read's cut, oldest first. */
-async function notifications(get: Get, state: Notified, account: string, cut: number): Promise<NotificationsRead> {
+async function notifications(get: Get, state: Notified, account: string, cut: number, web: string): Promise<NotificationsRead> {
   const { position } = state
   const base = startOf(position)
   const before = isoSeconds(Math.floor(cut / 1000) * 1000 + 1000)
@@ -694,34 +700,34 @@ async function notifications(get: Get, state: Notified, account: string, cut: nu
       raws.push(...read.items)
       if (read.items.length < PER_PAGE) break
     }
-    return { items: pick(raws, next, account), complete: true, last: Number.POSITIVE_INFINITY, readable: true, state: next, truncated: false }
+    return { items: pick(raws, next, account, web), complete: true, last: Number.POSITIVE_INFINITY, readable: true, state: next, truncated: false }
   }
   // Count the backlog: double until a notification is missing, then halve the difference.
   let present = NOTIFICATION_CAP + 1
   let absent = 0
   for (let n = 2 * NOTIFICATION_CAP; absent === 0; n *= 2) {
     const found = n > NOTIFICATION_COUNT_MAX ? undefined : await has(since, n)
-    if (found === undefined) return truncatedRead(ask, state, since, account)
+    if (found === undefined) return truncatedRead(ask, state, since, account, web)
     if (found) present = n
     else absent = n
   }
   while (absent - present > 1) {
     const middle = Math.floor((present + absent) / 2)
     const found = await has(since, middle)
-    if (found === undefined) return truncatedRead(ask, state, since, account)
+    if (found === undefined) return truncatedRead(ask, state, since, account, web)
     if (found) present = middle
     else absent = middle
   }
   const raws: unknown[] = []
   for (let page = Math.ceil((present - NOTIFICATION_CAP + 1) / PER_PAGE); page <= Math.ceil(present / PER_PAGE); page++) {
     const read = await ask(since, page, PER_PAGE)
-    if (read === undefined) return truncatedRead(ask, state, since, account)
+    if (read === undefined) return truncatedRead(ask, state, since, account, web)
     raws.push(...read.items)
   }
   const times = raws.flatMap((raw) => (record(raw) ? (time(raw["updated_at"]) ?? []) : []))
   const last = times.length > 0 ? Math.max(...times) : Number.NaN
-  const items = pick(raws, next, account)
-  if (!Number.isFinite(last) || !items.some((item) => item.t < last)) return truncatedRead(ask, state, since, account)
+  const items = pick(raws, next, account, web)
+  if (!Number.isFinite(last) || !items.some((item) => item.t < last)) return truncatedRead(ask, state, since, account, web)
   return { items, complete: false, last, readable: true, state: next, truncated: false }
 }
 
@@ -729,10 +735,10 @@ async function notifications(get: Get, state: Notified, account: string, cut: nu
 type Ask = (since: number, page: number, perPage: number) => ReturnType<typeof list>
 
 /** The notifications to list from GitHub's answers: after the position, or inside the lookback and not listed yet; oldest first, each once. */
-function pick(raws: readonly unknown[], state: Notified, account: string): Item[] {
+function pick(raws: readonly unknown[], state: Notified, account: string, web: string): Item[] {
   const items = new Map<string, Item>()
   for (const raw of raws) {
-    const item = notificationItem(raw, account)
+    const item = notificationItem(raw, account, web)
     if (!item) continue
     const after = compare(item, state.position) > 0
     const late = !after && item.t >= state.floor && !state.seen.has(seenKey(item))
@@ -742,7 +748,7 @@ function pick(raws: readonly unknown[], state: Notified, account: string): Item[
 }
 
 /** The newest NOTIFICATION_CAP notifications, when the backlog cannot be walked. */
-async function truncatedRead(ask: Ask, state: Notified, since: number, account: string): Promise<NotificationsRead> {
+async function truncatedRead(ask: Ask, state: Notified, since: number, account: string, web: string): Promise<NotificationsRead> {
   const raws: unknown[] = []
   for (let page = 1; page <= NOTIFICATION_CAP / PER_PAGE; page++) {
     const read = await ask(since, page, PER_PAGE)
@@ -754,7 +760,7 @@ async function truncatedRead(ask: Ask, state: Notified, since: number, account: 
   if (times.length === 0) return { items: [], complete: false, last: state.position.t, readable: true, state, truncated: false }
   const oldest = Math.min(...times)
   const next: Notified = { position: { t: oldest, i: AFTER_SECOND }, floor: oldest + 1000, seen: new Map() }
-  return { items: pick(raws, next, account), complete: true, last: Number.POSITIVE_INFINITY, readable: true, state: next, truncated: true }
+  return { items: pick(raws, next, account, web), complete: true, last: Number.POSITIVE_INFINITY, readable: true, state: next, truncated: true }
 }
 
 /** A cursor's owner hash: a cursor of another sign-in is refused. */
@@ -980,6 +986,7 @@ export async function listEvents(get: Get, input: PageRequest): Promise<EventsLi
   }
   const userId = input.userId as string
   const hostKey = host ?? "github.com"
+  const web = endpointsFor(host).web
   const expectedIssuer = new URL(`https://${hostKey}`).origin
   const issuer = input.issuer ?? expectedIssuer
   if (issuer !== expectedIssuer) fail("UNAVAILABLE", `The GitHub issuer ${issuer} does not match host ${hostKey}`, signInStep(service))
@@ -1026,10 +1033,10 @@ export async function listEvents(get: Get, input: PageRequest): Promise<EventsLi
   // search stream keeps independent watermarks, walk offsets and held/stuck state without losing or duplicating PRs.
   const searches: Record<"i" | "p" | "r" | "c", Search> = {
     // An item belongs to the stream that read it, so that stream's position moves past it.
-    i: { path: "/search/issues", sort: "updated", query: (range) => `is:issue involves:${login} updated:${range}`, make: (raw) => streamOf(issueItem(raw, alias), "i") },
-    p: { path: "/search/issues", sort: "updated", query: (range) => `is:pull-request involves:${login} updated:${range}`, make: (raw) => streamOf(issueItem(raw, alias), "p") },
-    r: { path: "/search/issues", sort: "updated", query: (range) => `is:pull-request review-requested:${login} -involves:${login} updated:${range}`, make: (raw) => streamOf(issueItem(raw, alias), "r") },
-    c: { path: "/search/commits", sort: "committer-date", query: (range) => `author:${login} committer-date:${range}`, make: (raw) => commitItem(raw, alias) },
+    i: { path: "/search/issues", sort: "updated", query: (range) => `is:issue involves:${login} updated:${range}`, make: (raw) => streamOf(issueItem(raw, alias, web), "i") },
+    p: { path: "/search/issues", sort: "updated", query: (range) => `is:pull-request involves:${login} updated:${range}`, make: (raw) => streamOf(issueItem(raw, alias, web), "p") },
+    r: { path: "/search/issues", sort: "updated", query: (range) => `is:pull-request review-requested:${login} -involves:${login} updated:${range}`, make: (raw) => streamOf(issueItem(raw, alias, web), "r") },
+    c: { path: "/search/commits", sort: "committer-date", query: (range) => `author:${login} committer-date:${range}`, make: (raw) => commitItem(raw, alias, web) },
   }
   const searchGet = requiresSignIn(get, service)
   const budget: Budget = { left: SEARCH_BUDGET }
@@ -1092,7 +1099,7 @@ export async function listEvents(get: Get, input: PageRequest): Promise<EventsLi
     notified =
       startOf(notifiedFrom.position) > end
         ? { items: [], complete: true, last: Number.POSITIVE_INFINITY, readable: false, state: state.notified, truncated: false }
-        : await notifications(get, notifiedFrom, alias, end)
+        : await notifications(get, notifiedFrom, alias, end, web)
   } catch (error) {
     failStream("n", error)
     notified = { items: [], complete: false, last: Number.POSITIVE_INFINITY, readable: false, state: state.notified, truncated: false, failed: true }
