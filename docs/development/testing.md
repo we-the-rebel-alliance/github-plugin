@@ -43,7 +43,7 @@ runs every test with Node 24's own test runner.
 | `test/host/host.test.ts` | the host gate, untested-host startup and the `UNAVAILABLE` refusal when a required API is missing |
 | `test/host/mcp.test.ts` | the real 2.6.7 host registers one MCP server per github.com alias, with GitHub's hosted URL |
 | `test/host/rpc.test.ts` | a signed-in `events_list` page, issues table, notifications inbox and typed-action preview answer over the real 2.6.7 host RPC |
-| `test/host/links.test.ts` | the packed plugin on the 2.6.7 host resolves exact links for issues, pull requests, commits, notifications, reviews and comments across two accounts, a moved branch, a restart resume and a counted write replay |
+| `test/host/links.test.ts` | the packed plugin on the 2.6.7 host resolves exact, host, repository and type bound links with comment anchors for issues, pull requests, commits, notifications, reviews and comments across two accounts, a moved branch, a restart resume and a counted write replay |
 | `test/host/skills.test.ts` | the real 2.6.7 host keeps skills unregistered while no account is connected |
 
 ## The conformance fixture

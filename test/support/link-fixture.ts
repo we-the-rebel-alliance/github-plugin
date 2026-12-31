@@ -5,8 +5,14 @@
  * token and object here is invented. No network or user content is involved.
  */
 
-/** The fixed clock the test pages are stamped with. */
-export const LINK_NOW = Date.parse("2026-12-20T12:00:00.000Z")
+const SECOND = 1000
+const MINUTE = 60 * SECOND
+const HOUR = 60 * MINUTE
+const DAY = 24 * HOUR
+/** The fixture clock, relative to the run's real clock so notification retention never expires with the calendar. */
+export const LINK_ANCHOR = Math.floor(Date.now() / 1000) * SECOND
+export const LINK_NOW = LINK_ANCHOR
+const iso = (offsetMs: number): string => new Date(LINK_ANCHOR - offsetMs).toISOString().replace(".000Z", "Z")
 /** The work account and its bearer token. */
 export const LINK_WORK_ACCESS = "fixture-link-work-access"
 /** The personal account and its bearer token. */
@@ -51,7 +57,7 @@ const ITEMS: readonly FixtureItem[] = [
     title: "Queue migration notes",
     body: "The runbook is in the shared space.",
     state: "open",
-    updated_at: "2026-12-10T10:00:00Z",
+    updated_at: iso(10 * DAY),
     user: LINK_WORK_LOGIN,
     labels: [{ name: "ops" }],
     assignees: [],
@@ -64,7 +70,7 @@ const ITEMS: readonly FixtureItem[] = [
     title: "Queue migration notes",
     body: "The same number in a second repository.",
     state: "open",
-    updated_at: "2026-12-11T10:00:00Z",
+    updated_at: iso(9 * DAY),
     user: LINK_WORK_LOGIN,
     labels: [],
     assignees: [],
@@ -77,7 +83,7 @@ const ITEMS: readonly FixtureItem[] = [
     title: "Restricted migration plan",
     body: "Restricted work only.",
     state: "open",
-    updated_at: "2026-12-12T10:00:00Z",
+    updated_at: iso(8 * DAY),
     user: LINK_WORK_LOGIN,
     labels: [],
     assignees: [],
@@ -90,7 +96,7 @@ const ITEMS: readonly FixtureItem[] = [
     title: "Personal queue notes",
     body: "Personal only.",
     state: "open",
-    updated_at: "2026-12-13T10:00:00Z",
+    updated_at: iso(7 * DAY),
     user: LINK_PERSONAL_LOGIN,
     labels: [],
     assignees: [],
@@ -103,11 +109,11 @@ const ITEMS: readonly FixtureItem[] = [
     title: "Retry the webhook delivery",
     body: "Adds retries and a dead-letter queue.",
     state: "closed",
-    updated_at: "2026-12-14T10:00:00Z",
+    updated_at: iso(6 * DAY),
     user: "sam-work",
     labels: [],
     assignees: [{ login: LINK_WORK_LOGIN }],
-    pull_request: { merged_at: "2026-12-14T11:00:00Z" },
+    pull_request: { merged_at: iso(6 * DAY - HOUR) },
   },
   {
     id: 8002,
@@ -117,7 +123,7 @@ const ITEMS: readonly FixtureItem[] = [
     title: "Retry the webhook delivery",
     body: "A similar pull request in another repository.",
     state: "open",
-    updated_at: "2026-12-14T12:00:00Z",
+    updated_at: iso(6 * DAY - 2 * HOUR),
     user: LINK_WORK_LOGIN,
     labels: [],
     assignees: [],
@@ -131,7 +137,7 @@ const ITEMS: readonly FixtureItem[] = [
     title: "Restricted rework",
     body: "Restricted pull request.",
     state: "open",
-    updated_at: "2026-12-14T13:00:00Z",
+    updated_at: iso(6 * DAY - 3 * HOUR),
     user: LINK_WORK_LOGIN,
     labels: [],
     assignees: [],
@@ -155,7 +161,7 @@ const COMMITS: readonly FixtureCommit[] = [
     repo: "other",
     branch: "other-tip",
     message: "Move the queue retry",
-    date: "2026-12-15T09:00:00Z",
+    date: iso(5 * DAY + HOUR),
   },
   {
     sha: LINK_SHA_BEFORE,
@@ -163,7 +169,7 @@ const COMMITS: readonly FixtureCommit[] = [
     repo: "work",
     branch: "queue-tip",
     message: "Move the queue retry",
-    date: "2026-12-15T10:00:00Z",
+    date: iso(5 * DAY),
   },
 ]
 
@@ -172,43 +178,99 @@ interface FixtureNotification {
   readonly updated_at: string
   readonly reason: string
   readonly unread?: boolean
-  readonly subject: { readonly type: string; readonly title: string; readonly url?: string }
+  readonly subject: { readonly type: string; readonly title: string; readonly url?: string; readonly latest_comment_url?: string }
   readonly repository: { readonly full_name: string; readonly html_url: string }
+}
+
+const MAIN_NOTIFICATION_OFFSETS: Readonly<Record<string, number>> = {
+  "9001": 2 * DAY,
+  "9002": 2 * DAY + HOUR,
+  "9003": 2 * DAY + 2 * HOUR,
+  "9004": 2 * DAY + 3 * HOUR,
+  "9059": 2 * DAY + 4 * HOUR,
+  "9060": 2 * DAY + 5 * HOUR,
+  "9061": 2 * DAY + 6 * HOUR,
+  "8001": 2 * DAY + 4 * HOUR,
+}
+
+/** The synthetic update stamp for one notification, relative to the fixture anchor. */
+export function linkNotificationUpdatedAt(id: string): string {
+  const offset = MAIN_NOTIFICATION_OFFSETS[id]
+  if (offset !== undefined) return iso(offset)
+  const index = Number.parseInt(id, 10) - 9005
+  if (Number.isInteger(index) && index >= 0 && index < 54) return iso(4 * DAY - index * MINUTE)
+  throw new Error(`no synthetic notification ${id}`)
 }
 
 const WORK_NOTIFICATIONS: readonly FixtureNotification[] = [
   {
     id: "9001",
-    updated_at: "2026-12-18T10:00:00Z",
+    updated_at: linkNotificationUpdatedAt("9001"),
     reason: "mention",
     unread: true,
-    subject: { type: "Issue", title: "Queue migration notes", url: "https://api.github.com/repos/example/work/issues/7" },
+    subject: {
+      type: "Issue",
+      title: "Queue migration notes",
+      url: "https://api.github.com/repos/example/work/issues/7",
+      latest_comment_url: "https://api.github.com/repos/example/work/issues/comments/7101",
+    },
     repository: { full_name: "example/work", html_url: "https://github.com/example/work" },
   },
   {
     id: "9002",
-    updated_at: "2026-12-18T09:00:00Z",
+    updated_at: linkNotificationUpdatedAt("9002"),
     reason: "comment",
-    subject: { type: "PullRequest", title: "Retry the webhook delivery", url: "https://api.github.com/repos/example/other/pulls/8" },
+    subject: {
+      type: "PullRequest",
+      title: "Retry the webhook delivery",
+      url: "https://api.github.com/repos/example/other/pulls/8",
+      latest_comment_url: "https://api.github.com/repos/example/other/pulls/comments/8202",
+    },
     repository: { full_name: "example/other", html_url: "https://github.com/example/other" },
   },
   {
     id: "9003",
-    updated_at: "2026-12-18T08:00:00Z",
+    updated_at: linkNotificationUpdatedAt("9003"),
     reason: "subscribed",
-    subject: { type: "Commit", title: "Move the queue retry", url: `https://api.github.com/repos/example/work/commits/${LINK_SHA_BEFORE}` },
+    subject: {
+      type: "Commit",
+      title: "Move the queue retry",
+      url: `https://api.github.com/repos/example/work/commits/${LINK_SHA_BEFORE}`,
+      latest_comment_url: "https://api.github.com/repos/example/work/comments/9303",
+    },
     repository: { full_name: "example/work", html_url: "https://github.com/example/work" },
   },
   {
     id: "9004",
-    updated_at: "2026-12-18T07:00:00Z",
+    updated_at: linkNotificationUpdatedAt("9004"),
     reason: "subscribed",
     subject: { type: "Discussion", title: "Queue design", url: "https://api.github.com/repos/example/work/discussions/5" },
     repository: { full_name: "example/work", html_url: "https://github.com/example/work" },
   },
+  {
+    id: "9059",
+    updated_at: linkNotificationUpdatedAt("9059"),
+    reason: "subscribed",
+    subject: { type: "Discussion", title: "Cross repository subject", url: "https://api.github.com/repos/example/other/discussions/5" },
+    repository: { full_name: "example/work", html_url: "https://github.com/example/work" },
+  },
+  {
+    id: "9060",
+    updated_at: linkNotificationUpdatedAt("9060"),
+    reason: "subscribed",
+    subject: { type: "PullRequest", title: "Pull request with issue path", url: "https://api.github.com/repos/example/work/issues/8" },
+    repository: { full_name: "example/work", html_url: "https://github.com/example/work" },
+  },
+  {
+    id: "9061",
+    updated_at: linkNotificationUpdatedAt("9061"),
+    reason: "subscribed",
+    subject: { type: "Discussion", title: "Discussion with issue path", url: "https://api.github.com/repos/example/work/issues/9" },
+    repository: { full_name: "example/work", html_url: "https://github.com/example/work" },
+  },
   ...Array.from({ length: 54 }, (_, index): FixtureNotification => ({
     id: String(9005 + index),
-    updated_at: new Date(Date.parse("2026-12-17T00:00:00Z") + index * 60_000).toISOString().replace(".000Z", "Z"),
+    updated_at: linkNotificationUpdatedAt(String(9005 + index)),
     reason: "subscribed",
     subject: {
       type: "Discussion",
@@ -222,10 +284,15 @@ const WORK_NOTIFICATIONS: readonly FixtureNotification[] = [
 const PERSONAL_NOTIFICATIONS: readonly FixtureNotification[] = [
   {
     id: "8001",
-    updated_at: "2026-12-18T06:00:00Z",
+    updated_at: linkNotificationUpdatedAt("8001"),
     reason: "subscribed",
     unread: true,
-    subject: { type: "Issue", title: "Personal queue notes", url: "https://api.github.com/repos/ana/personal/issues/7" },
+    subject: {
+      type: "Issue",
+      title: "Personal queue notes",
+      url: "https://api.github.com/repos/ana/personal/issues/7",
+      latest_comment_url: "https://api.github.com/repos/ana/personal/issues/comments/8101",
+    },
     repository: { full_name: "ana/personal", html_url: "https://github.com/ana/personal" },
   },
 ]

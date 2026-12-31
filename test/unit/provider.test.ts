@@ -142,9 +142,10 @@ test("events links issues, pull requests, commits and notification subjects to t
     issuer: "https://github.com",
     revision: "link-fixture-work",
   }
+  const since = new Date(LINK_NOW - 30 * 24 * 60 * 60 * 1000).toISOString()
   const page = await provider.page({
     credential,
-    request: { alias: "work", login: credential.login, request: request({ since: "2026-12-01T00:00:00.000Z", limit: 500 }), now: LINK_NOW, service: "GitHub" },
+    request: { alias: "work", login: credential.login, request: request({ since, limit: 500 }), now: LINK_NOW, service: "GitHub" },
   })
   const byKey = (kind: string, owner: string, repo: string, field: "number" | "sha", value: number | string) =>
     page.events.find((event) => event.kind === kind && event.ids?.["owner"] === owner && event.ids?.["repo"] === repo && event.ids?.[field] === value)
@@ -157,21 +158,59 @@ test("events links issues, pull requests, commits and notification subjects to t
   assert.equal(byKey("commit", "example", "other", "sha", LINK_SHA_OTHER)?.url, `https://github.com/example/other/commit/${LINK_SHA_OTHER}`)
   assert.equal(byKey("commit", "example", "work", "sha", LINK_SHA_AFTER), undefined)
   const notification = (id: string) => page.events.find((event) => event.external_id.startsWith(`notification:${id}@`))
-  assert.equal(notification("9003")?.url, `https://github.com/example/work/commit/${LINK_SHA_BEFORE}`)
+  assert.equal(notification("9003")?.url, `https://github.com/example/work/commit/${LINK_SHA_BEFORE}#commitcomment-9303`)
   assert.equal(notification("9004")?.url, "https://github.com/example/work/discussions/5")
   assert.equal(notification("9005")?.url, "https://github.com/example/work/discussions/100")
+  assert.equal(notification("9059")?.url, "https://github.com/example/work")
+  assert.equal(notification("9061")?.url, "https://github.com/example/work")
   assert.equal(notification("9001"), undefined, "an issue notification belongs to the issue stream")
 
   const enterprise = await provider.page({
     credential: { ...credential, host: "github.example.com", issuer: "https://github.example.com" },
-    request: { alias: "work", login: credential.login, request: request({ since: "2026-12-01T00:00:00.000Z", limit: 500 }), now: LINK_NOW, service: "GitHub" },
+    request: { alias: "work", login: credential.login, request: request({ since, limit: 500 }), now: LINK_NOW, service: "GitHub" },
   })
   const enterpriseNotification = enterprise.events.find((event) => event.external_id.startsWith("notification:9004@"))
-  assert.equal(enterpriseNotification?.url, "https://github.example.com/example/work/discussions/5")
+  assert.equal(enterpriseNotification?.url, "https://github.example.com/example/work")
   assert.equal(
     enterprise.events.find((event) => event.kind === "commit" && event.ids?.["repo"] === "work")?.url,
     `https://github.example.com/example/work/commit/${LINK_SHA_BEFORE}`,
   )
+})
+
+test("notification links cover fresh and expired retention windows under a controlled clock", async () => {
+  const fixture = createLinkFixture()
+  const provider = createProvider({ deviceSignIn: true, fetch: fixture.fetch })
+  const credential = {
+    get token() {
+      return LINK_WORK_ACCESS
+    },
+    id: LINK_WORK_ID,
+    login: LINK_WORK_LOGIN,
+    issuer: "https://github.com",
+    revision: "link-fixture-work",
+  }
+  const since = new Date(LINK_NOW - 30 * 24 * 60 * 60 * 1000).toISOString()
+  const fresh = await provider.page({
+    credential,
+    request: { alias: "work", login: credential.login, request: request({ since, limit: 500 }), now: LINK_NOW, service: "GitHub" },
+  })
+  const freshNotifications = fresh.events.filter((event) => event.kind === "event")
+  assert.equal(freshNotifications.length, 58)
+  assert.equal(freshNotifications.every((event) => typeof event.url === "string"), true)
+
+  const expiredSince = await provider.page({
+    credential,
+    request: { alias: "work", login: credential.login, request: request({ since, limit: 500 }), now: LINK_NOW + 90 * 24 * 60 * 60 * 1000, service: "GitHub" },
+  })
+  assert.equal(expiredSince.events.filter((event) => event.kind === "event").length, 0)
+  assert.equal(expiredSince.gap?.reason, "window-truncated")
+
+  const expiredCursor = await provider.page({
+    credential,
+    request: { alias: "work", login: credential.login, request: request({ cursor: fresh.cursor, limit: 500 }), now: LINK_NOW + 90 * 24 * 60 * 60 * 1000, service: "GitHub" },
+  })
+  assert.equal(expiredCursor.events.filter((event) => event.kind === "event").length, 0)
+  assert.equal(expiredCursor.gap?.reason, "expired")
 })
 
 test("since plus limit: 1, paged to the end with the cursor, returns each matching event exactly once", async () => {

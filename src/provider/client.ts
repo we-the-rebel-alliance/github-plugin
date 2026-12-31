@@ -176,7 +176,7 @@ export function createProvider(options: ProviderOptions): Provider {
           ...deps,
           ...(maxBytes === undefined ? {} : { maxReadBytes: maxBytes, maxInlineBytes: maxBytes }),
         })
-      return notificationsSnapshot(read, input.request, input.web, input.now, deps.service)
+      return notificationsSnapshot(read, input.request, input.web, input.now, deps.service, deps.endpoints.api)
     },
 
     async releases(input) {

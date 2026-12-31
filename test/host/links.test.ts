@@ -12,6 +12,7 @@ import type { McpListOutput } from "@opencode/client"
 import { OpenCode } from "@opencode/sdk"
 import {
   createLinkFixture,
+  LINK_ANCHOR,
   LINK_PERSONAL_ACCESS,
   LINK_PERSONAL_LOGIN,
   LINK_SHA_AFTER,
@@ -19,10 +20,12 @@ import {
   LINK_SHA_OTHER,
   LINK_WORK_ACCESS,
   LINK_WORK_LOGIN,
+  linkNotificationUpdatedAt,
   type LinkFixture,
 } from "../support/link-fixture.ts"
 
 const root = fileURLToPath(new URL("../../", import.meta.url))
+const SINCE = new Date(LINK_ANCHOR - 30 * 24 * 60 * 60 * 1000).toISOString()
 let packRoot: string | undefined
 let packageRoot: string | undefined
 
@@ -59,7 +62,7 @@ interface Event {
 }
 
 interface ExpectedObject {
-  readonly kind: "issue" | "pull_request" | "commit" | "discussion" | "review" | "comment"
+  readonly kind: "issue" | "pull_request" | "commit" | "discussion" | "review" | "comment" | "repository"
   readonly owner: string
   readonly repo: string
   readonly number?: number
@@ -113,6 +116,31 @@ function expectedObjects(): ExpectedObject[] {
       commentId: 5001,
       url: "https://github.com/example/work/issues/7#issuecomment-5001",
     },
+    {
+      kind: "comment",
+      owner: "example",
+      repo: "work",
+      number: 7,
+      commentId: 7101,
+      url: "https://github.com/example/work/issues/7#issuecomment-7101",
+    },
+    {
+      kind: "comment",
+      owner: "example",
+      repo: "other",
+      number: 8,
+      commentId: 8202,
+      url: "https://github.com/example/other/pull/8#discussion_r8202",
+    },
+    {
+      kind: "comment",
+      owner: "example",
+      repo: "work",
+      sha: LINK_SHA_BEFORE,
+      commentId: 9303,
+      url: `https://github.com/example/work/commit/${LINK_SHA_BEFORE}#commitcomment-9303`,
+    },
+    { kind: "repository", owner: "example", repo: "work", url: "https://github.com/example/work" },
   ]
   return objects
 }
@@ -133,6 +161,10 @@ function resolveLink(link: string | null | undefined, fixture: LinkFixture): Exp
     .split("/")
     .filter((part) => part !== "")
     .map((part) => decodeURIComponent(part))
+  if (parts.length === 2) {
+    const [owner, repo] = parts
+    return INVENTORY.find((item) => item.kind === "repository" && item.owner === owner && item.repo === repo)
+  }
   if (parts.length < 4) return undefined
   const [owner, repo, type, raw] = parts
   if (owner === undefined || repo === undefined || type === undefined || raw === undefined) return undefined
@@ -141,8 +173,9 @@ function resolveLink(link: string | null | undefined, fixture: LinkFixture): Exp
     if (parts.length !== 4) return undefined
     const number = Number.parseInt(raw, 10)
     if (!/^[0-9]{1,12}$/.test(raw)) return undefined
-    if (anchor.startsWith("issuecomment-")) {
-      const commentId = Number.parseInt(anchor.slice("issuecomment-".length), 10)
+    const commentMatch = /^(?:issuecomment-|discussion_r|commitcomment-)([0-9]{1,20})$/.exec(anchor)
+    if (commentMatch !== null) {
+      const commentId = Number.parseInt(commentMatch[1]!, 10)
       return INVENTORY.find((item) => item.kind === "comment" && item.owner === owner && item.repo === repo && item.number === number && item.commentId === commentId)
     }
     if (anchor.startsWith("pullrequestreview-")) {
@@ -156,6 +189,12 @@ function resolveLink(link: string | null | undefined, fixture: LinkFixture): Exp
   if (type === "commit" && parts.length === 4) {
     const sha = /^[0-9a-f]{7,64}$/.test(raw) ? raw : fixture.branchTip(owner, repo, raw)
     if (sha === undefined) return undefined
+    const commentMatch = /^commitcomment-([0-9]{1,20})$/.exec(anchor)
+    if (commentMatch !== null) {
+      const commentId = Number.parseInt(commentMatch[1]!, 10)
+      return INVENTORY.find((item) => item.kind === "comment" && item.owner === owner && item.repo === repo && item.sha === sha && item.commentId === commentId)
+    }
+    if (anchor !== "") return undefined
     return INVENTORY.find((item) => item.kind === "commit" && item.owner === owner && item.repo === repo && item.sha === sha)
   }
   if (type === "discussions" && parts.length === 4) {
@@ -174,11 +213,12 @@ function expectLink(link: string | null | undefined, fixture: LinkFixture, expec
 }
 
 function expectedNotification(id: string): ExpectedObject | undefined {
-  if (id === "9001") return INVENTORY.find((item) => item.kind === "issue" && item.owner === "example" && item.repo === "work" && item.number === 7)
-  if (id === "9002") return INVENTORY.find((item) => item.kind === "pull_request" && item.owner === "example" && item.repo === "other" && item.number === 8)
-  if (id === "9003") return INVENTORY.find((item) => item.kind === "commit" && item.owner === "example" && item.repo === "work" && item.sha === LINK_SHA_BEFORE)
+  if (id === "9001") return INVENTORY.find((item) => item.kind === "comment" && item.owner === "example" && item.repo === "work" && item.commentId === 7101)
+  if (id === "9002") return INVENTORY.find((item) => item.kind === "comment" && item.owner === "example" && item.repo === "other" && item.commentId === 8202)
+  if (id === "9003") return INVENTORY.find((item) => item.kind === "comment" && item.owner === "example" && item.repo === "work" && item.commentId === 9303)
   if (id === "9004") return INVENTORY.find((item) => item.kind === "discussion" && item.owner === "example" && item.repo === "work" && item.number === 5)
-  if (id === "8001") return INVENTORY.find((item) => item.kind === "issue" && item.owner === "ana" && item.repo === "personal" && item.number === 7)
+  if (id === "9059" || id === "9060" || id === "9061") return INVENTORY.find((item) => item.kind === "repository" && item.owner === "example" && item.repo === "work")
+  if (id === "8001") return INVENTORY.find((item) => item.kind === "comment" && item.owner === "ana" && item.repo === "personal" && item.commentId === 8101)
   const generated = Number.parseInt(id, 10) - 9005
   if (Number.isInteger(generated) && generated >= 0 && generated < 54) {
     return INVENTORY.find((item) => item.kind === "discussion" && item.owner === "example" && item.repo === "work" && item.number === 100 + generated)
@@ -306,7 +346,7 @@ test("the packed host returns links that resolve to exact issues, pull requests,
     const page = (await rpc(world, sessionID, "events_list", {
       account: "work",
       source: "github",
-      since: "2026-12-01T00:00:00.000Z",
+      since: SINCE,
       limit: 500,
     })) as { source: string; account: string; events: Event[]; more: boolean; cursor: string }
     assert.equal(page.source, "github")
@@ -341,7 +381,7 @@ test("the packed host returns links that resolve to exact issues, pull requests,
     }
 
     const notificationEvents = page.events.filter((item) => item.kind === "event")
-    assert.equal(notificationEvents.length, 56, "the notification stream lists the commit and discussion threads")
+    assert.equal(notificationEvents.length, 58, "the notification stream lists the commit and discussion threads")
     const seenNotificationIds = new Set<string>()
     for (const event of notificationEvents) {
       const id = notificationIdOf(event)
@@ -349,13 +389,16 @@ test("the packed host returns links that resolve to exact issues, pull requests,
       const expected = expectedNotification(id)
       assert.ok(expected !== undefined, `notification ${id} has an inventory subject`)
       expectLink(event.url, fixture, expected)
-      assert.equal(event.external_id, `notification:${id}@${new Date(expectedUpdatedAt(id)).toISOString()}`)
+      assert.equal(event.external_id, `notification:${id}@${new Date(linkNotificationUpdatedAt(id)).toISOString()}`)
       seenNotificationIds.add(id)
     }
     assert.equal(seenNotificationIds.has("9001"), false, "an issue notification is the issue stream's")
     assert.equal(seenNotificationIds.has("9002"), false, "a pull request notification is the pull request stream's")
     assert.equal(seenNotificationIds.has("9003"), true)
     assert.equal(seenNotificationIds.has("9004"), true)
+    assert.equal(seenNotificationIds.has("9059"), true)
+    assert.equal(seenNotificationIds.has("9060"), false, "a pull request notification stays out of the event stream")
+    assert.equal(seenNotificationIds.has("9061"), true)
 
     const workRows = (await rpc(world, sessionID, "issues", {
       account: "work",
@@ -405,18 +448,17 @@ test("the packed host returns links that resolve to exact issues, pull requests,
     expectLink(byId["9002"]?.url, fixture, expectedNotification("9002")!)
     expectLink(byId["9003"]?.url, fixture, expectedNotification("9003")!)
     expectLink(byId["9004"]?.url, fixture, expectedNotification("9004")!)
+    assert.equal(byId["9001"]?.url, "https://github.com/example/work/issues/7#issuecomment-7101")
+    assert.equal(byId["9002"]?.url, "https://github.com/example/other/pull/8#discussion_r8202")
+    assert.equal(byId["9003"]?.url, `https://github.com/example/work/commit/${LINK_SHA_BEFORE}#commitcomment-9303`)
+    expectLink(byId["9059"]?.url, fixture, expectedNotification("9059")!)
+    expectLink(byId["9060"]?.url, fixture, expectedNotification("9060")!)
+    expectLink(byId["9061"]?.url, fixture, expectedNotification("9061")!)
+    assert.equal(byId["9059"]?.url, "https://github.com/example/work")
+    assert.equal(byId["9060"]?.url, "https://github.com/example/work")
+    assert.equal(byId["9061"]?.url, "https://github.com/example/work")
   })
 })
-
-/** The fixture's notification update stamps, matching the synthetic data. */
-function expectedUpdatedAt(id: string): string {
-  if (id === "9001") return "2026-12-18T10:00:00Z"
-  if (id === "9002") return "2026-12-18T09:00:00Z"
-  if (id === "9003") return "2026-12-18T08:00:00Z"
-  if (id === "9004") return "2026-12-18T07:00:00Z"
-  const index = Number.parseInt(id, 10) - 9005
-  return new Date(Date.parse("2026-12-17T00:00:00Z") + index * 60_000).toISOString().replace(".000Z", "Z")
-}
 
 test("moving the branch leaves the commit link permanent, and the second account cannot reach a restricted item", async () => {
   const fixture = createLinkFixture()
@@ -424,7 +466,7 @@ test("moving the branch leaves the commit link permanent, and the second account
     const beforePage = (await rpc(world, sessionID, "events_list", {
       account: "work",
       source: "github",
-      since: "2026-12-01T00:00:00.000Z",
+      since: SINCE,
       limit: 500,
     })) as { events: Event[] }
     const commit = beforePage.events.find(
@@ -461,7 +503,7 @@ test("moving the branch leaves the commit link permanent, and the second account
     const personal = (await rpc(world, sessionID, "events_list", {
       account: "personal",
       source: "github",
-      since: "2026-12-01T00:00:00.000Z",
+      since: SINCE,
       limit: 500,
     })) as { account: string; events: Event[] }
     assert.equal(personal.account, "personal")
@@ -508,7 +550,7 @@ test("resuming overlapping notification pages after a packed-host restart keeps 
     const first = (await rpc(world, sessionID, "events_list", {
       account: "work",
       source: "github",
-      since: "2026-12-01T00:00:00.000Z",
+      since: SINCE,
       limit: 10,
     })) as { events: Event[]; cursor: string; more: boolean }
     assert.equal(first.more, true)
@@ -536,24 +578,32 @@ test("resuming overlapping notification pages after a packed-host restart keeps 
     const ids = combined.map((event) => event.external_id)
     assert.equal(new Set(ids).size, ids.length, "no event repeats across the restart")
     const notificationEvents = combined.filter((event) => event.kind === "event")
-    assert.equal(notificationEvents.length, 56)
+    assert.equal(notificationEvents.length, 58)
     const notificationIds = notificationEvents.map((event) => notificationIdOf(event))
-    assert.equal(new Set(notificationIds).size, 56)
+    assert.equal(new Set(notificationIds).size, 58)
     assert.equal(notificationIds.includes("9005"), true)
     assert.equal(notificationIds.includes("9006"), true)
     assert.equal(notificationIds.includes("9007"), true)
     assert.equal(notificationIds.includes("9058"), true)
+    assert.equal(notificationIds.includes("9059"), true)
+    assert.equal(notificationIds.includes("9061"), true)
     assert.equal(rest.events.some((event) => notificationIdOf(event) === "9005"), false, "the overlapping lookback does not repeat page one")
     assert.equal(rest.events.some((event) => notificationIdOf(event) === "9006"), false, "the overlapping lookback does not repeat page one")
     for (const event of notificationEvents) {
       const id = notificationIdOf(event)!
       expectLink(event.url, fixture, expectedNotification(id)!)
-      assert.equal(event.external_id, `notification:${id}@${new Date(expectedUpdatedAt(id)).toISOString()}`)
+      assert.equal(event.external_id, `notification:${id}@${new Date(linkNotificationUpdatedAt(id)).toISOString()}`)
     }
 
     const overlapCalls = fixture.calls.slice(callsBeforeRestart).filter((call) => call.startsWith("GET /notifications"))
+    const firstNotificationTime = Date.parse(linkNotificationUpdatedAt("9005"))
+    const overlapSinces = overlapCalls.flatMap((call) => {
+      const match = /[?&]since=([^&\s]+)/.exec(call)
+      const decoded = match === null ? Number.NaN : Date.parse(decodeURIComponent(match[1]!))
+      return Number.isFinite(decoded) ? [decoded] : []
+    })
     assert.ok(
-      overlapCalls.some((call) => /[?&]since=2026-12-16T/.test(call)),
+      overlapSinces.some((since) => since <= firstNotificationTime),
       `the resumed notification read overlaps the previous page: ${overlapCalls.join(" | ")}`,
     )
   } finally {

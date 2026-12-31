@@ -31350,23 +31350,123 @@ function oauthCredential(methodID, access, rest) {
 import { createHash as createHash7 } from "node:crypto";
 
 // src/provider/links.ts
-var NAME = "[A-Za-z0-9._-]+";
+var NAME_RE = /^[A-Za-z0-9._-]+$/;
+var REPOSITORY_RE = /^([A-Za-z0-9._-]+)\/([A-Za-z0-9._-]+)$/;
 var COMMIT = /^[0-9a-f]{7,64}$/;
 var NUMBER2 = /^[0-9]{1,12}$/;
-var SUBJECT = new RegExp(`^https://[^/]+(?:/api/v3)?/repos/(${NAME})/(${NAME})/(issues|pulls|commits|discussions)/([A-Za-z0-9._-]+)$`);
-function subjectPath(apiPath) {
-  const match = typeof apiPath === "string" ? SUBJECT.exec(apiPath) : null;
-  if (match === null) return void 0;
-  const [, owner, repo, kind, id] = match;
-  if (owner === void 0 || repo === void 0 || kind === void 0 || id === void 0) return void 0;
-  if (kind === "commits") return COMMIT.test(id) ? `/${owner}/${repo}/commit/${id}` : void 0;
-  if (!NUMBER2.test(id)) return void 0;
-  const segment2 = kind === "pulls" ? "pull" : kind === "issues" ? "issues" : "discussions";
-  return `/${owner}/${repo}/${segment2}/${id}`;
+var COMMENT_ID = /^[0-9]{1,20}$/;
+var URL_MAX = 2048;
+function configured(web, api) {
+  try {
+    const webUrl2 = new URL(web);
+    const apiUrl = new URL(api);
+    if (webUrl2.protocol !== "https:" || apiUrl.protocol !== "https:") return void 0;
+    return {
+      webOrigin: webUrl2.origin,
+      apiOrigin: apiUrl.origin,
+      apiPrefix: apiUrl.pathname.replace(/\/$/, "")
+    };
+  } catch {
+    return void 0;
+  }
 }
-function subjectWebUrl(web, apiPath) {
-  const path = subjectPath(apiPath);
-  return path === void 0 ? void 0 : `${web}${path}`;
+function repositoryOf(fullName) {
+  if (typeof fullName !== "string") return void 0;
+  const match = REPOSITORY_RE.exec(fullName);
+  const owner = match?.[1];
+  const name = match?.[2];
+  if (owner === void 0 || name === void 0 || !NAME_RE.test(owner) || !NAME_RE.test(name)) return void 0;
+  return { owner, name, full: `${owner}/${name}` };
+}
+function httpsUrl2(value) {
+  if (typeof value !== "string" || value === "" || value.length > URL_MAX) return false;
+  try {
+    return new URL(value).protocol === "https:";
+  } catch {
+    return false;
+  }
+}
+function repoPath(cfg, raw) {
+  if (typeof raw !== "string" || raw === "") return void 0;
+  let url2;
+  try {
+    url2 = new URL(raw);
+  } catch {
+    return void 0;
+  }
+  if (url2.protocol !== "https:" || url2.origin !== cfg.apiOrigin || url2.search !== "" || url2.hash !== "") return void 0;
+  const prefix = cfg.apiPrefix;
+  if (prefix !== "" && url2.pathname !== prefix && !url2.pathname.startsWith(`${prefix}/`)) return void 0;
+  const path = url2.pathname.slice(prefix.length);
+  if (!path.startsWith("/repos/")) return void 0;
+  const parts = path.split("/").filter((part) => part !== "");
+  if (parts[0] !== "repos" || parts.length < 5) return void 0;
+  const owner = parts[1];
+  const repo = parts[2];
+  if (owner === void 0 || repo === void 0 || !NAME_RE.test(owner) || !NAME_RE.test(repo)) return void 0;
+  return parts;
+}
+function sameRepository(parts, repo) {
+  return parts[1]?.toLowerCase() === repo.owner.toLowerCase() && parts[2]?.toLowerCase() === repo.name.toLowerCase();
+}
+var TYPE_KIND = {
+  Issue: "issue",
+  PullRequest: "pull_request",
+  Commit: "commit",
+  Discussion: "discussion"
+};
+function subjectTarget(cfg, repo, type, subjectUrl) {
+  const kind = typeof type === "string" ? TYPE_KIND[type] : void 0;
+  if (kind === void 0) return void 0;
+  const parts = repoPath(cfg, subjectUrl);
+  if (parts === void 0 || !sameRepository(parts, repo)) return void 0;
+  const rawKind = parts[3];
+  const id = parts[4];
+  if (parts.length !== 5 || rawKind === void 0 || id === void 0) return void 0;
+  if (kind === "issue") {
+    if (rawKind !== "issues" || !NUMBER2.test(id)) return void 0;
+    return { kind, path: `/issues/${id}` };
+  }
+  if (kind === "pull_request") {
+    if (rawKind !== "pulls" || !NUMBER2.test(id)) return void 0;
+    return { kind, path: `/pull/${id}` };
+  }
+  if (kind === "commit") {
+    if (rawKind !== "commits" || !COMMIT.test(id)) return void 0;
+    return { kind, path: `/commit/${id}` };
+  }
+  if (rawKind !== "discussions" || !NUMBER2.test(id)) return void 0;
+  return { kind, path: `/discussions/${id}` };
+}
+function commentAnchor(cfg, repo, target, latestCommentUrl) {
+  const parts = repoPath(cfg, latestCommentUrl);
+  if (parts === void 0 || !sameRepository(parts, repo)) return void 0;
+  const rest = parts.slice(3);
+  if (rest.length === 3 && rest[0] === "issues" && rest[1] === "comments" && COMMENT_ID.test(rest[2] ?? "")) {
+    return target.kind === "issue" || target.kind === "pull_request" ? `#issuecomment-${rest[2]}` : void 0;
+  }
+  if (rest.length === 3 && rest[0] === "pulls" && rest[1] === "comments" && COMMENT_ID.test(rest[2] ?? "")) {
+    return target.kind === "pull_request" ? `#discussion_r${rest[2]}` : void 0;
+  }
+  if (rest.length === 2 && rest[0] === "comments" && COMMENT_ID.test(rest[1] ?? "")) {
+    return target.kind === "commit" ? `#commitcomment-${rest[1]}` : void 0;
+  }
+  return void 0;
+}
+function notificationWebUrl(web, api, repository2, subject) {
+  const cfg = configured(web, api);
+  if (cfg === void 0) return void 0;
+  const held = typeof repository2 === "object" && repository2 !== null && !Array.isArray(repository2) ? repository2 : void 0;
+  const repo = repositoryOf(held?.["full_name"]);
+  if (repo === void 0) return void 0;
+  const fields = typeof subject === "object" && subject !== null && !Array.isArray(subject) ? subject : void 0;
+  const target = fields === void 0 ? void 0 : subjectTarget(cfg, repo, fields["type"], fields["url"]);
+  if (target !== void 0) {
+    const anchor2 = fields === void 0 ? void 0 : commentAnchor(cfg, repo, target, fields["latest_comment_url"]);
+    return `${cfg.webOrigin}/${repo.full}${target.path}${anchor2 ?? ""}`;
+  }
+  if (!httpsUrl2(held?.["html_url"])) return void 0;
+  return `${cfg.webOrigin}/${repo.full}`;
 }
 
 // src/provider/events.ts
@@ -31495,7 +31595,7 @@ function commitItem(raw, account, web) {
     })
   };
 }
-function notificationItem(raw, account, web) {
+function notificationItem(raw, account, web, api) {
   if (!record3(raw) || !record3(raw["subject"])) return void 0;
   const subject = raw["subject"];
   const type = text4(subject["type"]);
@@ -31506,7 +31606,7 @@ function notificationItem(raw, account, web) {
   const split = splitRepo(repo);
   if (!id || at === void 0 || !type || COVERED.has(type)) return void 0;
   const reason = text4(raw["reason"]) ?? "subscribed";
-  const subjectUrl = subjectWebUrl(web, subject["url"]);
+  const url2 = notificationWebUrl(web, api, repository2, subject) ?? null;
   return {
     s: "n",
     t: at,
@@ -31522,7 +31622,7 @@ function notificationItem(raw, account, web) {
       actors: [],
       title: `${repo ? `${repo}: ` : ""}${text4(subject["title"]) ?? type}`,
       text: `${type}, ${reason.replaceAll("_", " ")}.`,
-      url: subjectUrl ?? text4(repository2["html_url"]) ?? null,
+      url: url2,
       labels: [type.replace(/([a-z])([A-Z])/g, "$1-$2").toLowerCase(), reason],
       ids: { threadId: id, ...split === void 0 ? {} : { owner: split.owner, repo: split.name } }
     })
@@ -31774,7 +31874,7 @@ async function searchSecond(get, spec, from, rawSecond, budget, first = false) {
 }
 var seenKey = (item3) => createHash7("sha256").update(`${item3.i}@${item3.t}`).digest("hex").slice(0, 8);
 var PERMANENT_NOTIFICATION_STATUSES = /* @__PURE__ */ new Set([404, 422]);
-async function notifications(get, state, account, cut3, web) {
+async function notifications(get, state, account, cut3, web, api) {
   const { position } = state;
   const base2 = startOf(position);
   const before = isoSeconds(Math.floor(cut3 / 1e3) * 1e3 + 1e3);
@@ -31825,39 +31925,39 @@ async function notifications(get, state, account, cut3, web) {
       raws2.push(...read.items);
       if (read.items.length < PER_PAGE) break;
     }
-    return { items: pick3(raws2, next, account, web), complete: true, last: Number.POSITIVE_INFINITY, readable: true, state: next, truncated: false };
+    return { items: pick3(raws2, next, account, web, api), complete: true, last: Number.POSITIVE_INFINITY, readable: true, state: next, truncated: false };
   }
   let present = NOTIFICATION_CAP + 1;
   let absent = 0;
   for (let n = 2 * NOTIFICATION_CAP; absent === 0; n *= 2) {
     const found = n > NOTIFICATION_COUNT_MAX ? void 0 : await has(since, n);
-    if (found === void 0) return truncatedRead(ask, state, since, account, web);
+    if (found === void 0) return truncatedRead(ask, state, since, account, web, api);
     if (found) present = n;
     else absent = n;
   }
   while (absent - present > 1) {
     const middle = Math.floor((present + absent) / 2);
     const found = await has(since, middle);
-    if (found === void 0) return truncatedRead(ask, state, since, account, web);
+    if (found === void 0) return truncatedRead(ask, state, since, account, web, api);
     if (found) present = middle;
     else absent = middle;
   }
   const raws = [];
   for (let page = Math.ceil((present - NOTIFICATION_CAP + 1) / PER_PAGE); page <= Math.ceil(present / PER_PAGE); page++) {
     const read = await ask(since, page, PER_PAGE);
-    if (read === void 0) return truncatedRead(ask, state, since, account, web);
+    if (read === void 0) return truncatedRead(ask, state, since, account, web, api);
     raws.push(...read.items);
   }
   const times = raws.flatMap((raw) => record3(raw) ? time3(raw["updated_at"]) ?? [] : []);
   const last = times.length > 0 ? Math.max(...times) : Number.NaN;
-  const items = pick3(raws, next, account, web);
-  if (!Number.isFinite(last) || !items.some((item3) => item3.t < last)) return truncatedRead(ask, state, since, account, web);
+  const items = pick3(raws, next, account, web, api);
+  if (!Number.isFinite(last) || !items.some((item3) => item3.t < last)) return truncatedRead(ask, state, since, account, web, api);
   return { items, complete: false, last, readable: true, state: next, truncated: false };
 }
-function pick3(raws, state, account, web) {
+function pick3(raws, state, account, web, api) {
   const items = /* @__PURE__ */ new Map();
   for (const raw of raws) {
-    const item3 = notificationItem(raw, account, web);
+    const item3 = notificationItem(raw, account, web, api);
     if (!item3) continue;
     const after = compare(item3, state.position) > 0;
     const late = !after && item3.t >= state.floor && !state.seen.has(seenKey(item3));
@@ -31865,7 +31965,7 @@ function pick3(raws, state, account, web) {
   }
   return [...items.values()].sort(compare);
 }
-async function truncatedRead(ask, state, since, account, web) {
+async function truncatedRead(ask, state, since, account, web, api) {
   const raws = [];
   for (let page = 1; page <= NOTIFICATION_CAP / PER_PAGE; page++) {
     const read = await ask(since, page, PER_PAGE);
@@ -31877,7 +31977,7 @@ async function truncatedRead(ask, state, since, account, web) {
   if (times.length === 0) return { items: [], complete: false, last: state.position.t, readable: true, state, truncated: false };
   const oldest = Math.min(...times);
   const next = { position: { t: oldest, i: AFTER_SECOND }, floor: oldest + 1e3, seen: /* @__PURE__ */ new Map() };
-  return { items: pick3(raws, next, account, web), complete: true, last: Number.POSITIVE_INFINITY, readable: true, state: next, truncated: true };
+  return { items: pick3(raws, next, account, web, api), complete: true, last: Number.POSITIVE_INFINITY, readable: true, state: next, truncated: true };
 }
 var digest = (owner) => createHash7("sha256").update(owner.id).digest("hex").slice(0, 16);
 var bindingOf = (alias) => ({ plugin: PLUGIN, source: SOURCE2, account: alias });
@@ -32005,7 +32105,9 @@ async function listEvents(get, input) {
   }
   const userId = input.userId;
   const hostKey = host2 ?? "github.com";
-  const web = endpointsFor(host2).web;
+  const endpoints = endpointsFor(host2);
+  const web = endpoints.web;
+  const api = endpoints.api;
   const expectedIssuer = new URL(`https://${hostKey}`).origin;
   const issuer = input.issuer ?? expectedIssuer;
   if (issuer !== expectedIssuer) fail3("UNAVAILABLE", `The GitHub issuer ${issuer} does not match host ${hostKey}`, signInStep(service));
@@ -32096,7 +32198,7 @@ async function listEvents(get, input) {
   const notifiedFrom = outside ? { position: restarted, floor: restarted.t + 1e3, seen: /* @__PURE__ */ new Map() } : state.notified;
   let notified;
   try {
-    notified = startOf(notifiedFrom.position) > end ? { items: [], complete: true, last: Number.POSITIVE_INFINITY, readable: false, state: state.notified, truncated: false } : await notifications(get, notifiedFrom, alias, end, web);
+    notified = startOf(notifiedFrom.position) > end ? { items: [], complete: true, last: Number.POSITIVE_INFINITY, readable: false, state: state.notified, truncated: false } : await notifications(get, notifiedFrom, alias, end, web, api);
   } catch (error2) {
     failStream("n", error2);
     notified = { items: [], complete: false, last: Number.POSITIVE_INFINITY, readable: false, state: state.notified, truncated: false, failed: true };
@@ -32250,8 +32352,8 @@ function inputRepositories(input) {
   }
   return allowed;
 }
-function allowedRepositories(configured, input) {
-  const configuredSet = configured === void 0 ? void 0 : new Set(configured);
+function allowedRepositories(configured2, input) {
+  const configuredSet = configured2 === void 0 ? void 0 : new Set(configured2);
   const asked = inputRepositories(input);
   if (configuredSet === void 0) return asked;
   if (asked === void 0) return configuredSet;
@@ -36886,7 +36988,7 @@ async function issuesSnapshot(call, request, now) {
 var MAX_ITEMS = 30;
 var DEFAULT_ITEMS = 20;
 var ITEMS_BUDGET = 56e3;
-var URL_MAX = 2048;
+var URL_MAX2 = 2048;
 var cut2 = (value, max) => {
   if (typeof value !== "string") return void 0;
   const text5 = value.replace(/\s+/g, " ").trim();
@@ -36894,7 +36996,7 @@ var cut2 = (value, max) => {
   return text5.length <= max ? text5 : `${text5.slice(0, max - 3)}...`;
 };
 function webUrl(candidate) {
-  if (typeof candidate !== "string" || candidate === "" || candidate.length > URL_MAX) return void 0;
+  if (typeof candidate !== "string" || candidate === "" || candidate.length > URL_MAX2) return void 0;
   try {
     return new URL(candidate).protocol === "https:" ? candidate : void 0;
   } catch {
@@ -36917,7 +37019,7 @@ function inboxAt() {
   if (pattern === void 0) throw new Error("the contract's inbox output names no pattern for an item's at");
   return pattern;
 }
-function item2(raw, web) {
+function item2(raw, web, api) {
   const thread3 = record4(raw);
   if (thread3 === void 0) return void 0;
   const subject = record4(thread3["subject"]);
@@ -36930,8 +37032,8 @@ function item2(raw, web) {
   const title = cut2(subject?.["title"], 120) ?? type ?? "A GitHub notification";
   const from = cut2(repository2?.["full_name"], 60);
   const reason = cut2(thread3["reason"], 40);
-  const page = subjectWebUrl(web, subject?.["url"]);
-  const url2 = page !== void 0 ? webUrl(page) : webUrl(repository2?.["html_url"]);
+  const page = notificationWebUrl(web, api, repository2, subject);
+  const url2 = page !== void 0 ? webUrl(page) : void 0;
   const preview = [type, reason === void 0 ? void 0 : reason.replaceAll("_", " ")].filter((part) => part !== void 0).join(", ");
   const shown = cut2(preview, 200);
   for (const value of [id, title, from, url2, shown]) {
@@ -36947,7 +37049,7 @@ function item2(raw, web) {
     ...thread3["unread"] === true ? { important: true } : {}
   };
 }
-async function notificationsSnapshot(get, request, web, now, service = "github") {
+async function notificationsSnapshot(get, request, web, now, service = "github", api = "") {
   const limit = Math.max(1, Math.min(MAX_ITEMS, request.limit ?? DEFAULT_ITEMS));
   const output = await get("/notifications", { all: true, per_page: limit, page: 1 }, 9e5);
   if (output.status === 401) {
@@ -36976,7 +37078,7 @@ async function notificationsSnapshot(get, request, web, now, service = "github")
   const items = [];
   let whole = !output.truncated && raws.length < limit;
   for (const raw of raws.slice(0, limit)) {
-    const built = item2(raw, web);
+    const built = item2(raw, web, api);
     if (built === void 0) whole = false;
     else items.push(built);
   }
@@ -37228,7 +37330,7 @@ function createProvider(options) {
         ...deps,
         ...maxBytes === void 0 ? {} : { maxReadBytes: maxBytes, maxInlineBytes: maxBytes }
       });
-      return notificationsSnapshot(read, input.request, input.web, input.now, deps.service);
+      return notificationsSnapshot(read, input.request, input.web, input.now, deps.service, deps.endpoints.api);
     },
     async releases(input) {
       return releasesSnapshot(tableRead(input.credential, input.signal), input.request, input.now, serviceOf2(input.credential));

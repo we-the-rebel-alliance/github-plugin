@@ -24,7 +24,7 @@ import {
 import type { ApiOutput } from "./api.ts"
 import { endpointsFor } from "./endpoints.ts"
 import { LOGIN, NUMERIC_ID, signInStep, verifiedUserOf } from "./identity.ts"
-import { subjectWebUrl } from "./links.ts"
+import { notificationWebUrl } from "./links.ts"
 
 export const SOURCE = "github"
 /** The page's plugin name, as a consumer sees it. The handler also states it in the page. */
@@ -238,7 +238,7 @@ function commitItem(raw: unknown, account: string, web: string): Item | undefine
 }
 
 /** A notification thread, at its last update; undefined for one about an issue or a pull request. */
-function notificationItem(raw: unknown, account: string, web: string): Item | undefined {
+function notificationItem(raw: unknown, account: string, web: string, api: string): Item | undefined {
   if (!record(raw) || !record(raw["subject"])) return undefined
   const subject = raw["subject"]
   const type = text(subject["type"])
@@ -249,7 +249,7 @@ function notificationItem(raw: unknown, account: string, web: string): Item | un
   const split = splitRepo(repo)
   if (!id || at === undefined || !type || COVERED.has(type)) return undefined
   const reason = text(raw["reason"]) ?? "subscribed"
-  const subjectUrl = subjectWebUrl(web, subject["url"])
+  const url = notificationWebUrl(web, api, repository, subject) ?? null
   return {
     s: "n",
     t: at,
@@ -265,7 +265,7 @@ function notificationItem(raw: unknown, account: string, web: string): Item | un
       actors: [],
       title: `${repo ? `${repo}: ` : ""}${text(subject["title"]) ?? type}`,
       text: `${type}, ${reason.replaceAll("_", " ")}.`,
-      url: subjectUrl ?? text(repository["html_url"]) ?? null,
+      url,
       labels: [type.replace(/([a-z])([A-Z])/g, "$1-$2").toLowerCase(), reason],
       ids: { threadId: id, ...(split === undefined ? {} : { owner: split.owner, repo: split.name }) },
     }),
@@ -648,7 +648,7 @@ interface NotificationsRead extends Read {
 const PERMANENT_NOTIFICATION_STATUSES = new Set([404, 422])
 
 /** Notifications under the read's cut, oldest first. */
-async function notifications(get: Get, state: Notified, account: string, cut: number, web: string): Promise<NotificationsRead> {
+async function notifications(get: Get, state: Notified, account: string, cut: number, web: string, api: string): Promise<NotificationsRead> {
   const { position } = state
   const base = startOf(position)
   const before = isoSeconds(Math.floor(cut / 1000) * 1000 + 1000)
@@ -700,34 +700,34 @@ async function notifications(get: Get, state: Notified, account: string, cut: nu
       raws.push(...read.items)
       if (read.items.length < PER_PAGE) break
     }
-    return { items: pick(raws, next, account, web), complete: true, last: Number.POSITIVE_INFINITY, readable: true, state: next, truncated: false }
+    return { items: pick(raws, next, account, web, api), complete: true, last: Number.POSITIVE_INFINITY, readable: true, state: next, truncated: false }
   }
   // Count the backlog: double until a notification is missing, then halve the difference.
   let present = NOTIFICATION_CAP + 1
   let absent = 0
   for (let n = 2 * NOTIFICATION_CAP; absent === 0; n *= 2) {
     const found = n > NOTIFICATION_COUNT_MAX ? undefined : await has(since, n)
-    if (found === undefined) return truncatedRead(ask, state, since, account, web)
+    if (found === undefined) return truncatedRead(ask, state, since, account, web, api)
     if (found) present = n
     else absent = n
   }
   while (absent - present > 1) {
     const middle = Math.floor((present + absent) / 2)
     const found = await has(since, middle)
-    if (found === undefined) return truncatedRead(ask, state, since, account, web)
+    if (found === undefined) return truncatedRead(ask, state, since, account, web, api)
     if (found) present = middle
     else absent = middle
   }
   const raws: unknown[] = []
   for (let page = Math.ceil((present - NOTIFICATION_CAP + 1) / PER_PAGE); page <= Math.ceil(present / PER_PAGE); page++) {
     const read = await ask(since, page, PER_PAGE)
-    if (read === undefined) return truncatedRead(ask, state, since, account, web)
+    if (read === undefined) return truncatedRead(ask, state, since, account, web, api)
     raws.push(...read.items)
   }
   const times = raws.flatMap((raw) => (record(raw) ? (time(raw["updated_at"]) ?? []) : []))
   const last = times.length > 0 ? Math.max(...times) : Number.NaN
-  const items = pick(raws, next, account, web)
-  if (!Number.isFinite(last) || !items.some((item) => item.t < last)) return truncatedRead(ask, state, since, account, web)
+  const items = pick(raws, next, account, web, api)
+  if (!Number.isFinite(last) || !items.some((item) => item.t < last)) return truncatedRead(ask, state, since, account, web, api)
   return { items, complete: false, last, readable: true, state: next, truncated: false }
 }
 
@@ -735,10 +735,10 @@ async function notifications(get: Get, state: Notified, account: string, cut: nu
 type Ask = (since: number, page: number, perPage: number) => ReturnType<typeof list>
 
 /** The notifications to list from GitHub's answers: after the position, or inside the lookback and not listed yet; oldest first, each once. */
-function pick(raws: readonly unknown[], state: Notified, account: string, web: string): Item[] {
+function pick(raws: readonly unknown[], state: Notified, account: string, web: string, api: string): Item[] {
   const items = new Map<string, Item>()
   for (const raw of raws) {
-    const item = notificationItem(raw, account, web)
+    const item = notificationItem(raw, account, web, api)
     if (!item) continue
     const after = compare(item, state.position) > 0
     const late = !after && item.t >= state.floor && !state.seen.has(seenKey(item))
@@ -748,7 +748,7 @@ function pick(raws: readonly unknown[], state: Notified, account: string, web: s
 }
 
 /** The newest NOTIFICATION_CAP notifications, when the backlog cannot be walked. */
-async function truncatedRead(ask: Ask, state: Notified, since: number, account: string, web: string): Promise<NotificationsRead> {
+async function truncatedRead(ask: Ask, state: Notified, since: number, account: string, web: string, api: string): Promise<NotificationsRead> {
   const raws: unknown[] = []
   for (let page = 1; page <= NOTIFICATION_CAP / PER_PAGE; page++) {
     const read = await ask(since, page, PER_PAGE)
@@ -760,7 +760,7 @@ async function truncatedRead(ask: Ask, state: Notified, since: number, account: 
   if (times.length === 0) return { items: [], complete: false, last: state.position.t, readable: true, state, truncated: false }
   const oldest = Math.min(...times)
   const next: Notified = { position: { t: oldest, i: AFTER_SECOND }, floor: oldest + 1000, seen: new Map() }
-  return { items: pick(raws, next, account, web), complete: true, last: Number.POSITIVE_INFINITY, readable: true, state: next, truncated: true }
+  return { items: pick(raws, next, account, web, api), complete: true, last: Number.POSITIVE_INFINITY, readable: true, state: next, truncated: true }
 }
 
 /** A cursor's owner hash: a cursor of another sign-in is refused. */
@@ -986,7 +986,9 @@ export async function listEvents(get: Get, input: PageRequest): Promise<EventsLi
   }
   const userId = input.userId as string
   const hostKey = host ?? "github.com"
-  const web = endpointsFor(host).web
+  const endpoints = endpointsFor(host)
+  const web = endpoints.web
+  const api = endpoints.api
   const expectedIssuer = new URL(`https://${hostKey}`).origin
   const issuer = input.issuer ?? expectedIssuer
   if (issuer !== expectedIssuer) fail("UNAVAILABLE", `The GitHub issuer ${issuer} does not match host ${hostKey}`, signInStep(service))
@@ -1099,7 +1101,7 @@ export async function listEvents(get: Get, input: PageRequest): Promise<EventsLi
     notified =
       startOf(notifiedFrom.position) > end
         ? { items: [], complete: true, last: Number.POSITIVE_INFINITY, readable: false, state: state.notified, truncated: false }
-        : await notifications(get, notifiedFrom, alias, end, web)
+        : await notifications(get, notifiedFrom, alias, end, web, api)
   } catch (error) {
     failStream("n", error)
     notified = { items: [], complete: false, last: Number.POSITIVE_INFINITY, readable: false, state: state.notified, truncated: false, failed: true }
