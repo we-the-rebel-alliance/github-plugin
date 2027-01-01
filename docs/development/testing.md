@@ -40,6 +40,7 @@ runs every test with Node 24's own test runner.
 | `test/unit/lockfile.test.ts` | every `cross-spawn` in `package-lock.json` is 7.1.2 or later, past GHSA-ghv9-86vm-4v8m |
 | `test/unit/contract-pin.test.ts` | the contract pin in `package.json` and the lockfile, the tag and commit the README and contract page name, no `ssh://` lockfile URL, and no brand in `dist/` |
 | `test/conformance/fixture.test.ts` | the recorded conformance answers, replayed so a changed answer fails the test |
+| `test/conformance/synthetic-fixture.test.ts` | the programmatic synthetic GitHub provider fixture through the pinned factory and controlled model-free 2.6.7 host: every action and raw MCP tool, exact target-bearing state transitions, permission fresh decisions, plan replay, uncertainty, both aliases, activity cursor continuation across restart and host-only account writes |
 | `test/host/host.test.ts` | the host gate, untested-host startup and the `UNAVAILABLE` refusal when a required API is missing |
 | `test/host/mcp.test.ts` | the real 2.6.7 host registers one MCP server per github.com alias, with GitHub's hosted URL |
 | `test/host/rpc.test.ts` | a signed-in `events_list` page, issues table, notifications inbox and typed-action preview answer over the real 2.6.7 host RPC |
@@ -51,6 +52,37 @@ runs every test with Node 24's own test runner.
 `fixtures/conformance.json` is the plugin's evidence to the conformance kit. The fake GitHub under `test/support/`
 answers two invented accounts. Rebuild the recording with `npm run fixtures`, then redact it with
 `npx plugin-kit record --account <alias>`.
+
+## Synthetic provider fixture
+
+`test/conformance/synthetic-fixture.ts` exports `createFixture(factory = syntheticProviderFixture)`. The caller may pass
+the matching public factory from the same contract module that runs conformance, so the trusted fixture identity and the
+fixture contents stay in one module graph. The fixture builds two synthetic aliases (`work` and `personal`), all 18
+declared actions, all 98 raw MCP tools including the 37 mutating tools, exact positive inputs, target-bearing before and
+after state transitions for every real provider mutation, a declared uncertain focus, a fake permission answer handler and
+a fetch simulation that rejects unknown origins, methods, routes, tokens, aliases and payloads without state change or
+recorded effects. It includes compatible newer-kit `options` and `mcpStatus` fields, which the pinned v0.8.3 factory
+ignores and the newer factory validates. `createFixture` rejects mutated public fields, decorated copies and extensible
+returns; hidden adapter, tool or uncertainty substitutions are detected at the caller boundary by the matching module's
+trusted verifier and independent observation.
+
+`test/conformance/synthetic-fixture.test.ts` checks the fixture through the pinned factory with a disposable copy of the
+installed contract distribution, which observes the actual returned adapters and MCP tool declarations behind the
+factory's private WeakMap. The same file runs the packed plugin on the installed model-free OpenCode 2.6.7 host with a
+persistent disposable database, queued activation prompts using `resume: false`, propagated activation errors and a
+check that no assistant model turn starts. `test/support/synthetic-fixture-host.ts` holds that controlled host boundary.
+The tests cover all 17 provider-backed commits with refusal, fresh approval, plan replay and uncertainty, both alias
+probes, two nonempty activity pages with continuation after restart, wrong alias and owner cursor refusal, the time
+filter, local revoke, dynamic account additions, removals, refusals and reopening, and negative MCP and fetch controls.
+
+Generic conformance has four contract-level limits that this fixture does not paper over. The newer contract's effect
+checks classify `commit_revoke`, the direct `api` method and the host-only `accounts_add` and `accounts_remove` methods
+as provider mutations and report `T1.synthetic-fixture` missing `expectedEffects` errors for them. They are local or
+host state changes and refused direct reads, so the fixture records no fake provider effect for them; the controlled host
+tests prove their real host state, sibling isolation, replay and attempt counts instead. Because those four errors occur
+before the host closes, the generic conformance cursor persistence check is not reached in that run; the controlled host
+tests prove the cursor pages, restart continuation, owner and alias refusal and lost-id behaviour directly. Full local
+effect support and host-only write proof still require shared contract and host support.
 
 ## The docs site
 
