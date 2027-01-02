@@ -188,9 +188,10 @@ test("the MkDocs site is Material, with every page in the nav and every requirem
 
 // A called workflow's checks report as `<caller> / <callee>`, so the calling job is `plugin`, never `ci`, and `ci` is
 // the aggregate that needs every job. A called workflow cannot hold more permission than its caller grants. The plugin CI
-// and the repository check follow `master`; the release workflow is pinned by commit, because it writes a release.
+// follow `master`; the repository check v2 and the release workflow pin one reviewed commit.
 const PLUGIN_CI = "we-the-rebel-alliance/.github/.github/workflows/reusable-plugin-ci.yml@master"
-const REPOSITORY_CHECK = "we-the-rebel-alliance/.github/.github/workflows/reusable-repository-check.yml@master"
+const REPOSITORY_CHECK = "we-the-rebel-alliance/.github/.github/workflows/reusable-repository-check-v2.yml@1d5cdcc4ce63e6419b3a53ed2f0ce13aa1f173d1"
+const SCRIPTS_REF = "1d5cdcc4ce63e6419b3a53ed2f0ce13aa1f173d1"
 const RELEASE = "we-the-rebel-alliance/.github/.github/workflows/reusable-plugin-release.yml@676c58ee37ae4d3661ffca68150f37bfe84adabc"
 const HOST_RANGE = "2.6.7"
 const CONTRACT_SPEC = "git+https://github.com/we-the-rebel-alliance/plugin-contract.git#v0.8.3"
@@ -207,20 +208,20 @@ test("ci.yml calls the reusable plugin CI, and the required ci check needs every
   assert.equal(pack["runs-on"], "boxd-public")
   assert.match(JSON.stringify(pack.steps), /npm run pack/)
 
-  // The standard's docs job builds the site and proves it carries its own faces.
-  const docs = job(workflow, "docs")
-  assert.equal(docs["runs-on"], "boxd-public")
-  assert.match(JSON.stringify(docs.steps), /mkdocs build --strict/)
-  assert.match(JSON.stringify(docs.steps), /fonts\/openmono/)
-
   // The organisation's repository standards run beside the code gate, and the aggregate needs them too.
   const repository = job(workflow, "repo-check")
   assert.equal(repository.uses, REPOSITORY_CHECK)
-  assert.deepEqual(repository.with, { runner: "boxd-public", kind: "plugin" })
+  assert.deepEqual(repository.with, {
+    runner: "boxd-public",
+    kind: "plugin",
+    scripts_ref: SCRIPTS_REF,
+    check_site_assets: true,
+    check_llms: true,
+  })
 
   const aggregate = job(workflow, "ci")
   assert.equal(aggregate.if, "always()")
-  assert.deepEqual(needsOf(aggregate).sort(), ["brand-check", "docs", "pack", "plugin", "repo-check"])
+  assert.deepEqual(needsOf(aggregate).sort(), ["brand-check", "pack", "plugin", "repo-check"])
 
   const brand = job(workflow, "brand-check")
   assert.equal(brand["runs-on"], "boxd-public")
