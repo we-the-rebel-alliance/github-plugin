@@ -29,10 +29,10 @@ npm run check
 | `plugin-kit docs --check` | every generated doc section matches the manifest |
 
 CI runs lint, typecheck, the bundle check, `npm test`, `plugin-kit check` and `plugin-kit docs --check` in the reusable
-plugin CI's `plugin / check` job, and builds the docs site in `plugin / docs`. The repository's own `docs` job repeats the
-strict build and checks the fonts, `brand-check` runs the brand guard, and `pack` checks the tarball. The required `ci`
-check needs `plugin`, `pack`, `docs` and `brand-check`. `dist/` is generated
-and committed; CI bundles it again and fails when the committed copy is stale.
+plugin CI's `plugin / check` job, and builds the docs site strictly in `plugin / docs`. `brand-check` runs the brand
+guard, `pack` checks the tarball and `repo-check` runs the organisation's repository standard. The required `ci` check
+needs `plugin`, `pack`, `brand-check` and `repo-check`. `dist/` is generated and committed; CI bundles it again and fails
+when the committed copy is stale.
 
 ## The docs site
 

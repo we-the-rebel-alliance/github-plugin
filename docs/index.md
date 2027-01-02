@@ -14,14 +14,13 @@ tools.
 
 ## How it fits together
 
-```mermaid
-flowchart LR
-  Agent["OpenCode agent"] --> Plugin["GitHub plugin"]
-  Plugin -->|"MCP tools"| MCP["GitHub's hosted MCP server"]
-  Plugin -->|"api, events_list, issues, releases, runs, workflows, repos, notifications, probe"| API["GitHub REST and GraphQL API"]
-  MCP --> GitHub["Your GitHub account"]
-  API --> GitHub
-```
+| From | Path or label | To |
+|---|---|---|
+| OpenCode agent | plugin entry | GitHub plugin |
+| GitHub plugin | MCP tools | GitHub's hosted MCP server |
+| GitHub plugin | `api`, `events_list`, `issues`, `releases`, `runs`, `workflows`, `repos`, `notifications`, `probe` | GitHub REST and GraphQL API |
+| GitHub's hosted MCP server | GitHub account | Your GitHub account |
+| GitHub REST and GraphQL API | GitHub account | Your GitHub account |
 
 OpenCode holds every credential and owns sign-in. The plugin stores no sign-in token, writes none to disk and logs none.
 

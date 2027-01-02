@@ -26,7 +26,7 @@ GitHub's connector on plugin-contract v0. It passes GitHub's hosted MCP tools th
 | `npm run lint` / `npm run pack` | `biome check`; packs the tarball and checks the files a consumer receives |
 | `npm run bundle` / `npm run docs` / `npm run fixtures` | writes `dist/`; regenerates the generated doc sections; rebuilds the recorded conformance fixture |
 | `npx plugin-kit check` / `npx plugin-kit record --account <alias>` | the conformance gate; records and redacts a fixture from a real account |
-| `.cache/docs-venv/bin/mkdocs build --strict` | builds the site as the `docs` job does, after installing `docs/requirements.txt` into that venv |
+| `.cache/docs-venv/bin/mkdocs build --strict` | builds the site as the reusable `plugin / docs` job does, after installing `docs/requirements.txt` into that venv |
 
 The tests use Node 24's own test runner. `npm run check` bundles `dist/` before the tests and the pack check; the bundle is committed.
 

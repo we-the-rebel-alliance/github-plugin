@@ -10,10 +10,9 @@ organisation's reusable plugin CI, called from `.github/workflows/ci.yml`, and t
 |---|---|
 | `plugin` | Calls the reusable plugin CI: `plugin / check`, `plugin / docs`, `plugin / actionlint` and `plugin / install`. |
 | `pack` | Installs Node 24 and checks the packed tarball the manifest names. |
-| `docs` | Builds the site with `mkdocs build --strict`, then proves the built site carries its own OpenMono and Inter faces and names no font host. |
 | `brand-check` | Runs `scripts/check-brand.mjs --self-test` and the same guard over the tree, so a planted name or a stale allowlist entry fails. |
-| `repo-check` | Calls the reusable repository check: the managed README header, the `AGENTS.md` baseline, CODEOWNERS, the workflow pins and the house style. |
-| `ci` | Needs `plugin`, `pack`, `docs`, `brand-check` and `repo-check`, runs with `if: always()`, and fails unless every one succeeded. |
+| `repo-check` | Calls the pinned reusable repository check v2 with `scripts_ref` and the site asset and llms checks enabled: the managed README header, the `AGENTS.md` baseline, CODEOWNERS, the workflow pins and the house style. |
+| `ci` | Needs `plugin`, `pack`, `brand-check` and `repo-check`, runs with `if: always()`, and fails unless every one succeeded. |
 
 A called workflow's checks report as `<caller> / <callee>`, so the calling job is `plugin`; the required check is the
 top-level `ci` aggregate. A skipped job never passes it: `ci` always runs and compares each needed job's result, so a
@@ -26,10 +25,11 @@ The reusable `plugin / check` job:
 - runs `npm run lint`, `npm run typecheck`, a bundle that must leave `dist/` unchanged, `npm test`,
   `npx --no-install plugin-kit check` and `npx --no-install plugin-kit docs --check`.
 
-`plugin / docs` builds the site with `mkdocs build --strict` and the pinned `docs/requirements.txt`. `plugin / actionlint`
-lints every workflow against the runner labels in `.github/actionlint.yaml`, and `plugin / install` installs the pushed
-commit in OpenCode 2.6.7. The `pack` job runs `npm run pack`, the one step the reusable does not run. The `docs` job
-repeats the strict build and checks the faces, and `brand-check` runs the repository's own self-tested brand guard.
+`plugin / docs` builds the site with `mkdocs build --strict` and the pinned `docs/requirements.txt`, and proves the built
+site carries its OpenMono faces and names no font host. `plugin / actionlint` lints every workflow against the runner
+labels in `.github/actionlint.yaml`, and `plugin / install` installs the pushed commit in OpenCode 2.6.7. The `pack` job
+runs `npm run pack`, the one step the reusable does not run, and `brand-check` runs the repository's own self-tested brand
+guard.
 
 `npm run check` runs the same steps in the same order locally, and adds the pack check and the brand guard. A pull request from a fork waits
 for approval before the jobs run.

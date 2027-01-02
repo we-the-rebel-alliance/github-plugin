@@ -64,4 +64,4 @@ python3 -m venv .cache/docs-venv
 The virtual environment lives in `.cache`, which Git ignores and `plugin-kit check` skips.
 
 `mkdocs build --strict` fails on a page that is not in the nav, a broken relative link or a missing file. CI runs it in
-the `docs` job, which the `ci` check needs.
+the reusable plugin CI's `plugin / docs` job, which the `ci` check needs.
